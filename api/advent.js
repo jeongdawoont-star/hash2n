@@ -8,7 +8,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const CACHE_COLLECTION = 'advent_cache';
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2; // 2: 25일·산타 문장이 선물을 약속하지 않게
 const DEFAULT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
 const ALLOWED_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$|^https:\/\/([a-z0-9-]+\.)?(hash2n\.(vercel\.app|github\.io|com|kr)|vercel\.app)$/i;
 
@@ -121,6 +121,12 @@ function bandedShuffle(items) {
   return out;
 }
 
+// ---------- 선물 약속 막기 ----------
+// 부모님·산타가 그 선물을 실제로 주지 않을 수도 있으니, 25일 문장과 산타 답장은 선물을 '준다/온다'고 약속하지 않는다
+const PROMISE_RE = /(선물\s?(을|로)?\s?(해\s?)?(줄|드릴)[게께]|선물할[게께]|(보내|가져다|사|챙겨|건네)\s?(줄|드릴)[게께]|드릴[게께]|준비(했|한|해\s?(뒀|두었|놨|놓았))|보냈|보낼[게께]|열면[^.!?]*(거야|거란다|있어|있단다)|안길\s?거|안겨\s?(줄|드릴)|품에|손에\s?쥐|찾아왔|찾아갈|찾아올|도착했|도착할|받게\s?될|받을\s?(거|수\s?있을)|배달|놓아\s?둘|놓고\s?갈|머리맡)/;
+export function promisesGift(s) { return PROMISE_RE.test(String(s || '')); }
+const FINAL_FALLBACK = '{소원}! {이름:가} 이 소원을 얼마나 손꼽아 기다렸는지 산타 할아버지도 다 알고 계셔. 설레며 기다린 스물다섯 날이 정말 멋졌어!';
+
 // ---------- 출력 검증 & 정제 ----------
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 function cleanKind(k) {
@@ -160,14 +166,14 @@ function validatePack(raw, wish) {
   const fin = raw.final && typeof raw.final === 'object' ? {
     kind: cleanKind(raw.final.kind),
     colors: cleanColors(raw.final.colors),
-    story: cleanText(raw.final.story, 100) || `산타 할아버지께 {소원} 이야기가 잘 전해졌어! 크리스마스 아침을 기대해 봐.`,
+    story: (s => (s && !promisesGift(s) ? s : FINAL_FALLBACK))(cleanText(raw.final.story, 100)),
   } : {
     kind: items[items.length - 1].kind,
     colors: items[items.length - 1].colors,
-    story: `산타 할아버지께 {소원} 이야기가 잘 전해졌어! 크리스마스 아침을 기대해 봐.`,
+    story: FINAL_FALLBACK,
   };
   const santa = Array.isArray(raw.santa)
-    ? raw.santa.map(l => cleanText(l, 120)).filter(Boolean).slice(0, 2)
+    ? raw.santa.map(l => cleanText(l, 120)).filter(l => l && !promisesGift(l)).slice(0, 2)
     : [];
   return { say, items, final: fin, santa };
 }
@@ -183,7 +189,7 @@ ${listStr}
 
 규칙:
 1. 반드시 아래 JSON 형식만 출력해 (마크다운 코드블록 없이 순수 JSON).
-2. 특정 사람 이름(예: 민준이 등)은 절대 넣지 마. 부를 필요가 있으면 {이름} 또는 {이름:아}, {이름:을} 같은 자리표시자만 써. (소원은 {소원} 사용 가능)
+2. 특정 사람 이름(예: 민준이 등)은 절대 넣지 마. 아이 이름은 자리표시자만 써: 부를 때 {이름:아}, 주어 {이름:가}, 목적어 {이름:를}, '~에게'는 {이름:에게}. 조사는 자리표시자 안에만 넣고 뒤에 또 붙이지 마(틀린 예: {이름:가}에게). 소원은 {소원} 사용 가능.
 3. 같은 3D 모델(kind)이어도 소원의 세계관·부품·액세서리·밈·특징을 살린 센스 있는 한국어 이름(name)과 다정한 반말 한 줄 이야기(story)를 지어 줘.
    예) "GTA6" → "바이스 시티 선글라스"(glassesstar), "오픈월드 비밀 지도"(mapmagic), "스포츠카 열쇠"(key), "네온 야자수 스티커"(sticker) 등.
    예) "플스5 프로" → "듀얼센스 그립"(gamepad), "초고속 SSD 칩"(cartridge), "4K 빛나는 배지"(badge), "헤드셋 거치대"(headphone) 등.
@@ -192,6 +198,13 @@ ${listStr}
 6. kind는 반드시 아래 허용 ID 목록 중 하나이거나 "e:이모지"(예: "e:🏎️", "e:🎮") 형식만 사용해. 가능하면 허용 ID를 우선 사용해.
 허용 kind 목록: ${PROMPT_KINDS}
 7. colors는 선택 사항이며 넣을 때만 ["#RRGGBB", "#RRGGBB"] 형식 1~2개.
+8. final.story와 santa는 아이가 실제로 그 선물을 받는다고 약속하면 안 돼. 부모님이나 산타가 그 선물을 주지 않을 수도 있어.
+   - 소원 선물 이름은 꼭 또렷하게 넣고, 그 선물의 생김새·쓰임·설렘을 생생하게 그려 줘. 두루뭉술하게 돌려 말하지 마.
+   - 대신 '소원을 잘 들었어 / 꼭 기억할게 / 그 선물로 하고 싶은 일을 상상해 봐 / 손꼽아 기다린 마음이 멋져' 쪽으로 써.
+   - 금지 표현: 선물할게, 줄게, 보내 줄게, 가져다줄게, 준비했어, 품에 안길 거야, 찾아왔어, 도착했어, 받게 될 거야, 머리맡에 놓아둘게.
+   좋은 예) "아이폰" final: "반짝이는 사과 로고 아이폰! {이름:가} 이 소원을 얼마나 손꼽아 기다렸는지 산타 할아버지도 다 알고 계셔."
+   좋은 예) "아이폰" santa: "아이폰으로 어떤 순간을 찍고 싶은지 할아버지한테도 꼭 들려주렴. {이름:가} 바라는 그 마음, 할아버지가 소중히 기억할게."
+   나쁜 예) "진짜 아이폰이 품에 쏙 안길 거야!", "산타가 애플 기기를 선물할게!"
 
 출력 JSON 스키마:
 {
@@ -205,10 +218,10 @@ ${listStr}
       "final": {
         "kind": "25일 소원 상자 대표 모델 ID 또는 e:이모지",
         "colors": ["#ffffff"],
-        "story": "25일 소원 상자 한 줄 이야기 (20~60자)"
+        "story": "25일 소원 상자 한 줄 이야기 (20~60자, 선물 이름은 또렷하게, 받는다는 약속은 금지)"
       },
       "santa": [
-        "산타 할아버지가 이 소원에 맞춰 해 주는 따뜻한 답장 문장 1~2개 (반말, 각 30~80자)"
+        "산타 할아버지가 이 소원에 맞춰 해 주는 따뜻한 답장 문장 1~2개 (반말, 각 30~80자, 선물 이름은 넣되 준다는 약속은 금지)"
       ]
     }
   ]

@@ -229,7 +229,7 @@ export function itemOf(ref, ctx) {
   }
   if (id === 'e') {
     const e = key, name = emojiName(e), wish = ctx.wishes?.[0] || '';
-    if (ref.endsWith(':final')) return { ref, theme: 'e', name: wish || name, kind: 'e:' + e, colors: [], story: fill('산타 할아버지께 {소원} 이야기가 잘 전해졌어! 크리스마스 아침을 기대해 봐.', { ...ctx, wish }), final: true };
+    if (ref.endsWith(':final')) return { ref, theme: 'e', name: wish || name, kind: 'e:' + e, colors: [], story: fill('산타 할아버지께 {소원} 이야기가 잘 전해졌어! 손꼽아 기다린 스물다섯 날이 정말 멋졌어.', { ...ctx, wish }), final: true };
     const tpl = E_STORY[hash(e) % E_STORY.length];
     return { ref, theme: 'e', name, kind: 'e:' + e, colors: [], story: fill(tpl.replace('{n:이}', josa(name, '이')).replace('{n:은}', josa(name, '은')).replace('{n:을}', josa(name, '을')).replace('{n}', name), { ...ctx, wish }) };
   }
@@ -240,7 +240,7 @@ export function itemOf(ref, ctx) {
     const se = finalKindOf(wish) ? null : searchEmoji(wish, 5);
     const special = finalKindOf(wish) || (se ? 'e:' + se : null);
     const [kind, colors] = special ? [special, []] : th.final;
-    return { ref, theme: id, name: wish || '소원 선물', kind, colors, story: fill('산타 할아버지께 {소원} 이야기가 잘 전해졌어! 크리스마스 아침을 기대해 봐.', c), final: true };
+    return { ref, theme: id, name: wish || '소원 선물', kind, colors, story: fill('산타 할아버지께 {소원} 이야기가 잘 전해졌어! 손꼽아 기다린 스물다섯 날이 정말 멋졌어.', c), final: true };
   }
   if (key[0] === 's') {
     const [name, kind, colors, story] = THEMES.winter.special[+key.slice(1)];
