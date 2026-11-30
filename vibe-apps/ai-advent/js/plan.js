@@ -154,9 +154,79 @@ export function makePlan(wishes, keep = {}) {
   return { plan: plan.slice(1), themes: list, found, wishOf };
 }
 
+// AI/캐시 팩을 기존 25일 구조(특별 상자·이미 연 상자 유지)에 끼워 넣기
+export function makeAiPlan(wishes, packs, keep = {}, prevAi = {}) {
+  const base = makePlan(wishes, keep);
+  const plan = [...base.plan];
+  const ai = {};
+  const usedName = new Set();
+
+  // 이미 연 상자 중 AI 아이템은 그대로 보존
+  Object.keys(keep).forEach(d => {
+    const ref = keep[d];
+    if (ref && ref.startsWith('ai:')) {
+      const k = ref.slice(3);
+      if (prevAi && prevAi[k]) {
+        ai[k] = prevAi[k];
+        usedName.add(prevAi[k][0]);
+      }
+    }
+  });
+
+  // 25일 소원 상자
+  const firstPack = packs.find(Boolean);
+  if (!keep[25] && firstPack && firstPack.final) {
+    const finWish = firstPack.wish || wishes[0] || '소원 선물';
+    ai.final = [finWish, firstPack.final.kind, firstPack.final.colors || [], firstPack.final.story, finWish];
+    plan[24] = 'ai:final';
+    usedName.add(finWish);
+  }
+
+  // 일반 20일 (특별 상자 6·12·18·24 제외)
+  const normalDays = [];
+  for (let d = 1; d <= 24; d++) if (!SPECIAL_DAYS.includes(d)) normalDays.push(d);
+  const ptr = wishes.map(() => 0);
+
+  normalDays.forEach((d, i) => {
+    if (keep[d]) return;
+    const t = i % wishes.length;
+    const p = packs[t];
+    if (!p || !Array.isArray(p.items) || !p.items.length) return;
+    while (ptr[t] < p.items.length && usedName.has(p.items[ptr[t]].name)) ptr[t]++;
+    if (ptr[t] >= p.items.length) return;
+    const it = p.items[ptr[t]++];
+    usedName.add(it.name);
+    ai[String(d)] = [it.name, it.kind, it.colors || [], it.story, p.wish || wishes[t]];
+    plan[d - 1] = `ai:${d}`;
+  });
+
+  const sayLines = wishes.map((w, i) => {
+    const p = packs[i];
+    if (p && p.say) return p.say;
+    const f = base.found.find(x => x.wish === w);
+    return f && f.theme && f.theme[0] === '@'
+      ? `${f.wish}! ${f.theme.slice(1)} 친구들로 상자를 채워 볼게.`
+      : f && f.theme
+        ? `${f.wish}! ${THEMES[f.theme].say}.`
+        : `${w}! 처음 들어 보는 멋진 선물이야. 겨울 마법 상자로 준비할게.`;
+  });
+  const santaLines = packs.flatMap(p => (p && Array.isArray(p.santa) ? p.santa : [])).filter(Boolean).slice(0, 3);
+  return { ...base, plan, ai: Object.keys(ai).length ? ai : null, sayLines, santaLines };
+}
+
 // 아이템 정보 꺼내기
 export function itemOf(ref, ctx) {
   const [id, key] = ref.split(':');
+  if (id === 'ai') {
+    const raw = ctx.ai && ctx.ai[key];
+    if (raw) {
+      const [name, kind, colors, story, w] = raw;
+      const wish = w || ctx.wishes?.[0] || '';
+      return { ref, theme: 'ai', name, kind: kind || 'gift', colors: colors || [], story: fill(story || '', { ...ctx, wish }), final: key === 'final' };
+    }
+    const [name, kind, colors, story] = THEMES.winter.items[0];
+    return { ref, theme: 'winter', name, kind, colors, story: fill(story, ctx), final: key === 'final' };
+  }
   if (id === 'e') {
     const e = key, name = emojiName(e), wish = ctx.wishes?.[0] || '';
     if (ref.endsWith(':final')) return { ref, theme: 'e', name: wish || name, kind: 'e:' + e, colors: [], story: fill('산타 할아버지께 {소원} 이야기가 잘 전해졌어! 크리스마스 아침을 기대해 봐.', { ...ctx, wish }), final: true };

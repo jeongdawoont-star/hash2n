@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "AI 어드벤트 캘린더",
+    desc: "산타 할아버지께 받고 싶은 선물을 편지로 적으면, AI가 소원에 맞춘 25일치 3D 선물과 한 줄 이야기·덕담·운세·크리스마스 답장까지 준비해 주는 디지털 어드벤트 캘린더다.",
+    tags: "christmas, advent-calendar, ai, threejs, 3d, kids, fortune, games",
+    category: "games",
+    link: "./vibe-apps/ai-advent/",
+    image: "img-re/ai-advent.avif",
+  },
+
+  {
     title: "단계별 미술 작품 감상",
     desc: "5학년 미술 '작품 속 내용과 형식' 학습 자료다. 내용과 형식을 배우고 퀴즈로 확인한 뒤, 명화를 보며 알맞은 문장과 낱말을 골라 비평문을 완성한다. 교사용 강의 슬라이드와 인쇄용 학습지도 들어 있다.",
     tags: "미술, 감상, 비평문, 내용과 형식, 명화, 5학년, 학습지",
@@ -56,15 +65,6 @@ export const RECORDS = [
     category: "games",
     link: "./vibe-apps/isekai-golf/",
     image: "img-re/isekai-golf.avif",
-  },
-
-  {
-    title: "AI 어드벤트 캘린더",
-    desc: "산타 할아버지께 보낼 편지를 쓰면 크리스마스까지 관련 이미지와 덕담, 운세를 열어볼 수 있는 디지털 어드밴트 캘린더이다.",
-    tags: "christmas, advent-calendar, threejs, 3d, kids, fortune, games",
-    category: "games",
-    link: "./vibe-apps/ai-advent/",
-    image: "img-re/ai-advent.avif",
   },
 
   {

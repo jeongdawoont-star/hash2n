@@ -1,6 +1,6 @@
 // 화면 흐름: 첫 만남 → 이름 → 편지 → 달력 → 상자 열기 → 카드
 import * as G from './scene.js';
-import { makePlan, analyzeLetter, itemOf, fortuneOf, fill, josa, today, seasonOf, canOpen, daysUntil, DAYS } from './plan.js';
+import { makePlan, makeAiPlan, analyzeLetter, itemOf, fortuneOf, fill, josa, today, seasonOf, canOpen, daysUntil, DAYS } from './plan.js';
 import { THEMES } from '../data/themes.js';
 import { SANTA } from '../data/words.js';
 import { load, save, blank, archive, wipe, toCode, fromCode } from './store.js';
@@ -24,8 +24,32 @@ const IC = {
 const WRAP_CSS = [['#e63946', '#ffd166'], ['#2d6a4f', '#e63946'], ['#4cc9f0', '#ffffff'], ['#ff8fab', '#ffffff'], ['#9b5de5', '#ffd166'], ['#f2c14e', '#e63946'], ['#7fb7e0', '#ffffff'], ['#e76f51', '#2d6a4f']];
 
 // ---------- 도우미 ----------
+const ADVENT_API = (location.protocol.startsWith('http') && !location.hostname.endsWith('github.io') && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
+  ? `${location.origin}/api/advent`
+  : 'https://hash2n.vercel.app/api/advent';
+async function fetchAiPacks(wishes) {
+  if (!navigator.onLine) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 16000);
+  try {
+    const res = await fetch(ADVENT_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wishes }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.packs)) return null;
+    return data;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ctx = () => ({ name: st.name, wishes: st.wishes, msg: st.msg, wishOf: st.wishOf || {}, season: st.season, created: st.created });
+const ctx = () => ({ name: st.name, wishes: st.wishes, msg: st.msg, wishOf: st.wishOf || {}, ai: st.ai || null, season: st.season, created: st.created });
 const T = s => fill(s, ctx());
 function persist() { save(st); }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
@@ -107,12 +131,26 @@ function goLetter() {
     if (!wishes.length) { toast('받고 싶은 선물을 하나 적어 줘'); return; }
     st.wishes = wishes; st.msg = $('#ms').value.trim();
     const keep = {}; Object.keys(st.opened).forEach(d => { if (st.plan) keep[d] = st.plan[d - 1]; });
-    const r = makePlan(wishes, keep); st.plan = r.plan; st.wishOf = r.wishOf; st.themes = r.themes; st.step = 'calendar'; persist();
+    const prevAi = st.ai || {};
     sfx.send(); view.innerHTML = `<div class="talk"><span class="who">${FAIRY}</span>편지를 우체통에 쏙!</div>`;
+    const aiPromise = fetchAiPacks(wishes);
     await G.sendLetter();
     view.innerHTML = `<div class="talk"><span class="who">${FAIRY}</span>산타 할아버지가 편지를 읽고 계셔… 반짝반짝…</div>`;
-    G.celebrate('village'); sfx.sparkle(); await sleep(1300);
-    const lines = r.found.map(f => f.theme && f.theme[0] === '@' ? `${f.wish}! ${f.theme.slice(1)} 친구들로 상자를 채워 볼게.` : f.theme ? `${f.wish}! ${THEMES[f.theme].say}.` : `${f.wish}! 처음 들어 보는 멋진 선물이야. 겨울 마법 상자로 준비할게.`);
+    G.celebrate('village'); sfx.sparkle();
+    const [aiRes] = await Promise.all([aiPromise, sleep(1300)]);
+    let lines;
+    if (aiRes) {
+      const r = makeAiPlan(wishes, aiRes.packs, keep, prevAi);
+      st.plan = r.plan; st.wishOf = r.wishOf; st.themes = r.themes; st.ai = r.ai; st.aiSanta = r.santaLines && r.santaLines.length ? r.santaLines : null;
+      lines = r.sayLines.map(l => T(l));
+    } else {
+      const r = makePlan(wishes, keep);
+      const keptAi = {};
+      Object.keys(keep).forEach(d => { if (keep[d] && keep[d].startsWith('ai:')) { const k = keep[d].slice(3); if (prevAi[k]) keptAi[k] = prevAi[k]; } });
+      st.plan = r.plan; st.wishOf = r.wishOf; st.themes = r.themes; st.ai = Object.keys(keptAi).length ? keptAi : null; st.aiSanta = null;
+      lines = r.found.map(f => f.theme && f.theme[0] === '@' ? `${f.wish}! ${f.theme.slice(1)} 친구들로 상자를 채워 볼게.` : f.theme ? `${f.wish}! ${THEMES[f.theme].say}.` : `${f.wish}! 처음 들어 보는 멋진 선물이야. 겨울 마법 상자로 준비할게.`);
+    }
+    st.step = 'calendar'; persist();
     const d = now(), first = daysUntil(1, st.season, d);
     talk([...lines, T('산타 할아버지가 {이름:을} 위해 스물다섯 개 상자를 준비하셨대.'),
       first > 0 ? `12월 1일부터 하루에 하나씩 열 수 있어. ${first}일만 기다려!` : '못 연 상자가 있으면 몰아서 열어도 괜찮아. 오늘 상자부터 열어 볼까?'], goCalendar);
@@ -195,7 +233,11 @@ function goCard(n, fresh) {
 }
 function goSanta() {
   const c = ctx(); c.wish = st.wishes.join(', ');
-  const lines = SANTA.lines.map(l => l === '{말} ' ? (st.msg ? `‘${st.msg}’라고 써 준 말은 할아버지 마음에 꼭 간직할게.` : '') : fill(l, c)).filter(Boolean);
+  const aiLines = Array.isArray(st.aiSanta) && st.aiSanta.length ? st.aiSanta.map(l => fill(l, c)) : [];
+  const lines = SANTA.lines.flatMap((l, idx) => {
+    if (l === '{말} ') return [st.msg ? `‘${st.msg}’라고 써 준 말은 할아버지 마음에 꼭 간직할게.` : '', ...aiLines];
+    return [fill(l, c)];
+  }).filter(Boolean);
   view.innerHTML = `<div class="letter santa"><h2>${esc(fill(SANTA.open, c))}</h2>${lines.map(l => `<p>${esc(l)}</p>`).join('')}<p class="sign">${esc(SANTA.sign)}</p></div>
     <div class="row end"><button class="btn go" id="bk">달력으로</button></div>`;
   sfx.jingle();

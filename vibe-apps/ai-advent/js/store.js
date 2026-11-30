@@ -3,7 +3,7 @@ const KEY = 'ai-advent-calendar.v1';
 const ARCHIVE = 'ai-advent-calendar.archive';
 
 export function blank(season) {
-  return { v: 1, season, created: Date.now(), name: '', wishes: [], msg: '', plan: null, opened: {}, settings: { sound: true, crisp: false }, step: 'intro' };
+  return { v: 1, season, created: Date.now(), name: '', wishes: [], msg: '', plan: null, ai: null, aiSanta: null, opened: {}, settings: { sound: true, crisp: false }, step: 'intro' };
 }
 
 export function load() {
@@ -27,6 +27,8 @@ export function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }
 // 이어하기 코드: 저장 내용을 글자로 바꾼 것
 export function toCode(state) {
   const slim = { s: state.season, c: state.created, n: state.name, w: state.wishes, m: state.msg, p: state.plan, o: state.opened };
+  if (state.ai) slim.a = state.ai;
+  if (state.aiSanta && state.aiSanta.length) slim.sa = state.aiSanta;
   const b = btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
   return 'AIAC-' + b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -36,6 +38,6 @@ export function fromCode(code, base) {
     while (b.length % 4) b += '=';
     const o = JSON.parse(decodeURIComponent(escape(atob(b))));
     if (!o || !Array.isArray(o.p) || typeof o.n !== 'string') return null;
-    return { ...base, season: o.s, created: o.c, name: o.n, wishes: o.w || [], msg: o.m || '', plan: o.p, opened: o.o || {}, step: 'calendar' };
+    return { ...base, season: o.s, created: o.c, name: o.n, wishes: o.w || [], msg: o.m || '', plan: o.p, ai: o.a || null, aiSanta: o.sa || null, opened: o.o || {}, step: 'calendar' };
   } catch (e) { return null; }
 }
