@@ -8,7 +8,7 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const CACHE_COLLECTION = 'advent_cache';
-const CACHE_VERSION = 2; // 2: 25일·산타 문장이 선물을 약속하지 않게
+const CACHE_VERSION = 3; // 2: 25일·산타 문장이 선물을 약속하지 않게, 3: 이름 조사 바로잡기
 const DEFAULT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
 const ALLOWED_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$|^https:\/\/([a-z0-9-]+\.)?(hash2n\.(vercel\.app|github\.io|com|kr)|vercel\.app)$/i;
 
@@ -141,7 +141,10 @@ function cleanColors(arr) {
   return arr.filter(c => typeof c === 'string' && HEX_RE.test(c.trim())).slice(0, 2);
 }
 function cleanText(s, maxLen) {
-  return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+    // 이름 자리표시자 뒤 이중 조사 바로잡기: {이름:이}의 → {이름:의}, {이름:가}에게 → {이름:에게}
+    .replace(/\{이름:(?:이|가)\}(의|에게|한테|도|는|와|랑)/g, '{이름:$1}')
+    .slice(0, maxLen);
 }
 function validatePack(raw, wish) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return null;
@@ -189,7 +192,7 @@ ${listStr}
 
 규칙:
 1. 반드시 아래 JSON 형식만 출력해 (마크다운 코드블록 없이 순수 JSON).
-2. 특정 사람 이름(예: 민준이 등)은 절대 넣지 마. 아이 이름은 자리표시자만 써: 부를 때 {이름:아}, 주어 {이름:가}, 목적어 {이름:를}, '~에게'는 {이름:에게}. 조사는 자리표시자 안에만 넣고 뒤에 또 붙이지 마(틀린 예: {이름:가}에게). 소원은 {소원} 사용 가능.
+2. 특정 사람 이름(예: 민준이 등)은 절대 넣지 마. 아이 이름은 자리표시자만 써: 부를 때 {이름:아}, 주어 {이름:가}, 목적어 {이름:를}, '~에게'는 {이름:에게}, '~의'는 {이름:의}. 조사는 자리표시자 안에만 넣고 뒤에 또 붙이지 마(틀린 예: {이름:가}에게). 소원은 {소원} 사용 가능.
 3. 같은 3D 모델(kind)이어도 소원의 세계관·부품·액세서리·밈·특징을 살린 센스 있는 한국어 이름(name)과 다정한 반말 한 줄 이야기(story)를 지어 줘.
    예) "GTA6" → "바이스 시티 선글라스"(glassesstar), "오픈월드 비밀 지도"(mapmagic), "스포츠카 열쇠"(key), "네온 야자수 스티커"(sticker) 등.
    예) "플스5 프로" → "듀얼센스 그립"(gamepad), "초고속 SSD 칩"(cartridge), "4K 빛나는 배지"(badge), "헤드셋 거치대"(headphone) 등.
