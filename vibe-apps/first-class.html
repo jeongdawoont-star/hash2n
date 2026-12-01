@@ -3014,15 +3014,15 @@ function lgWatch(){
   if(lg.unsub)lg.unsub();
   lg.unsub=lg.F.onSnapshot(lgRef('app/attitude'),snap=>{
     const pen=(snap.exists()&&snap.data().pen)||{};lg.pen=pen;if(!lgOnOf(lg.cfg))return;
-    const c=lgCls();c.lgDone=c.lgDone||{};let nMinus=0,nPlus=0,nBuy=0,resend=false;
+    const c=lgCls();c.lgDone=c.lgDone||{};let nMinus=0,nPlus=0,nBuy=0,nFix=0,resend=false;
     for(const [id,p] of Object.entries(pen)){
       if(p.applied)continue;if(c.lgDone[id]){resend=true;continue;}
       if(!c.students.some(s=>s.id===p.sid))continue;const d=-(+p.pts||0);if(!d)continue;
       c.scores[p.sid]=(+c.scores[p.sid]||0)+d;c.scoreLog.push({sids:[p.sid],d,at:Date.now()});if(c.scoreLog.length>300)c.scoreLog.shift();
-      c.lgDone[id]=Date.now();p.kind==='buy'?nBuy++:d<0?nMinus++:nPlus++;}
+      c.lgDone[id]=Date.now();p.kind==='fix'?nFix++:p.kind==='buy'?nBuy++:d<0?nMinus++:nPlus++;}
     for(const id in c.lgDone)if(!pen[id])delete c.lgDone[id];
-    if(nMinus||nPlus||nBuy){persist();if(DB.tab==='score'&&c===cls())renderScore();toast('학생 라운지에서 받음: '+[nMinus?`태도 감점 ${nMinus}건(머쓱 −)`:'',nBuy?`포인트→주식 돈 ${nBuy}건(칭찬 −)`:'',nPlus?`주식 돈→포인트 ${nPlus}건(칭찬 +)`:''].filter(Boolean).join(', '));}
-    if(nMinus||nPlus||nBuy||resend)lgSoon(2000);
+    if(nMinus||nPlus||nBuy||nFix){persist();if(DB.tab==='score'&&c===cls())renderScore();toast('학생 라운지에서 받음: '+[nMinus?`태도 감점 ${nMinus}건(머쓱 −)`:'',nBuy?`포인트→주식 돈 ${nBuy}건(칭찬 −)`:'',nPlus?`주식 돈→포인트 ${nPlus}건(칭찬 +)`:'',nFix?`환전 되돌리기 ${nFix}건`:''].filter(Boolean).join(', '));}
+    if(nMinus||nPlus||nBuy||nFix||resend)lgSoon(2000);
   },e=>lgStatus('감점 받기 오류: '+(e.code||e.message)));
   /* 🔨 자리 경매 낙찰 → 매석(자리 잠금) 적용 버튼 */
   if(lg.aucUnsub)lg.aucUnsub();

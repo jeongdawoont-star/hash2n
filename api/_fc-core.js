@@ -53,6 +53,8 @@ export function makeCore({ db, auth, X, codes = null, now = () => Date.now() }) 
       const tx = {
         now: now(),
         async get(p) { const s = await t.get(D(code, p)); if (s.exists) { exists.add(p); return s.data(); } return null; },
+        /** 잠그지 않는 읽기 (반 공용 문서용). exists에 넣지 않아서 쓸 때는 merge set → 필드 단위로 합쳐져 다른 요청을 덮지 않음 */
+        async peek(p) { const s = await D(code, p).get(); return s.exists ? s.data() : null; },
         async col(n) { const q = await t.get(C(code, n)); return q.docs.map(d => { exists.add(n + '/' + d.id); return { id: d.id, ...d.data() }; }); },
       };
       const r = await X.run(tx, w, name, args);

@@ -579,7 +579,7 @@ const nm = id => stu(id)?.name || (id ? '(알 수 없음)' : '');
 const others = () => roster().filter(s => s.id !== U.me);
 /** 주식 설정. unit = 최소 투자 금액 단위(기본 10만원 = 100,000원), rate = 1P의 가치, buyFee = 포인트→돈 수수료%, fee = 돈→포인트 수수료%, div = 배당률% */
 const ST = () => {
-  const def = { floor: 10, unit: 100000, rate: 1000000, buyFee: 10, fee: 10, div: 10, allowSelf: false, minBudget: 5 };
+  const def = { ...globalThis.FCEcon.DEF_ST };
   const cur = S.set?.stock || {};
   return Object.assign(def, cur, { unit: +(cur.unit) || 100000 });
 };
@@ -1144,18 +1144,20 @@ function walletView() {
   const xl = (w.xl || []).slice(-6).reverse(), legacy = (w.ex || []).filter(e => e.st === 'req');
   const log = (w.log || []).slice().reverse();
   return `<div class="body"><div class="col" style="flex:1">
+    ${econPaused() ? '<div class="notice">⏸ 선생님이 경제 활동을 잠시 멈췄어요. 지금은 환전·투자·매점을 쓸 수 없어요.</div>' : ''}
     <div class="card"><h2>👛 내 화폐</h2><div style="font-family:var(--f-d);font-size:38px">${won(w.cash || 0)}</div>
       <p class="small" style="margin:4px 0 0">${locked ? `📈 투자 중 <b>${won(locked)}</b> · ` : ''}쓸 수 있는 돈 <b>${won(free)}</b> · ⭐ 내 칭찬 포인트 <b>${my}P</b></p></div>
-    <div class="card"><h2>⭐ → 💰 포인트를 화폐로</h2><div class="row"><input type="number" id="buyPts" min="1" max="${Math.max(1, my)}" value="1" style="width:90px"> P 바꾸기 <button class="btn p" data-a="buy" ${my > 0 ? '' : 'disabled'}>바꾸기</button></div>
+    <div class="card"><h2>⭐ → 💰 포인트를 화폐로</h2><div class="row"><input type="number" id="buyPts" min="1" max="${Math.max(1, my)}" value="${Math.max(1, Math.min(st.xMin, my))}" style="width:90px"> P 바꾸기 <button class="btn p" data-a="buy" ${my > 0 ? '' : 'disabled'}>바꾸기</button></div>
       <p class="small muted" style="margin:6px 0 0" id="buyPrev">1P = ${won(st.rate)} · 수수료 ${st.buyFee}% 빼고 <b>${won(b1.net)}</b> 받아요 · 내 칭찬 점수가 그만큼 줄어요</p></div>
-    <div class="card"><h2>💰 → ⭐ 화폐를 포인트로 (저축)</h2><div class="row"><input type="number" id="sellPts" min="1" value="1" style="width:90px"> P 받기 <button class="btn g" data-a="sell" ${maxSell ? '' : 'disabled'}>환전</button></div>
+    <div class="card"><h2>💰 → ⭐ 화폐를 포인트로 (저축)</h2><div class="row"><input type="number" id="sellPts" min="1" value="${Math.max(1, Math.min(st.xMin, maxSell))}" style="width:90px"> P 받기 <button class="btn g" data-a="sell" ${maxSell ? '' : 'disabled'}>환전</button></div>
       <p class="small muted" style="margin:6px 0 0" id="sellPrev">1P 받으려면 <b>${won(s1.cost)}</b> (수수료 ${st.fee}% 포함) · 지금 최대 ${maxSell}P · 남겨 둬도 괜찮아요</p>
+      <p class="small" style="margin:6px 0 0">💡 환전은 한 번에 <b>${st.xMin}P 이상</b>${+st.xGap ? `, ${st.xGap}초에 한 번` : ''}${+st.xDay ? `, 하루 <b>${st.xDay}번</b>까지 (오늘 ${(w.xl || []).filter(x => x.by !== 't' && todayKey(x.at) === todayKey()).length}번 함)` : ''}. 조금씩 여러 번 말고 한 번에 모아서 바꿔요.</p>
       ${legacy.length ? `<p class="small" style="margin:6px 0 0">⏳ 예전 방식 환전 신청 ${legacy.length}건 — 선생님 확인 중</p>` : ''}
       <div class="log" style="margin-top:6px">${xl.map(x => `<div><time>${fmtT(x.at)}</time><span>${x.dir === 'buy' ? `⭐${x.pts}P → 💰${won(x.won)}` : `💰${won(x.won)} → ⭐${x.pts}P`}</span><span class="pill">수수료 ${won(x.fee)}</span></div>`).join('')}</div></div></div>
     <div class="card col fill" style="flex:1.4"><h2>📜 정산 기록</h2><div class="scroll fill"><table class="t"><tr><th>라운드</th><th>내용</th><th class="r">금액</th><th class="r">받은 돈</th></tr>
     ${log.map(l => l.kind === 'div'
       ? `<tr><td>${esc(l.title)}</td><td>🎁 배당금 (투자받은 돈의 ${l.pctv}%)</td><td class="r">${won(l.received)}</td><td class="r up"><b>+${won(l.profit)}</b></td></tr>`
-      : `<tr><td>${esc(l.title)}</td><td>📈 투자 수익 <span class="${cls(l.profit)}">${pct(l.principal ? l.profit / l.principal : 0)}</span></td><td class="r">${won(l.principal)}</td><td class="r ${cls(l.profit)}"><b>${l.profit > 0 ? '+' : ''}${won(l.profit)}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">아직 정산 기록이 없어요</td></tr>'}</table>
+      : `<tr><td>${esc(l.title)}</td><td>📈 투자 수익 <span class="${cls(l.profit)}">${pct(l.principal ? l.profit / l.principal : 0)}</span>${+l.tax ? `<div class="tiny muted">세금 −${won(l.tax)} 뗀 금액</div>` : ''}</td><td class="r">${won(l.principal)}</td><td class="r ${cls(l.profit)}"><b>${l.profit > 0 ? '+' : ''}${won(l.profit)}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">아직 정산 기록이 없어요</td></tr>'}</table>
     ${(() => { const R = curRound(), m = R && R.status !== 'settled' && w.inv?.[R.id]; return m && Object.keys(m).length ? `<h2 style="margin-top:14px">🔒 이번 라운드 내 투자 (나만 보여요)</h2><table class="t">${Object.entries(m).map(([k, v]) => `<tr><td>${esc(nm(k))}</td><td class="r">${won(v * st.unit)}</td><td class="r ${cls(growth(k, R))}">${pct(growth(k, R))}</td><td class="r ${cls(growth(k, R))}">${won(v * st.unit * (growth(k, R) || 0))}</td></tr>`).join('')}</table>` : ''; })()}</div></div></div>`;
 }
 AFTER.stock = () => {
@@ -1206,6 +1208,57 @@ A.sell = () => {
     await money('xsell', { pts });
   }, '저축하기');
 };
+/* ⏸ 경제 활동 멈춤: 서버가 학생의 환전·투자·매점·입찰·송금을 모두 거절 (선생님 작업은 됨) */
+const econPaused = () => !!S.set?.econ?.pause;
+A.econPause = () => {
+  const on = !econPaused();
+  confirmBox(on ? '학생들의 환전·투자·매점·경매·송금을 잠시 멈출까요?\n선생님 작업(정산·되돌리기·경매 취소)은 그대로 할 수 있어요.' : '경제 활동을 다시 열까요?', async () => {
+    await DB.multi([['app/settings', { econ: { pause: on, pauseAt: Date.now() } }]]); toast(on ? '⏸ 경제 활동을 멈췄어요' : '▶ 경제 활동을 다시 열었어요');
+  }, on ? '멈추기' : '다시 열기');
+};
+/** ⏪ 되돌리기 계획: 시각 T 이후의 환전(양방향)과 그 뒤에 한 주식 정산을 취소.
+    지갑: 환전으로 오간 돈·정산으로 받은 돈을 되돌리고 그 기록을 지움 / 점수: 환전마다 반대 조정(fix)을 보내 퍼스트클래스 점수를 되돌림
+    (선생님이 그 뒤에 직접 준 칭찬·매점 구매·경매는 그대로) */
+function rollbackPlan(T, wl, stock) {
+  const rows = [], pen = {}, list = [], now = Date.now();
+  for (const w of wl) {
+    const xs = (w.xl || []).filter(x => +x.at >= T), sl = (w.log || []).filter(l => (l.kind === 'stock' || l.kind === 'div') && +l.at >= T);
+    if (!xs.length && !sl.length) continue;
+    let dCash = 0, dPts = 0;
+    for (const x of xs) {
+      const sell = x.dir === 'sell'; dCash += sell ? +x.won : -x.won; dPts += sell ? -x.pts : +x.pts;
+      pen['fix' + x.id] = { sid: w.id, pts: sell ? +x.pts : -x.pts, at: now, applied: false, kind: 'fix', reason: `되돌리기: ${sell ? '화폐 → 포인트' : '포인트 → 화폐'} ${x.pts}P 취소` };
+    }
+    const dSettle = sl.reduce((a, l) => a + (+l.profit || 0), 0); dCash -= dSettle;
+    rows.push({ sid: w.id, n: xs.length, dCash, dPts, dSettle, cash: +w.cash || 0 });
+    list.push(['wallets/' + w.id, { cash: (+w.cash || 0) + dCash, xl: (w.xl || []).filter(x => +x.at < T), log: (w.log || []).filter(l => !sl.includes(l)) }]);
+  }
+  const rounds = Object.values(stock?.rounds || {}).filter(r => r.status === 'settled' && +r.settledAt >= T);
+  if (Object.keys(pen).length) list.push(['app/attitude', { pen }]);
+  if (rounds.length) list.push(['app/stock', { rounds: Object.fromEntries(rounds.map(r => [r.id, { status: 'closed', settledAt: null, final: null, rate: null, rawRate: null, recv: null, divPct: null, undoneAt: now }])) }]);
+  return { rows, rounds, list };
+}
+A.rollback = async () => {
+  if (!U.teacher) return;
+  if (!econPaused()) return toast('먼저 ⏸ 경제 활동 멈춤을 켜요 (되돌리는 동안 학생이 환전하면 계산이 어긋나요)');
+  const v = $('#rbAt').value; const T = v ? new Date(v).getTime() : NaN; if (!(T > 0)) return toast('되돌릴 시각을 골라요');
+  const [wl, stock] = await Promise.all([DB.getCol('wallets'), DB.get('app/stock')]);
+  const P = rollbackPlan(T, wl, stock);
+  if (!P.rows.length && !P.rounds.length) return toast(`${new Date(T).toLocaleString()} 이후에는 되돌릴 환전·정산이 없어요`);
+  const rows = P.rows.slice().sort((a, b) => a.dPts - b.dPts);
+  const m = modal(`${mHead('⏪ 되돌리기 미리보기')}<div class="mb">
+    <p style="margin:0 0 6px"><b>${new Date(T).toLocaleString()}</b> 이후의 환전 ${P.rows.reduce((a, r) => a + r.n, 0)}건${P.rounds.length ? `과 주식 정산(${P.rounds.map(r => esc(r.title)).join(', ')})` : ''}을 취소해요.</p>
+    <p class="small muted" style="margin:0 0 8px">선생님이 그 뒤에 직접 준 칭찬 점수, 매점 구매, 경매는 그대로예요. 점수는 퍼스트클래스가 켜져 있을 때 들어가요.${P.rounds.length ? ' 정산이 취소된 라운드는 \'투자 마감\' 상태로 돌아가서 다시 정산할 수 있어요.' : ''}</p>
+    <div class="scroll" style="max-height:50vh"><table class="t"><tr><th>학생</th><th class="r">점수</th><th class="r">화폐</th><th class="r">정산 취소</th></tr>
+    ${rows.map(r => { const s = sc(r.sid), c2 = r.cash + r.dCash; return `<tr><td>${esc(nm(r.sid))}</td><td class="r">${s} → <b>${s + r.dPts}</b></td><td class="r">${won(r.cash)} → <b class="${c2 < 0 ? 'dn' : ''}">${won(c2)}</b></td><td class="r">${r.dSettle ? '−' + won(r.dSettle) : ''}</td></tr>`; }).join('')}</table></div>
+    ${rows.some(r => r.cash + r.dCash < 0) ? '<p class="small" style="color:var(--bad);margin:8px 0 0">빨간 금액은 그사이 정산금으로 매점 등에서 쓴 학생이라 화폐가 마이너스가 돼요(빚).</p>' : ''}</div>
+    <div class="mf"><button class="btn" data-a="closeModal">닫기</button><button class="btn p" id="rbGo">이대로 되돌리기</button></div>`, { wide: true });
+  m.querySelector('#rbGo').addEventListener('click', async () => {
+    const [wl2, st2] = await Promise.all([DB.getCol('wallets'), DB.get('app/stock')]); // 누르는 순간 다시 계산
+    const p = rollbackPlan(T, wl2, st2); await DB.multi(p.list); closeModal();
+    toast(`되돌렸어요: 학생 ${p.rows.length}명${p.rounds.length ? ` · 정산 ${p.rounds.length}개 취소` : ''}. 퍼스트클래스를 켜 두면 점수가 들어가요`);
+  });
+};
 /** 선생님 일괄 저축: 학생마다 바로 쓸 수 있는 화폐(투자 중인 돈 제외)로 살 수 있는 만큼 포인트로 */
 function bulkSellPlan() {
   const one = sellCalc(1).cost; if (!(one > 0)) return [];
@@ -1242,6 +1295,12 @@ function stockAdmin(R) {
       ${R && R.status !== 'settled' ? '<button class="btn g" data-a="roundSettle">지금 점수로 정산</button>' : ''}</div>
       ${R && R.status !== 'settled' && recvTop.length ? `<p class="small" style="margin:8px 0 0">💰 투자 많이 받은 친구: ${recvTop.map(([k, v]) => `<b>${esc(nm(k))}</b> ${won(v * st.unit)}`).join(' · ')}</p>` : ''}
       <p class="small muted" style="margin:8px 0 0">새 라운드를 열면 그 순간의 주가(칭찬 점수, 화폐 교환은 빼고)를 시작 점수로 기록해요. 정산하면 ① 투자한 학생은 성장률만큼 벌거나 잃고 ② 투자를 받은 학생은 받은 돈의 ${st.div}%를 배당금으로 받아요.</p></div>
+    <div class="card"><h2>🧯 경제 관리</h2>
+      <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center"><button class="btn ${econPaused() ? 'g' : 'p'}" data-a="econPause">${econPaused() ? '▶ 경제 활동 다시 열기' : '⏸ 경제 활동 멈추기'}</button>
+      <span class="pill ${econPaused() ? 'warn' : 'ok'}">${econPaused() ? '⏸ 멈춤 — 학생 환전·투자·매점·경매 안 됨' : '▶ 학생 활동 열림'}</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"><label class="f">이 시각으로 되돌리기<input type="datetime-local" id="rbAt" oninput="globalThis.__rbAt=this.value" value="${globalThis.__rbAt || (() => { const d = new Date(); d.setHours(14, 10, 0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })()}"></label>
+      <button class="btn" data-a="rollback">⏪ 미리보기</button></div>
+      <p class="small muted" style="margin:6px 0 0">고른 시각 이후의 환전과 주식 정산을 취소해요. 미리보기에서 학생별로 어떻게 바뀌는지 보고 실행해요. 먼저 경제 활동을 멈춰야 해요.</p></div>
     ${(() => { const p = bulkSellPlan(), tot = p.reduce((a, x) => a + x.n, 0); return `<div class="card"><h2>💰 → ⭐ 화폐를 칭찬 점수로 한꺼번에</h2>
       <p class="small" style="margin:0 0 8px">${p.length ? `지금 바꾸면 <b>${p.length}명</b> · 모두 <b>${tot}P</b> (1P = ${won(sellCalc(1).cost)}, 수수료 ${st.fee}% 포함)` : '점수로 바꿀 화폐가 있는 학생이 없어요'}</p>
       <div class="row"><button class="btn g" data-a="bulkSell" ${p.length ? '' : 'disabled'}>모두 칭찬 점수로 바꾸기</button></div>
@@ -1254,7 +1313,16 @@ function stockAdmin(R) {
       <label class="f">배당률(%)<input type="number" id="stDiv" value="${st.div}" min="0" max="100" style="width:85px"></label>
       <label class="f">성장률 최소 분모<input type="number" id="stFloor" value="${st.floor}" style="width:85px"></label>
       <label class="f">자기 투자<select id="stSelf"><option value="0">금지</option><option value="1" ${st.allowSelf ? 'selected' : ''}>허용</option></select></label>
-      <button class="btn sm p" data-a="stSave">저장</button></div></div></div>
+      <label class="f">수익률 상한(%)<input type="number" id="stCap" value="${st.cap}" min="0" style="width:85px"></label>
+      <label class="f">비과세 수익률(%)<input type="number" id="stTax1" value="${st.tax1}" min="0" style="width:85px"></label>
+      <label class="f">~구간 끝(%)<input type="number" id="stTax2" value="${st.tax2}" min="0" style="width:85px"></label>
+      <label class="f">구간 세율(%)<input type="number" id="stTaxR1" value="${st.taxR1}" min="0" max="100" style="width:85px"></label>
+      <label class="f">초과 세율(%)<input type="number" id="stTaxR2" value="${st.taxR2}" min="0" max="100" style="width:85px"></label>
+      <label class="f">환전 최소(P)<input type="number" id="stXMin" value="${st.xMin}" min="1" style="width:85px"></label>
+      <label class="f">환전 간격(초)<input type="number" id="stXGap" value="${st.xGap}" min="0" style="width:85px"></label>
+      <label class="f">하루 환전(번)<input type="number" id="stXDay" value="${st.xDay}" min="0" style="width:85px"></label>
+      <button class="btn sm p" data-a="stSave">저장</button></div>
+      <p class="small muted" style="margin:8px 0 0">📈 정산 때 주가 성장률은 최대 +${st.cap}%까지만 인정돼요. 투자 수익 중 원금의 ${st.tax1}%까지는 세금이 없고, ${st.tax1}~${st.tax2}% 구간은 ${st.taxR1}%, ${st.tax2}%를 넘는 부분은 ${st.taxR2}%를 세금으로 걷어요(배당금은 세금 없음).<br>💱 환전은 한 번에 ${st.xMin}P 이상, ${st.xGap}초 간격, 하루 ${st.xDay || '무제한'}${st.xDay ? '번' : ''}까지 할 수 있어요. 0으로 두면 제한이 없어요.</p></div></div>
     <div class="col" style="flex:1"><div class="card col fill" style="flex:1.3"><h2>💱 포인트↔화폐 기록</h2><p class="small muted" style="margin:0 0 6px">학생이 누르면 바로 처리되고 퍼스트클래스 점수에 자동 반영돼요. 반 전체 화폐 ${won(cashSum)} · 지금까지 수수료 ${won(feeSum)}</p><div class="scroll fill">
       ${reqs.length ? `<p class="small"><b>예전 방식 환전 신청 ${reqs.length}건</b></p>` + reqs.map(r => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(nm(r.sid))}</b> ${r.pts}점 (${won(r.cost)}) <span class="small muted">${fmtT(r.at)}</span><span class="sp" style="flex:1"></span><button class="btn sm" data-a="exDo" data-sid="${r.sid}" data-id="${r.id}" data-ok="0">반려</button><button class="btn sm p" data-a="exDo" data-sid="${r.sid}" data-id="${r.id}" data-ok="1">승인</button></div>`).join('') : ''}
       <table class="t"><tr><th>시각</th><th>학생</th><th>내용</th><th class="r">수수료</th></tr>${xs.slice(0, 60).map(x => `<tr><td class="small">${fmtT(x.at)}</td><td>${esc(nm(x.sid))}</td><td>${x.dir === 'buy' ? `⭐${x.pts}P → 💰${won(x.won)}` : `💰${won(x.won)} → ⭐${x.pts}P`}</td><td class="r">${won(x.fee)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">아직 기록이 없어요</td></tr>'}</table></div></div>
@@ -1264,7 +1332,9 @@ function stockAdmin(R) {
 A.stSave = async () => {
   const pc = id => Math.min(100, Math.max(0, +$(id).value || 0));
   const uMan = Math.max(1, +$('#stUnit').value || 10), oldU = ST().unit, newU = uMan * 10000;
-  const stock = { floor: Math.max(1, +$('#stFloor').value || 10), rate: Math.max(1, +$('#stRate').value || 100) * 10000, buyFee: pc('#stBuyFee'), fee: pc('#stFee'), div: pc('#stDiv'), allowSelf: $('#stSelf').value === '1', unit: newU };
+  const stock = { floor: Math.max(1, +$('#stFloor').value || 10), rate: Math.max(1, +$('#stRate').value || 100) * 10000, buyFee: pc('#stBuyFee'), fee: pc('#stFee'), div: pc('#stDiv'), allowSelf: $('#stSelf').value === '1', unit: newU,
+    cap: Math.max(0, +$('#stCap').value || 0), tax1: Math.max(0, +$('#stTax1').value || 0), tax2: Math.max(0, +$('#stTax2').value || 0), taxR1: pc('#stTaxR1'), taxR2: pc('#stTaxR2'),
+    xMin: Math.max(1, Math.floor(+$('#stXMin').value || 1)), xGap: Math.max(0, Math.floor(+$('#stXGap').value || 0)), xDay: Math.max(0, Math.floor(+$('#stXDay').value || 0)) };
   // 투자는 '칸 수'로 저장되므로, 진행 중인 라운드가 있으면 단위를 바꿀 때 칸 수도 같이 바꿔야 금액이 그대로 유지됨
   const R = curRound(), held = R && R.status !== 'settled' ? Object.entries(S.wallets).filter(([, w]) => unitsOf(w.inv?.[R.id])) : [];
   if (newU === oldU || !held.length) { await DB.set('app/settings', { stock }); return toast('저장했어요'); }
@@ -1284,25 +1354,43 @@ A.roundNew = () => {
   };
 };
 A.roundClose = () => confirmBox('투자를 마감할까요? 학생들은 더 이상 투자를 바꿀 수 없어요.', async () => { await DB.update('app/stock', { [`rounds.${S.stock.cur}.status`]: 'closed' }); });
+/** 정산 계산 (미리보기와 실제 정산이 같은 계산을 씀). 성장률은 상한(cap)까지, 투자 수익에는 누진세 */
+function settlePlan(R) {
+  const st = ST(), final = {}, rate = {}, raw = {}, v2 = R.v >= 2, now = Date.now(), add = {}, logs = {}, recv = {}, rows = {};
+  for (const s of roster()) { final[s.id] = v2 ? stockSc(s.id) : sc(s.id); raw[s.id] = Math.max(-1, (final[s.id] - (+R.base?.[s.id] || 0)) / Math.max(+R.base?.[s.id] || 0, st.floor)); rate[s.id] = X.capRate(st, raw[s.id]); }
+  const give = (sid, amt, entry) => { add[sid] = (add[sid] || 0) + amt; (logs[sid] = logs[sid] || []).push(entry); };
+  const row = sid => rows[sid] = rows[sid] || { sid, principal: 0, gross: 0, tax: 0, div: 0 };
+  for (const [sid, w] of Object.entries(S.wallets)) {
+    const m = w.inv?.[R.id]; if (!m || !unitsOf(m)) continue;
+    let principal = 0, gross = 0; for (const [t, p] of Object.entries(m)) { const amt = p * st.unit; principal += amt; gross += amt * (rate[t] || 0); recv[t] = (recv[t] || 0) + amt; }
+    gross = r10k(gross); const tax = X.stockTax(st, principal, gross), profit = gross - tax;
+    Object.assign(row(sid), { principal, gross, tax });
+    give(sid, profit, { kind: 'stock', rid: R.id, title: R.title, principal, profit, gross, tax, at: now });
+  }
+  // 배당금: 투자를 받은 모든 학생에게 받은 돈의 div% (학급 은행이 새로 지급 — 투자한 친구 수익은 줄지 않음)
+  const divPct = +st.div || 0;
+  if (divPct) for (const [t, amt] of Object.entries(recv)) { const dv = r10k(amt * divPct / 100); if (dv > 0 && stu(t)) { row(t).div = dv; give(t, dv, { kind: 'div', rid: R.id, title: R.title, received: amt, profit: dv, pctv: divPct, at: now }); } }
+  return { st, final, rate, raw, recv, divPct, add, logs, rows: Object.values(rows), now };
+}
 A.roundSettle = () => {
-  const R = curRound(), st0 = ST(); confirmBox(`'${R.title}'을(를) 지금 점수로 정산할까요?\n① 투자 수익(또는 손실)과 ② 배당금(투자받은 돈의 ${st0.div}%)이 지갑에 들어가고 되돌릴 수 없어요.`, async () => {
-    const st = ST(), final = {}, rate = {}, v2 = R.v >= 2, now = Date.now(), add = {}, logs = {}, recv = {};
-    for (const s of roster()) { final[s.id] = v2 ? stockSc(s.id) : sc(s.id); rate[s.id] = Math.max(-1, (final[s.id] - (+R.base?.[s.id] || 0)) / Math.max(+R.base?.[s.id] || 0, st.floor)); }
-    const give = (sid, amt, entry) => { add[sid] = (add[sid] || 0) + amt; (logs[sid] = logs[sid] || []).push(entry); };
-    for (const [sid, w] of Object.entries(S.wallets)) {
-      const m = w.inv?.[R.id]; if (!m || !unitsOf(m)) continue;
-      let principal = 0, profit = 0; for (const [t, p] of Object.entries(m)) { const amt = p * st.unit; principal += amt; profit += amt * (rate[t] || 0); recv[t] = (recv[t] || 0) + amt; }
-      profit = r10k(profit); give(sid, profit, { kind: 'stock', rid: R.id, title: R.title, principal, profit, at: now });
-    }
-    // 배당금: 투자를 받은 모든 학생에게 받은 돈의 div% (학급 은행이 새로 지급 — 투자한 친구 수익은 줄지 않음)
-    const divPct = +st.div || 0;
-    if (divPct) for (const [t, amt] of Object.entries(recv)) { const dv = r10k(amt * divPct / 100); if (dv > 0 && stu(t)) give(t, dv, { kind: 'div', rid: R.id, title: R.title, received: amt, profit: dv, pctv: divPct, at: now }); }
-    const list = Object.keys(add).map(sid => { const w = S.wallets[sid] || {}; return ['wallets/' + sid, { cash: (w.cash || 0) + add[sid], log: [...(w.log || []), ...logs[sid]], name: nm(sid) }]; });
-    list.push(['app/stock', { rounds: { [R.id]: { status: 'settled', final, rate, recv, divPct, settledAt: now } } }]);
-    await DB.multi(list);
-    const nDiv = Object.values(logs).flat().filter(l => l.kind === 'div').length;
-    toast(`정산 완료! 투자 ${Object.values(logs).flat().filter(l => l.kind === 'stock').length}명 · 배당 ${nDiv}명`);
-  }, '정산하기');
+  const R = curRound(), P = settlePlan(R), st = P.st, sum = k => P.rows.reduce((a, r) => a + r[k], 0);
+  const capped = roster().filter(s => P.raw[s.id] > P.rate[s.id]).length;
+  const rows = P.rows.slice().sort((a, b) => (b.gross - b.tax + b.div) - (a.gross - a.tax + a.div));
+  const m = modal(`${mHead(`'${esc(R.title)}' 정산 미리보기`)}<div class="mb">
+    <p class="small" style="margin:0 0 6px">성장률 상한 <b>+${st.cap}%</b>${capped ? ` (${capped}명이 상한에 걸림)` : ''} · 누진세: 수익률 ${st.tax1}%까지 0%, ${st.tax1}~${st.tax2}% 구간 ${st.taxR1}%, ${st.tax2}% 넘는 부분 ${st.taxR2}% · 배당 ${P.divPct}%</p>
+    <p style="margin:0 0 8px">새로 생기는 돈 <b>${won(sum('gross') - sum('tax') + sum('div'))}</b> (투자 수익 ${won(sum('gross'))} − 세금 ${won(sum('tax'))} + 배당 ${won(sum('div'))}) · 1P = ${won(st.rate)}</p>
+    <div class="scroll" style="max-height:50vh"><table class="t"><tr><th>학생</th><th class="r">원금</th><th class="r">수익</th><th class="r">세금</th><th class="r">배당</th><th class="r">받는 돈</th></tr>
+    ${rows.map(r => `<tr><td>${esc(nm(r.sid))}</td><td class="r">${won(r.principal)}</td><td class="r ${r.gross < 0 ? 'dn' : ''}">${won(r.gross)}</td><td class="r">${r.tax ? '−' + won(r.tax) : ''}</td><td class="r">${r.div ? won(r.div) : ''}</td><td class="r"><b>${won(r.gross - r.tax + r.div)}</b></td></tr>`).join('')}</table></div>
+    <p class="small muted" style="margin:8px 0 0">설정은 주식 > 운영 > ⚙ 설정에서 바꿀 수 있어요. 정산하면 지갑에 들어가고 되돌리기 어려워요.</p></div>
+    <div class="mf"><button class="btn" data-a="closeModal">닫기</button><button class="btn g" id="stGo">이대로 정산하기</button></div>`, { wide: true });
+  m.querySelector('#stGo').addEventListener('click', async () => {
+    const p = settlePlan(curRound()); // 누르는 순간의 지갑으로 다시 계산
+    const list = Object.keys(p.add).map(sid => { const w = S.wallets[sid] || {}; return ['wallets/' + sid, { cash: (w.cash || 0) + p.add[sid], log: [...(w.log || []), ...p.logs[sid]], name: nm(sid) }]; });
+    list.push(['app/stock', { rounds: { [R.id]: { status: 'settled', final: p.final, rate: p.rate, rawRate: p.raw, recv: p.recv, divPct: p.divPct, cap: p.st.cap, settledAt: p.now } } }]);
+    await DB.multi(list); closeModal();
+    const L = Object.values(p.logs).flat();
+    toast(`정산 완료! 투자 ${L.filter(l => l.kind === 'stock').length}명 · 배당 ${L.filter(l => l.kind === 'div').length}명 · 세금 ${won(L.reduce((a, l) => a + (+l.tax || 0), 0))}`);
+  });
 };
 A.exDo = async d => {
   const w = S.wallets[d.sid], e = (w.ex || []).find(e => e.id === d.id); if (!e || e.st !== 'req') return;
@@ -2378,7 +2466,12 @@ const pinHMap = () => SEC ? (S.pinsH || {}) : (S.main?.pinH || {});
 async function savePinH(h) { if (SEC) { await DB.set('pins/main', { h, at: Date.now() }, false); S.pinsH = h; render(); } else await DB.update('app/main', { pinH: h }); }
 
 /** 돈이 움직이는 모든 일. 성공하면 true */
+/** 환전 연타 막기: 앞 요청이 끝나기 전에는 새 환전을 보내지 않음 */
+let xBusy = false;
 async function money(name, args = {}, { quiet = false } = {}) {
+  const isX = name === 'xbuy' || name === 'xsell';
+  if (isX && xBusy) { if (!quiet) toast('앞에서 누른 환전을 처리하고 있어요. 잠깐만 기다려요'); return false; }
+  if (isX) xBusy = true;
   try {
     let msg;
     if (SEC) {
@@ -2394,6 +2487,7 @@ async function money(name, args = {}, { quiet = false } = {}) {
     }
     if (msg && !quiet) toast(msg); return true;
   } catch (e) { console.error(e); if (!quiet && !e.shown) toast(e.message || '처리하지 못했어요'); return false; }
+  finally { if (isX) xBusy = false; }
 }
 const ectx = () => ({ main: S.main, att: S.att, set: S.set, stock: S.stock, econ: S.econ, wallets: S.wallets, auctions: S.auctions });
 const isBanker = () => U.teacher || (!!U.me && (X.EC(S.set).bankers || []).includes(U.me));
@@ -2496,7 +2590,7 @@ function aucView() {
     ${U.me && open ? `<div class="notice small">${mine ? `🔨 내 입찰: <b>${seatNo(Au, mine[0])}번 ${won(mine[1].amt)}</b> (지갑에서 빠져 있어요)` : '아직 입찰하지 않았어요. 원하는 자리를 눌러요.'}</div>` : ''}
     <details class="small"><summary>📜 경매 규칙</summary><ul style="margin:4px 0;padding-left:18px"><li>입찰하면 돈이 바로 빠지고, 친구가 더 높게 부르면 <b>자동으로 돌려받아요</b></li><li>한 사람은 한 자리에만 입찰해요 (다른 자리를 누르면 옮겨져요)</li><li>마감 ${+Au.lock >= 0 ? +Au.lock : ec.lock}분 전부터는 취소할 수 없어요</li><li>마감 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 안에 입찰이 들어오면 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 늘어나요</li><li>낙찰되지 않은 친구는 ${Au.kind === 'bus' ? '남은 자리에' : '선생님 규칙대로'} 랜덤 배정돼요</li></ul></details>
     <h2 style="margin-top:4px">📈 최근 입찰</h2><div class="scroll fill small">${hist.map(x => `<div class="row"><span>${seatNo(Au, x.k)}번</span><b>${won(x.amt)}</b><span class="muted">${canT() ? esc(nm(x.sid)) : x.sid === U.me ? '나' : ''}</span><span class="muted" style="margin-left:auto">${fmtT(x.at)}</span></div>`).join('') || '<span class="muted">아직 없어요</span>'}</div>
-    ${canT() ? `<div class="row" style="flex-wrap:wrap;gap:6px">${open ? `<button class="btn sm p" data-a="aucClose">지금 마감</button><button class="btn sm ghost" data-a="aucVoid">경매 취소(모두 환불)</button>` : ''}
+    ${canT() ? `<div class="row" style="flex-wrap:wrap;gap:6px">${open ? `<button class="btn sm p" data-a="aucClose">지금 마감</button><button class="btn sm ghost" data-a="aucVoid">경매 취소(모두 환불)</button>` : `<button class="btn sm ghost" data-a="aucDel">🗑 경매 지우기</button>`}
       ${Au.kind === 'bus' && Au.status === 'closed' ? '<button class="btn sm p" data-a="busRand">🎲 남은 학생 랜덤 배정</button>' : ''}${Au.kind === 'bus' && Au.status === 'done' ? '<button class="btn sm g" data-a="busPrint">🖨 좌석표 인쇄</button><span class="small muted">자리 두 개를 차례로 누르면 서로 바꿔요</span>' : ''}
       ${Au.kind === 'seat' && Au.status === 'closed' ? `<span class="small">${Au.applied ? '✅ 퍼스트클래스에 매석 적용됨 → 퍼스트클래스에서 랜덤 배치하면 나머지가 채워져요' : '👉 퍼스트클래스 자리 배치 화면에 [매석 적용]이 떠요'}</span>` : ''}</div>` : ''}</div>`;
   return `<div class="body"><div class="col fill" style="flex:1;gap:8px">${tabs}${Au.kind === 'bus' ? busGrid(Au) : aucSeatGrid(Au)}</div>${side}</div>`;
@@ -2523,6 +2617,11 @@ A.aucBid = d => {
 };
 A.aucClose = () => confirmBox('지금 마감하고 낙찰을 확정할까요?', () => money('close', { auc: curAuc().id }), '마감');
 A.aucVoid = () => confirmBox('경매를 취소하고 입찰한 돈을 모두 돌려줄까요?', () => money('aCancel', { auc: curAuc().id }), '경매 취소');
+/** 끝난(취소·마감) 경매를 목록에서 지움. 돈은 이미 정리된 상태라 지갑은 건드리지 않음 */
+A.aucDel = () => {
+  const Au = curAuc(); if (!Au || Au.status === 'open') return toast('진행 중인 경매는 먼저 취소하거나 마감해요');
+  confirmBox(`'${Au.title}' 경매를 목록에서 지울까요?${Au.status === 'void' ? '' : '\n낙찰 기록도 함께 사라져요.'}`, async () => { await DB.del('auctions/' + Au.id); U.auc = null; toast('경매를 지웠어요'); render(); }, '지우기');
+};
 A.busRand = () => {
   const Au = curAuc(); if (!Au) return;
   const res = { ...(Au.result || {}) }, seated = new Set(Object.values(res)), free = shuffle((Au.keys || []).filter(k => !res[k])), rest = shuffle(roster().filter(s => !seated.has(s.id)).map(s => s.id));

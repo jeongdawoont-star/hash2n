@@ -11,7 +11,8 @@
    ========================================================= */
 (function (root) {
   'use strict';
-  const DEF_ST = { floor: 10, unit: 100000, rate: 1000000, buyFee: 10, fee: 10, div: 10, allowSelf: false, minBudget: 5 };
+  /** xMin·xGap·xDay = 환전 제한(최소 P·간격 초·하루 횟수), cap = 라운드 수익률 상한%, tax1/taxR1·tax2/taxR2 = 누진세 구간(수익률%)·세율% */
+  const DEF_ST = { floor: 10, unit: 100000, rate: 1000000, buyFee: 10, fee: 10, div: 10, allowSelf: false, minBudget: 5, xMin: 5, xGap: 30, xDay: 3, cap: 50, tax1: 20, taxR1: 30, tax2: 40, taxR2: 60 };
   /** 경매·은행 기본값. seatMin·busMin = 최저 입찰가, step = 최소 인상폭, ext = 마감 직전 입찰 시 연장(분), lock = 마감 몇 분 전부터 취소 불가 */
   const DEF_EC = { seatMin: 10000000, busMin: 10000000, step: 100000, ext: 2, lock: 10, bankers: [] };
   /** 매점 기본 상품 (가격 = 그날 1인당 통화량 × pct%) */
@@ -30,6 +31,15 @@
 
   const ST = set => { const cur = set?.stock || {}; return Object.assign({}, DEF_ST, cur, { unit: +cur.unit || 100000 }); };
   const EC = set => Object.assign({}, DEF_EC, set?.econ || {});
+  /** 주가 성장률 상한 (손실은 −100%까지, 수익은 +cap%까지) */
+  const capRate = (st, r) => Math.max(-1, Math.min(r, (+st.cap > 0 ? +st.cap : Infinity) / 100));
+  /** 투자 수익 누진세: 원금 대비 수익률 tax1%까지 0%, tax1~tax2% 구간 taxR1%, tax2% 넘는 부분 taxR2% */
+  function stockTax(st, principal, profit) {
+    if (!(profit > 0) || !(principal > 0)) return 0;
+    const b1 = principal * (+st.tax1 || 0) / 100, b2 = Math.max(b1, principal * (+st.tax2 || 0) / 100);
+    const mid = Math.max(0, Math.min(profit, b2) - b1), top = Math.max(0, profit - b2);
+    return Math.min(profit, r10k(mid * (+st.taxR1 || 0) / 100 + top * (+st.taxR2 || 0) / 100));
+  }
 
   /* ---------- 상태 계산 (ctx = {main, att, set, stock, econ, wallets:{id:w}, auctions:[...] }) ---------- */
   const roster = c => c.main?.roster || [];
@@ -74,7 +84,11 @@
   }
   /** 읽기 절약: 몇 명의 지갑만 필요한 일은 전체 지갑·경매를 읽지 않음. 오늘 물가가 아직 안 정해졌으면(하루 첫 거래) 전체가 필요 */
   async function loadLite(tx, ids, auc) {
-    const [main, att, set, stock, econ] = await Promise.all([tx.get('app/main'), tx.get('app/attitude'), tx.get('app/settings'), tx.get('app/stock'), tx.get('app/econ')]);
+    /* 반 전체가 같이 쓰는 문서(점수표·조정 기록·설정·주식·물가)는 잠그지 않고 읽음(peek).
+       트랜잭션으로 읽으면 34명 환전 + 퍼스트클래스 점수 보내기가 같은 문서 앞에서 서로 기다리다 시간이 넘어감.
+       돈이 걸린 학생 지갑·경매만 트랜잭션으로 읽어서 잠금 → 같은 학생의 동시 요청은 순서대로 처리됨 */
+    const pk = p => (tx.peek || tx.get)(p);
+    const [main, att, set, stock, econ] = await Promise.all([pk('app/main'), pk('app/attitude'), pk('app/settings'), pk('app/stock'), pk('app/econ')]);
     const now = tx.now || Date.now();
     if (econ?.day !== dayKey(now)) return loadCtx(tx);
     const c = { main, att, set, stock, econ, wallets: {}, auctions: [], now, ops: [], lite: true };
@@ -121,10 +135,21 @@
   /** 하루 물가 고정만 (아무나) */
   ACT.tick = async (tx, who) => { const c = await loadCtx(tx, { items: 'shop/' }); rollDay(c); return { c, msg: '' }; };
 
+  /** 환전 제한 (서버가 지갑을 잠근 상태에서 확인 → 같은 학생이 연타해도 하나씩만 통과)
+      xMin: 한 번에 최소 P (가진 게 그보다 적으면 전부는 가능) · xGap: 다음 환전까지 초 · xDay: 하루 횟수 (선생님이 바꿔 준 기록은 빼고 셈) */
+  function xLimit(c, me, n, max) {
+    const st = ST(c.set), mine = (c.wallets[me]?.xl || []).filter(x => x.by !== 't');
+    const xMin = Math.max(1, +st.xMin || 1), gap = Math.max(0, +st.xGap || 0) * 1000, day = Math.max(0, +st.xDay || 0);
+    if (n < xMin && n < max) E(`한 번에 ${xMin}P 이상 바꿀 수 있어요`);
+    const last = mine.reduce((a, x) => Math.max(a, +x.at || 0), 0);
+    if (gap && c.now - last < gap) E(`${Math.ceil((gap - (c.now - last)) / 1000)}초 뒤에 다시 바꿀 수 있어요`);
+    if (day && mine.filter(x => dayKey(x.at) === dayKey(c.now)).length >= day) E(`환전은 하루 ${day}번까지예요. 내일 다시 해요`);
+  }
   /** ⭐ 포인트 → 💰 화폐 */
   ACT.xbuy = async (tx, who, a) => {
     const c = await loadLite(tx, [who.sid]); needStu(who, c); const me = who.sid, n = Math.floor(+a.pts);
     if (!(n > 0)) E('1P 이상 적어요'); if (n > pts(c, me)) E(`포인트가 모자라요 (지금 ${pts(c, me)}P)`);
+    xLimit(c, me, n, pts(c, me));
     const st = ST(c.set), gross = n * st.rate, fee = r10k(gross * (+st.buyFee || 0) / 100), net = gross - fee, id = rid();
     const w = c.wallets[me] || {}; addCash(c, me, net);
     upd(c, 'wallets/' + me, { xl: [...(w.xl || []), { id, dir: 'buy', pts: n, won: net, fee, at: c.now }].slice(-200) });
@@ -137,6 +162,7 @@
     if (!(n > 0)) E('1P 이상 적어요');
     const st = ST(c.set), gross = n * st.rate, fee = r10k(gross * (+st.fee || 0) / 100), cost = gross + fee, id = rid();
     if (cost > free(c, me)) E(`쓸 수 있는 돈이 모자라요 (${won(cost)} 필요)`);
+    xLimit(c, me, n, Math.floor(free(c, me) / ((st.rate + r10k(st.rate * (+st.fee || 0) / 100)) || 1)));
     const w = c.wallets[me] || {}; addCash(c, me, -cost);
     upd(c, 'wallets/' + me, { xl: [...(w.xl || []), { id, dir: 'sell', pts: n, won: cost, fee, at: c.now }].slice(-200) });
     upd(c, 'app/attitude', { ['pen.ex' + id]: { sid: me, pts: -n, at: c.now, applied: false, kind: 'ex', reason: `화폐 → 포인트 저축 ${won(cost)}` } });
@@ -231,7 +257,9 @@
   };
   /** 경매 취소(선생님) — 걸린 돈 모두 돌려줌 */
   ACT.aCancel = async (tx, who, a) => {
-    needT(who); const c = await loadCtx(tx); const A = c.auctions.find(x => x.id === a.auc); if (!A || A.status !== 'open') E('진행 중인 경매가 아니에요');
+    // 전체 지갑을 잠그지 않고, 입찰한 학생 지갑만 읽음 (환전과 부딪혀 오류 나던 문제)
+    needT(who); const c = await loadLite(tx, [], a.auc); const A = c.auctions.find(x => x.id === a.auc); if (!A || A.status !== 'open') E('진행 중인 경매가 아니에요');
+    for (const t of Object.values(A.top || {})) if (t && t.sid) await needW(tx, c, t.sid);
     for (const t of Object.values(A.top || {})) if (t && t.sid) addCash(c, t.sid, +t.amt);
     upd(c, 'auctions/' + A.id, { status: 'void', top: {}, closedAt: c.now }); return { c, msg: '경매를 취소하고 모두 돌려줬어요' };
   };
@@ -261,6 +289,8 @@
   async function run(tx, who, name, args = {}) {
     const f = ACT[name]; if (!f) E('알 수 없는 요청');
     const r = await f(tx, who || {}, args);
+    // ⏸ 선생님이 경제 활동을 멈추면 학생 요청은 아무것도 쓰지 않고 거절 (선생님 작업·물가 고정은 그대로)
+    if (r.c.set?.econ?.pause && (who || {}).role !== 't' && name !== 'tick') E('선생님이 경제 활동을 잠시 멈췄어요. 조금 뒤에 다시 해요');
     if (name !== 'tick' && r.c.econ?.day !== dayKey(r.c.now) && r.c.ops.length) { // 오늘 첫 거래면 물가도 같이 고정
       if (!r.c.items) r.c.items = await tx.col('shop');
       rollDay(r.c);
@@ -271,5 +301,5 @@
   /** 점 경로 {'a.b': v} → {a:{b:v}} (새 문서 만들 때) */
   function expand(f) { const o = {}; for (const [k, v] of Object.entries(f)) { const p = k.split('.'); let t = o; for (let i = 0; i < p.length - 1; i++) t = t[p[i]] = (t[p[i]] && typeof t[p[i]] === 'object') ? t[p[i]] : {}; t[p.at(-1)] = v; } return o; }
 
-  root.FCEcon = { DEF_ST, DEF_EC, DEF_ITEMS, ST, EC, r10k, dayKey, won, units, pending, pts, cash, free, escrow, lockedInv, netPt, asset, measure, econNow, itemPrice, soldToday, myToday, curRound, myTop, aucOpen, run, expand, ACT, EconError };
+  root.FCEcon = { DEF_ST, DEF_EC, DEF_ITEMS, ST, EC, capRate, stockTax, r10k, dayKey, won, units, pending, pts, cash, free, escrow, lockedInv, netPt, asset, measure, econNow, itemPrice, soldToday, myToday, curRound, myTop, aucOpen, run, expand, ACT, EconError };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
