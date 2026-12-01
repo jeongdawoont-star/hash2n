@@ -1060,7 +1060,7 @@ function invFlush() {
   money('invest', { inv: clean }, { quiet: true }).then(r => { if (r === false) U.inv = null; }).finally(() => { U.invSaving = false; render(); });
 }
 A.step = d => { U.step = +d.v; render(); };
-A.inv = d => { const R = curRound(); if (!R || R.status !== 'open') return; const B = budgetOf(U.me, R); const used = unitsOf(U.inv); let n = (+U.inv[d.id] || 0) + (+d.d) * (U.step || 1); if (+d.d > 0) n = Math.min(n, (+U.inv[d.id] || 0) + (B - used)); U.inv[d.id] = Math.max(0, n); if (!U.inv[d.id]) delete U.inv[d.id]; clearTimeout(invT); invT = setTimeout(invFlush, 700); render(); };
+A.inv = d => { const R = curRound(); if (!R || R.status !== 'open') return; const B = budgetOf(U.me, R); const used = unitsOf(U.inv); let n = (+U.inv[d.id] || 0) + (+d.d) * (U.step || 1); if (+d.d > 0) n = Math.min(n, (+U.inv[d.id] || 0) + (B - used)); U.inv[d.id] = Math.max(0, n); if (!U.inv[d.id]) delete U.inv[d.id]; clearTimeout(invT); invT = setTimeout(invFlush, 2000); render(); };
 A.invReset = () => { U.inv = {}; clearTimeout(invT); invT = setTimeout(invFlush, 300); render(); };
 A.invDirect = d => {
   const R = curRound(); if (!R || R.status !== 'open') return;
@@ -1206,6 +1206,28 @@ A.sell = () => {
     await money('xsell', { pts });
   }, '저축하기');
 };
+/** 선생님 일괄 저축: 학생마다 바로 쓸 수 있는 화폐(투자 중인 돈 제외)로 살 수 있는 만큼 포인트로 */
+function bulkSellPlan() {
+  const one = sellCalc(1).cost; if (!(one > 0)) return [];
+  return roster().map(s => { const n = Math.max(0, Math.floor(freeCash(s.id) / one)); return { sid: s.id, n, ...sellCalc(n) }; }).filter(x => x.n > 0);
+}
+A.bulkSell = () => {
+  if (!U.teacher) return;
+  const p0 = bulkSellPlan(); if (!p0.length) return toast('점수로 바꿀 화폐가 있는 학생이 없어요');
+  const st = ST(), tot = p0.reduce((a, x) => a + x.n, 0);
+  confirmBox(`학생 ${p0.length}명의 화폐를 칭찬 점수로 한꺼번에 바꿀까요?\n모두 ${tot}P · 1P = ${won(sellCalc(1).cost)} (수수료 ${st.fee}% 포함)\n잔돈과 투자에 묶인 돈은 지갑에 남아요. 되돌릴 수 없어요.`, async () => {
+    const plan = bulkSellPlan(), now = Date.now(), list = [], pen = {};
+    for (const x of plan) {
+      const id = now.toString(36).slice(-5) + Math.random().toString(36).slice(2, 8), w = S.wallets[x.sid] || {};
+      list.push(['wallets/' + x.sid, { cash: (+w.cash || 0) - x.cost, xl: [...(w.xl || []), { id, dir: 'sell', pts: x.n, won: x.cost, fee: x.fee, at: now, by: 't' }].slice(-200) }]);
+      pen['ex' + id] = { sid: x.sid, pts: -x.n, at: now, applied: false, kind: 'ex', reason: `선생님 일괄 저축 ${won(x.cost)}` };
+    }
+    if (!list.length) return toast('점수로 바꿀 화폐가 있는 학생이 없어요');
+    list.push(['app/attitude', { pen }]);
+    await DB.multi(list);
+    toast(`${list.length - 1}명 · ${plan.reduce((a, x) => a + x.n, 0)}P를 칭찬 점수로 바꿨어요. 퍼스트클래스가 켜져 있으면 바로 들어가요`);
+  }, '바꾸기');
+};
 function stockAdmin(R) {
   const st = ST(), reqs = [], xs = [];
   for (const [sid, w] of Object.entries(S.wallets)) { (w.ex || []).forEach(e => { if (e.st === 'req') reqs.push({ sid, ...e }); }); (w.xl || []).forEach(x => xs.push({ sid, ...x })); }
@@ -1220,6 +1242,10 @@ function stockAdmin(R) {
       ${R && R.status !== 'settled' ? '<button class="btn g" data-a="roundSettle">지금 점수로 정산</button>' : ''}</div>
       ${R && R.status !== 'settled' && recvTop.length ? `<p class="small" style="margin:8px 0 0">💰 투자 많이 받은 친구: ${recvTop.map(([k, v]) => `<b>${esc(nm(k))}</b> ${won(v * st.unit)}`).join(' · ')}</p>` : ''}
       <p class="small muted" style="margin:8px 0 0">새 라운드를 열면 그 순간의 주가(칭찬 점수, 화폐 교환은 빼고)를 시작 점수로 기록해요. 정산하면 ① 투자한 학생은 성장률만큼 벌거나 잃고 ② 투자를 받은 학생은 받은 돈의 ${st.div}%를 배당금으로 받아요.</p></div>
+    ${(() => { const p = bulkSellPlan(), tot = p.reduce((a, x) => a + x.n, 0); return `<div class="card"><h2>💰 → ⭐ 화폐를 칭찬 점수로 한꺼번에</h2>
+      <p class="small" style="margin:0 0 8px">${p.length ? `지금 바꾸면 <b>${p.length}명</b> · 모두 <b>${tot}P</b> (1P = ${won(sellCalc(1).cost)}, 수수료 ${st.fee}% 포함)` : '점수로 바꿀 화폐가 있는 학생이 없어요'}</p>
+      <div class="row"><button class="btn g" data-a="bulkSell" ${p.length ? '' : 'disabled'}>모두 칭찬 점수로 바꾸기</button></div>
+      <p class="small muted" style="margin:8px 0 0">학생이 은행에서 직접 저축하는 것과 같은 계산이에요. 1P가 안 되는 잔돈과 투자에 묶인 돈은 지갑에 남아요. 퍼스트클래스가 켜져 있으면 칭찬 점수에 바로 들어가요.</p></div>`; })()}
     <div class="card"><h2>⚙ 설정</h2><div class="row" style="flex-wrap:wrap;gap:8px">
       <label class="f">최소 투자 단위(만원)<input type="number" id="stUnit" value="${Math.max(1, Math.round((st.unit || 100000) / 10000))}" min="1" step="1" style="width:85px"></label>
       <label class="f">1P 가치(만원)<input type="number" id="stRate" value="${st.rate / 10000}" style="width:90px"></label>
@@ -1387,8 +1413,8 @@ A.maniAdmin = () => {
   } else if (ph === 'running') {
     body = `<p style="margin:0">예측한 학생 <b>${guessN} / ${Object.keys(M.pairs || {}).length}명</b></p><label class="f">미션 (한 줄에 하나)<textarea id="mMis" rows="7">${esc((M.missions || DEF_MISSIONS).join('\n'))}</textarea></label>
     <details><summary class="small">🔐 짝 확인표 (선생님만)</summary><table class="t">${Object.entries(M.pairs || {}).map(([g, r]) => { const c = crossCheck(g, r); return `<tr><td>${esc(nm(g))} → ${esc(nm(r))}</td><td class="r">미션 ${c.did} · 확인 ${c.ok}</td></tr>`; }).join('')}</table></details>`;
-    foot = `<button class="btn" id="mMisSave">미션 저장</button><button class="btn p" id="mClose">예측 마감하기</button>`;
-  } else if (ph === 'closed') { body = `<p style="margin:0">예측한 학생 <b>${guessN}명</b>. 이제 발표쇼를 시작하세요!</p>`; foot = `<button class="btn" id="mReopen">다시 활동 중으로</button><button class="btn g" id="mShow">🎉 발표쇼 시작</button>`; }
+    foot = `<button class="btn" id="mMisSave">미션 저장</button><button class="btn" id="mOpen">🔓 바로 공개</button><button class="btn p" id="mClose">예측 마감하기</button>`;
+  } else if (ph === 'closed') { body = `<p style="margin:0">예측한 학생 <b>${guessN}명</b>. 이제 발표쇼를 시작하거나, 발표쇼 없이 바로 공개하세요!</p>`; foot = `<button class="btn" id="mReopen">다시 활동 중으로</button><button class="btn" id="mOpen">🔓 바로 공개</button><button class="btn g" id="mShow">🎉 발표쇼 시작</button>`; }
   const m = modal(`${mHead('⚙ 마니또 운영')}<div class="mb">${body}</div><div class="mf">${foot}</div>`, { wide: ph === 'survey' });
   const lines = id => m.querySelector(id).value.split('\n').map(s => s.trim()).filter(Boolean);
   m.querySelector('#mGo')?.addEventListener('click', async () => {
@@ -1415,6 +1441,14 @@ A.maniAdmin = () => {
   m.querySelector('#mClose')?.addEventListener('click', async () => { await DB.update('app/manito', { phase: 'closed', closedAt: Date.now() }); closeModal(); });
   m.querySelector('#mReopen')?.addEventListener('click', async () => { await DB.update('app/manito', { phase: 'running' }); closeModal(); });
   m.querySelector('#mShow')?.addEventListener('click', () => { closeModal(); A.showStart(); });
+  /* 발표쇼 없이 바로 공개: 예측도 같이 마감하고 모든 학생 화면에 '나의 마니또는 ○○'를 엶 */
+  m.querySelector('#mOpen')?.addEventListener('click', () => {
+    closeModal();
+    confirmBox(`발표쇼 없이 모든 학생에게 마니또를 바로 공개할까요?\n${ph === 'running' ? '예측도 함께 마감돼요. ' : ''}공개한 뒤에도 발표쇼는 다시 볼 수 있어요.`, async () => {
+      const now = Date.now(); await DB.update('app/manito', { phase: 'done', closedAt: ph === 'closed' && S.mani?.closedAt ? S.mani.closedAt : now, doneAt: now });
+      confetti(); toast('마니또를 공개했어요 🎉');
+    }, '공개하기');
+  });
 };
 /** 순환 짝(모두 정확히 한 명을 챙기고 한 명에게 챙김받음). 선호 간선을 먼저 최대 매칭하고 나머지는 아무 간선으로 채움. 여러 번 섞어서 가장 좋은 결과 */
 function matchManito(ids, wishes, mode, noMutual) {
@@ -2623,7 +2657,8 @@ AFTER.mkt = () => {
    Firestore는 구독 중인 문서가 바뀔 때마다 기기 수만큼 읽기가 쌓임 (34대 × 입찰 한 번에 바뀌는 문서 수).
    그래서 지금 화면과 로그인 상태에 필요한 것만 구독:
    - 로그아웃(이름 고르는 화면): 명단·설정만
-   - 학생: 내 지갑·내 마니또만. 반 전체 지갑은 주식 화면·은행에서만, 전체 마니또는 마니또 화면에서만
+   - 학생: 내 지갑·내 마니또만 실시간. 전체 마니또는 마니또 화면에서만, 전체 지갑은 은행에서만 실시간
+     주식 화면은 친구 환전 내역이 있어야 주가가 맞지만, 환전·투자가 몰릴 때 실시간이면 기기마다 읽기가 쌓임 → 탭을 열 때 한 번만 읽음
    - 한 번 연 화면은 로그아웃할 때까지 유지 (화면을 옮길 때마다 다시 읽지 않게)
    - 선생님: 전부 */
 const SUB_DOCS = { main: 'app/main', set: 'app/settings', secret: 'app/secret', stock: 'app/stock', mani: 'app/manito', att: 'app/attitude', gacc: 'app/gacc', econ: 'app/econ' };
@@ -2638,10 +2673,14 @@ const SUB_START = {
 };
 const SUB_ME = {
   orders: sid => DB.watchMine('orders', sid, l => { S.orders = l; render(); }),
-  wallets: sid => DB.watchDoc('wallets/' + sid, v => { S.wallets = v ? { [sid]: { ...v, id: sid } } : {}; render(); }),
+  wallets: sid => DB.watchDoc('wallets/' + sid, v => { const n = { ...S.wallets }; if (v) n[sid] = { ...v, id: sid }; else delete n[sid]; S.wallets = n; render(); }),
   manis: sid => DB.watchDoc('mani/' + sid, v => { S.manis = v ? { [sid]: { ...v, id: sid } } : {}; render(); }),
 };
 const SUB_EMPTY = { wallets: () => ({}), manis: () => ({}), orders: () => [], ledger: () => [], ...Object.fromEntries(SUB_COLS.map(c => [c, () => []])) };
+/** 전체 지갑 한 번 읽기 (실시간인 내 지갑은 덮어쓰지 않음) */
+function walletSnap(k) {
+  DB.getCol('wallets').then(l => { if (!subs.has(k)) return; const n = Object.fromEntries(l.map(d => [d.id, d])); if (U.me && S.wallets[U.me]) n[U.me] = S.wallets[U.me]; S.wallets = n; render(); }).catch(e => console.warn(e));
+}
 const subs = new Map(), subStick = new Set();
 let subsOn = false, subWho = '', econOk = false;
 function wantedSubs() {
@@ -2655,8 +2694,9 @@ function wantedSubs() {
   page.forEach(k => { w.add(k); if (me) subStick.add(k); });
   subStick.forEach(k => w.add(k));
   /* 물가가 오늘 고정되기 전에는 전체 지갑으로 계산해 보여 줌 (로그인한 화면이 곧바로 고정) */
-  const allW = v === 'stock' || (v === 'mkt' && (U.sub.mkt === 'bank' || (econOk && S.econ?.day !== X.dayKey())));
+  const allW = v === 'mkt' && (U.sub.mkt === 'bank' || (econOk && S.econ?.day !== X.dayKey()));
   if (allW) w.add('wallets:all'); else if (me) w.add('wallets:' + me);
+  if (v === 'stock' && !allW) w.add('wallets:snap.' + U.sub.stock);
   if (v === 'mani') w.add('manis:all'); else if (me) w.add('manis:' + me);
   return w;
 }
@@ -2669,7 +2709,7 @@ function syncSubs() {
     if (k === 'econ') econOk = false;
     if (SUB_EMPTY[g] && ![...want].some(x => x.split(':')[0] === g)) S[g] = SUB_EMPTY[g]();
   }
-  for (const k of want) if (!subs.has(k)) { const [g, sid] = k.split(':'); subs.set(k, sid && sid !== 'all' ? SUB_ME[g](sid) : SUB_START[k]()); }
+  for (const k of want) if (!subs.has(k)) { const [g, sid] = k.split(':'); subs.set(k, null); subs.set(k, sid?.startsWith('snap.') ? walletSnap(k) : sid && sid !== 'all' ? SUB_ME[g](sid) : SUB_START[k]()); }
 }
 
 /* ---------------- boot ---------------- */

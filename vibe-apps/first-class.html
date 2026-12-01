@@ -3005,7 +3005,9 @@ async function lgPush(manual){
     lgStatus((lg.sec?'🔒 보안 연결 · ':'')+'보냄 ✓ '+new Date().toLocaleTimeString());if(manual)toast('학생 라운지로 보냈습니다');
   }catch(e){console.error(e);lgStatus('보내기 실패: '+(e.code||e.message));}
 }
-function lgSchedule(){try{if(!lgOnOf(lg.cfg)||!lg.cfg.fb)return;clearTimeout(lg.timer);lg.timer=setTimeout(()=>lgPush(false),1500);}catch(e){}}
+/* app/main을 쓰면 켜진 라운지 기기마다 읽기가 생겨서, 점수를 연달아 줘도 4초에 한 번만 보냄 */
+function lgSoon(ms){if(lg.timer)return;lg.timer=setTimeout(()=>{lg.timer=0;lgPush(false);},ms);}
+function lgSchedule(){try{if(!lgOnOf(lg.cfg)||!lg.cfg.fb)return;lgSoon(4000);}catch(e){}}
 /* 라운지가 보낸 점수 조정(app/attitude.pen)을 받아 기록. pts>0 태도 감점 → 머쓱 −, pts<0 주식 환전 → 칭찬 +.
    반영한 id는 학급 데이터(lgDone)에 저장해서, 보내기 전에 창을 닫아도 다음에 다시 빼지 않음 (이중 차감 방지) */
 function lgWatch(){
@@ -3020,7 +3022,7 @@ function lgWatch(){
       c.lgDone[id]=Date.now();p.kind==='buy'?nBuy++:d<0?nMinus++:nPlus++;}
     for(const id in c.lgDone)if(!pen[id])delete c.lgDone[id];
     if(nMinus||nPlus||nBuy){persist();if(DB.tab==='score'&&c===cls())renderScore();toast('학생 라운지에서 받음: '+[nMinus?`태도 감점 ${nMinus}건(머쓱 −)`:'',nBuy?`포인트→주식 돈 ${nBuy}건(칭찬 −)`:'',nPlus?`주식 돈→포인트 ${nPlus}건(칭찬 +)`:''].filter(Boolean).join(', '));}
-    if(nMinus||nPlus||nBuy||resend){clearTimeout(lg.timer);lg.timer=setTimeout(()=>lgPush(false),300);}
+    if(nMinus||nPlus||nBuy||resend)lgSoon(2000);
   },e=>lgStatus('감점 받기 오류: '+(e.code||e.message)));
   /* 🔨 자리 경매 낙찰 → 매석(자리 잠금) 적용 버튼 */
   if(lg.aucUnsub)lg.aucUnsub();
