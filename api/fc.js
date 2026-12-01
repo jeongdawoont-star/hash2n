@@ -37,6 +37,8 @@ export default async function handler(req, res) {
   catch (e) {
     if (e.status) return res.status(e.status).json({ ok: false, error: e.message }); console.error(e);
     if (e.code === 8 || /RESOURCE_EXHAUSTED/.test(e.message || '')) return res.status(503).json({ ok: false, error: '오늘 쓸 수 있는 서버 사용량을 넘었어요. 선생님께 알려 주세요' });
+    // 같은 문서에 요청이 몰려 트랜잭션이 밀려남(ABORTED)·시간 초과(DEADLINE_EXCEEDED) → 저장된 것 없음, 다시 누르면 됨
+    if (e.code === 10 || e.code === 4 || /ABORTED|DEADLINE_EXCEEDED|contention/i.test(e.message || '')) return res.status(503).json({ ok: false, error: '친구들이 한꺼번에 눌러서 처리하지 못했어요. 몇 초 뒤에 다시 눌러요' });
     return res.status(500).json({ ok: false, error: '서버 오류' });
   }
 }

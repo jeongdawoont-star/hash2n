@@ -14,7 +14,7 @@
   /** xMin·xGap·xDay = 환전 제한(최소 P·간격 초·하루 횟수), cap = 라운드 수익률 상한%, tax1/taxR1·tax2/taxR2 = 누진세 구간(수익률%)·세율% */
   const DEF_ST = { floor: 10, unit: 100000, rate: 1000000, buyFee: 10, fee: 10, div: 10, allowSelf: false, minBudget: 5, xMin: 5, xGap: 30, xDay: 3, cap: 50, tax1: 20, taxR1: 30, tax2: 40, taxR2: 60 };
   /** 경매·은행 기본값. seatMin·busMin = 최저 입찰가, step = 최소 인상폭, ext = 마감 직전 입찰 시 연장(분), lock = 마감 몇 분 전부터 취소 불가 */
-  const DEF_EC = { seatMin: 10000000, busMin: 10000000, step: 100000, ext: 2, lock: 10, bankers: [], bidGap: 10 };
+  const DEF_EC = { seatMin: 46000000, busMin: 46000000, step: 1000000, ext: 2, lock: 10, bankers: [], bidGap: 10 };
   /** 매점 기본 상품 (가격 = 그날 1인당 통화량 × pct%) */
   const DEF_ITEMS = [
     { id: 'candy', name: '사탕', emoji: '🍬', pmin: 2, pmax: 5, pct: 3.5, stock: 30, daily: 2, on: true, auto: true },
