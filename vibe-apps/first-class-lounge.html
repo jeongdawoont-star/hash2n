@@ -1827,7 +1827,7 @@ A.wUp = () => {
       const by = canT() ? ($('#wWho').value || null) : U.me;
       await DB.set('wallimg/' + id, { img: full.url }, false);
       await DB.set('wall/' + id, { id, by, title: $('#wTitle').value.trim(), at: Date.now(), thumb: th.url, w: full.w, h: full.h, size: full.url.length + th.url.length, likes: {}, cm: {}, ai: { st: 'wait' } }, false);
-      wallImg.set(id, full.url); closeModal(); U.view = 'wall'; render(); toast('올렸어요! 선생님 감상을 기다려요 🎨');
+      wallImg.set(id, full.url); closeModal(); U.view = 'wall'; render(); toast('올렸어요! 선생님 감상을 기다려요 🎨'); wallAiAsk(id);
     } catch (err) { console.error(err); toast('올리지 못했어요: ' + (err.code || err.message)); b.disabled = false; b.textContent = '올리기'; }
   };
 };
@@ -1842,6 +1842,14 @@ A.wOpen = d => {
   wallRefresh();
   if (!wallImg.has(w.id)) DB.get('wallimg/' + w.id).then(r => { if (r?.img) { wallImg.set(w.id, r.img); const b = $('#wBig'); if (b && U.wallOpen === w.id) b.src = r.img; } }).catch(() => { });
 };
+/** 서버에 감상 부탁 (보안 모드). 서버가 '작업 중'을 잡아 한 번만 처리하므로 여러 번 불러도 괜찮음 */
+const wallAiAsked = new Set();
+function wallAiAsk(id) { if (!SEC || wallAiAsked.has(id)) return; wallAiAsked.add(id); api({ a: 'wallAi', id }, true).then(r => { if (!r.ok && r.error !== 'no-key') console.warn('서버 감상 실패', r.error); }).catch(() => { }); }
+/** 감상이 밀린 그림: 올린 학생 기기나 선생님 기기에서 서버에 다시 부탁 (기기 34대가 다 부르지 않게) */
+function wallAiSweep() {
+  if (!SEC || !(U.me || U.teacher)) return; const now = Date.now();
+  for (const w of S.wall || []) if ((U.teacher || w.by === U.me) && !wallTDone(w) && now - (+w.at || 0) > 30000 && (!w.ai || w.ai.st === 'wait' || (w.ai.st === 'err' && now - (+w.ai.at || 0) > 600000) || (w.ai.st === 'busy' && now - (+w.ai.at || 0) > 180000))) wallAiAsk(w.id);
+}
 function wallRefresh() {
   const w = S.wall.find(x => x.id === U.wallOpen); if (!w || !$('#wTcm')) return;
   const mine = U.me && w.by === U.me, ai = w.ai || {};
@@ -1855,8 +1863,11 @@ function wallRefresh() {
   $('#wTools').innerHTML = (canT() ? `${w.hidden ? '<button class="btn sm p" data-a="wHide" data-v="0">✅ 친구들에게 보이기</button>' : '<button class="btn sm" data-a="wHide" data-v="1">🔒 숨기기</button>'}<button class="btn sm" data-a="wAiEdit">✏️ 감상 고치기</button><button class="btn sm" data-a="wAiRe">🔄 감상 다시 쓰기</button>` : '') + (canT() || mine ? '<button class="btn sm ghost" data-a="wDel">🗑 지우기</button>' : '');
 }
 const wCur = () => S.wall.find(x => x.id === U.wallOpen);
-A.wStamp = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); const w = wCur(); await DB.update('wall/' + w.id, { ['likes.' + U.me]: w.likes?.[U.me] === d.k ? DEL : d.k }); };
-A.wCmAdd = async () => { const t = $('#wCm').value.trim(); if (!t) return; const w = wCur(); await DB.update('wall/' + w.id, { ['cm.' + uid()]: { by: canT() ? null : U.me, t, at: Date.now() } }); $('#wCm').value = ''; toast('한마디를 남겼어요 💬'); };
+/** 연타 막기: 같은 버튼(도장·좋아요·투표)은 1.5초에 한 번만 저장 (누를 때마다 반 전체 기기가 다시 읽음) */
+const tapT = new Map();
+const tapOk = (k, ms = 1500) => { const n = Date.now(); if (n - (tapT.get(k) || 0) < ms) return false; tapT.set(k, n); return true; };
+A.wStamp = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); const w = wCur(); if (!tapOk('w' + w.id)) return; await DB.update('wall/' + w.id, { ['likes.' + U.me]: w.likes?.[U.me] === d.k ? DEL : d.k }); };
+A.wCmAdd = async () => { const t = $('#wCm').value.trim(); if (!t) return; if (!tapOk('cm', 5000)) return toast('조금 뒤에 다시 남겨요'); const w = wCur(); await DB.update('wall/' + w.id, { ['cm.' + uid()]: { by: canT() ? null : U.me, t, at: Date.now() } }); $('#wCm').value = ''; toast('한마디를 남겼어요 💬'); };
 A.wCmDel = d => { const id = U.wallOpen; confirmBox('이 댓글을 지울까요?', async () => { await DB.update('wall/' + id, { ['cm.' + d.id]: DEL }); A.wOpen({ id }); }); };
 A.wDel = () => { const id = U.wallOpen; confirmBox('이 그림을 지울까요? 되돌릴 수 없어요.', async () => { await DB.del('wallimg/' + id); await DB.del('wall/' + id); wallImg.delete(id); toast('지웠어요'); }, '지우기'); };
 A.wHide = async d => { await DB.update('wall/' + U.wallOpen, { hidden: d.v === '1' }); toast(d.v === '1' ? '숨겼어요' : '친구들에게 보여요'); };
@@ -1923,7 +1934,7 @@ async function aiWork() {
   // 예전 버전이 학급 설정(Firestore)에 올려 둔 키는 선생님 모드에서 보이면 바로 지움
   if (S.set && ('gemKey' in S.set || 'gemOff' in S.set) && !aiWork.purging) { aiWork.purging = 1; DB.update('app/settings', { gemKey: DEL, gemOff: DEL }).catch(() => { }).finally(() => { aiWork.purging = 0; }); }
   const c = aiCfg(); if (!c.key || c.off || aiBusy || Date.now() < aiPause) return;
-  const now = Date.now(), w = S.wall.slice().sort((a, b) => a.at - b.at).find(x => !wallTDone(x) && (!x.ai || x.ai.st === 'wait'
+  const now = Date.now(), w = S.wall.slice().sort((a, b) => a.at - b.at).find(x => !wallTDone(x) && (!SEC || now - (+x.at || 0) > 180000) && (!x.ai || x.ai.st === 'wait'
     || (x.ai.st === 'busy' && now - (x.ai.at || 0) > 180000) || (x.ai.st === 'err' && (x.ai.n || 1) < AI_RETRY && now - (x.ai.at || 0) > 600000)));
   if (!w) return; aiBusy = true;
   const n = w.ai?.st === 'err' ? (w.ai.n || 1) + 1 : 1;
@@ -1960,8 +1971,8 @@ function boardView() {
       <button class="like ${p.likes?.[U.me] ? 'on' : ''}" data-a="bLike" data-id="${p.id}">♥ ${Object.keys(p.likes || {}).length}</button></div></div>`).join('') || '<div class="empty"><div class="big">📮</div>아직 건의가 없어요</div>'}</div></div>`;
 }
 AFTER.plaza = () => { $$('[data-bst]').forEach(s => s.onchange = () => DB.update('board/' + s.dataset.bst, { st: s.value })); };
-A.bAdd = async () => { const t = $('#bTx').value.trim(); if (!t) return; const id = uid(); await DB.set('board/' + id, { text: t, by: U.me, anon: $('#bAnon').checked, at: Date.now(), st: 'new', likes: {} }, false); $('#bTx').value = ''; toast('건의함에 넣었어요 📮'); };
-A.bLike = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); const p = S.board.find(x => x.id === d.id); await DB.update('board/' + d.id, { ['likes.' + U.me]: p.likes?.[U.me] ? DEL : true }); };
+A.bAdd = async () => { const t = $('#bTx').value.trim(); if (!t) return; if (!tapOk('bAdd', 5000)) return toast('조금 뒤에 다시 남겨요'); const id = uid(); await DB.set('board/' + id, { text: t, by: U.me, anon: $('#bAnon').checked, at: Date.now(), st: 'new', likes: {} }, false); $('#bTx').value = ''; toast('건의함에 넣었어요 📮'); };
+A.bLike = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); if (!tapOk('b' + d.id)) return; const p = S.board.find(x => x.id === d.id); await DB.update('board/' + d.id, { ['likes.' + U.me]: p.likes?.[U.me] ? DEL : true }); };
 A.bPin = async d => { const p = S.board.find(x => x.id === d.id); await DB.update('board/' + d.id, { pin: !p.pin }); };
 A.bDel = d => confirmBox('이 건의를 지울까요?', () => DB.del('board/' + d.id));
 /* 투표 */
@@ -1979,7 +1990,7 @@ A.pNew = d => {
   const m = modal(`${mHead('투표 만들기')}<div class="mb"><label class="f">질문<input type="text" id="pQ" value="${esc(pre.q)}"></label><label class="f">보기 (한 줄에 하나)<textarea id="pO" rows="7">${esc(pre.o)}</textarea></label></div><div class="mf"><button class="btn" data-a="closeModal">취소</button><button class="btn p" id="pOk">만들기</button></div>`);
   m.querySelector('#pOk').onclick = async () => { const q = $('#pQ').value.trim(), opts = $('#pO').value.split('\n').map(s => s.trim()).filter(Boolean); if (!q || opts.length < 2) return toast('질문과 보기 2개 이상'); const id = uid(); await DB.set('polls/' + id, { q, opts, votes: {}, open: true, at: Date.now() }, false); closeModal(); };
 };
-A.pVote = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); await DB.update('polls/' + d.id, { ['votes.' + U.me]: +d.i }); toast('투표했어요 🗳'); };
+A.pVote = async d => { if (!U.me) return toast('먼저 내 이름으로 들어와요'); if (!tapOk('p' + d.id)) return; await DB.update('polls/' + d.id, { ['votes.' + U.me]: +d.i }); toast('투표했어요 🗳'); };
 A.pTog = async d => { const p = S.polls.find(x => x.id === d.id); await DB.update('polls/' + d.id, { open: !p.open }); };
 A.pDel = d => confirmBox('이 투표를 지울까요?', () => DB.del('polls/' + d.id));
 /* 칭찬 릴레이 */
@@ -2466,11 +2477,12 @@ const pinHMap = () => SEC ? (S.pinsH || {}) : (S.main?.pinH || {});
 async function savePinH(h) { if (SEC) { await DB.set('pins/main', { h, at: Date.now() }, false); S.pinsH = h; render(); } else await DB.update('app/main', { pinH: h }); }
 
 /** 돈이 움직이는 모든 일. 성공하면 true */
-/** 환전 연타 막기: 앞 요청이 끝나기 전에는 새 환전을 보내지 않음 */
+/** 연타 막기: 학생이 누르는 돈 요청(환전·입찰·매점·송금·환불)은 앞 요청이 끝나기 전에는 새로 보내지 않음 */
 let xBusy = false;
+const BUSY_ACTS = new Set(['xbuy', 'xsell', 'bid', 'unbid', 'buy', 'refund', 'transfer']);
 async function money(name, args = {}, { quiet = false } = {}) {
-  const isX = name === 'xbuy' || name === 'xsell';
-  if (isX && xBusy) { if (!quiet) toast('앞에서 누른 환전을 처리하고 있어요. 잠깐만 기다려요'); return false; }
+  const isX = BUSY_ACTS.has(name);
+  if (isX && xBusy) { if (!quiet) toast('앞에서 누른 것을 처리하고 있어요. 잠깐만 기다려요'); return false; }
   if (isX) xBusy = true;
   try {
     let msg;
@@ -2497,8 +2509,11 @@ const mktT = {};
 function mktTick() {
   $$('[data-cd]').forEach(el => { const ms = +el.dataset.cd - Date.now(); el.textContent = ms > 0 ? cdTxt(ms) : '마감 처리 중…'; });
   if (!DB || !(U.me || U.teacher)) return;
-  for (const a of S.auctions) if (a.status === 'open' && Date.now() >= +a.end && !mktT[a.id]) { mktT[a.id] = 1; money('close', { auc: a.id }, { quiet: true }).finally(() => setTimeout(() => delete mktT[a.id], 15000)); }
-  const d = X.dayKey(); if (S.main && econOk && (S.econ?.day || '') !== d && mktT.tick !== d) { mktT.tick = d; money('tick', {}, { quiet: true }); }
+  /* 마감·물가 고정은 한 기기만 하면 됨: 선생님 기기는 바로, 학생 기기는 기기마다 다른 시간(20~60초)만큼 기다렸다가
+     그때도 아직 안 됐을 때만 부름 (마감 순간 34대가 한꺼번에 서버를 부르던 문제) */
+  const lag = U.teacher ? 0 : (mktT.lag ??= 20000 + Math.floor(Math.random() * 40000));
+  for (const a of S.auctions) if (a.status === 'open' && Date.now() >= +a.end + lag && !mktT[a.id]) { mktT[a.id] = 1; money('close', { auc: a.id }, { quiet: true }).finally(() => setTimeout(() => delete mktT[a.id], 60000)); }
+  const d = X.dayKey(); if (S.main && econOk && (S.econ?.day || '') !== d && mktT.tick !== d) { if (!mktT.tickAt) mktT.tickAt = Date.now() + (U.teacher ? 0 : lag / 2); if (Date.now() >= mktT.tickAt) { mktT.tick = d; mktT.tickAt = 0; money('tick', {}, { quiet: true }); } }
 }
 
 V.mkt = () => {
@@ -2700,12 +2715,12 @@ function mktAdmin(eco) {
     ${items.map(it => `<tr style="${it.on ? '' : 'opacity:.5'}"><td>${esc(it.emoji || '')} ${esc(it.name)}</td><td class="r"><b>${won(X.itemPrice(it, eco))}</b></td><td class="r">${it.pct}% (${it.pmin}~${it.pmax}%${it.auto === false ? ' 고정' : ''})</td><td class="r">${+it.stock || 0}</td><td class="r">${+it.daily || '∞'}</td><td><button class="btn sm ghost" data-a="shopEdit" data-id="${it.id}">수정</button></td></tr>`).join('')}</table>
     <p class="small muted" style="margin:0">가격 = 그날 1인당 통화량 × 비율. 자동 조정을 켜면 전날 품절 시 범위 안에서 ¼씩 오르고, 절반도 안 팔리면 ¼씩 내려요.</p>
     <h2 style="margin-top:8px">🔨 경매 ${'<button class="btn sm p" data-a="aucNew" data-k="seat">🪑 자리 경매 만들기</button><button class="btn sm p" data-a="aucNew" data-k="bus">🚌 버스 자리 경매 만들기</button>'}</h2>
-    <div class="row small" style="flex-wrap:wrap;gap:8px"><label class="row">마감 직전 연장 <input type="number" id="ecExt" value="${ec.ext}" min="0" max="10" style="width:56px">분</label><label class="row">취소 금지 <input type="number" id="ecLock" value="${ec.lock}" min="0" max="60" style="width:56px">분 전</label><label class="row">최소 인상 <input type="number" id="ecStep" value="${ec.step / 10000}" min="10" step="10" style="width:70px">만원</label><button class="btn sm" data-a="ecSave">저장</button></div>
+    <div class="row small" style="flex-wrap:wrap;gap:8px"><label class="row">마감 직전 연장 <input type="number" id="ecExt" value="${ec.ext}" min="0" max="10" style="width:56px">분</label><label class="row">입찰 간격 <input type="number" id="ecGap" value="${+ec.bidGap || 0}" min="0" max="120" style="width:56px">초</label><label class="row">취소 금지 <input type="number" id="ecLock" value="${ec.lock}" min="0" max="60" style="width:56px">분 전</label><label class="row">최소 인상 <input type="number" id="ecStep" value="${ec.step / 10000}" min="10" step="10" style="width:70px">만원</label><button class="btn sm" data-a="ecSave">저장</button></div>
     <h2 style="margin-top:8px">🏦 은행 직책 <span class="small muted" style="font-weight:400">눌러서 지정/해제</span></h2>
     <div class="row" style="flex-wrap:wrap;gap:4px">${r.map(s => `<button class="btn sm ${bankers.has(s.id) ? 'p' : 'ghost'}" data-a="bankerTog" data-id="${s.id}">${s.no}. ${esc(s.name)}</button>`).join('')}</div></div></div>`;
 }
 const ecSet = patch => DB.set('app/settings', { econ: { ...(S.set?.econ || {}), ...patch } });
-A.ecSave = async () => { await ecSet({ ext: Math.max(0, +$('#ecExt').value || 0), lock: Math.max(0, +$('#ecLock').value || 0), step: Math.max(10, +$('#ecStep').value || 10) * 10000 }); toast('경매 기본값을 저장했어요'); };
+A.ecSave = async () => { await ecSet({ ext: Math.max(0, +$('#ecExt').value || 0), lock: Math.max(0, +$('#ecLock').value || 0), step: Math.max(10, +$('#ecStep').value || 10) * 10000, bidGap: Math.max(0, Math.floor(+$('#ecGap').value || 0)) }); toast('경매 기본값을 저장했어요'); };
 A.bankerTog = async d => { const b = new Set(X.EC(S.set).bankers || []); b.has(d.id) ? b.delete(d.id) : b.add(d.id); await ecSet({ bankers: [...b] }); };
 A.shopSeed = async () => { for (const [i, it] of X.DEF_ITEMS.entries()) await DB.set('shop/' + it.id, { ...it, ord: i, at: Date.now() }, false); toast('사탕·에낙을 만들었어요'); };
 A.shopEdit = d => {
@@ -2764,7 +2779,7 @@ const SUB_DOCS = { main: 'app/main', set: 'app/settings', secret: 'app/secret', 
 const SUB_COLS = ['shop', 'auctions', 'contests', 'board', 'polls', 'relay', 'reports', 'wall'];
 const SUB_START = {
   ...Object.fromEntries(Object.entries(SUB_DOCS).map(([k, p]) => [k, () => DB.watchDoc(p, v => { S[k] = v; if (k === 'econ') econOk = true; render(); })])),
-  ...Object.fromEntries(SUB_COLS.map(c => [c, () => DB.watchCol(c, l => { S[c] = l; render(); if (c === 'wall') { if (U.wallOpen) { if (S.wall.some(w => w.id === U.wallOpen)) wallRefresh(); else closeModal(); } aiWork(); } })])),
+  ...Object.fromEntries(SUB_COLS.map(c => [c, () => DB.watchCol(c, l => { S[c] = l; render(); if (c === 'wall') { if (U.wallOpen) { if (S.wall.some(w => w.id === U.wallOpen)) wallRefresh(); else closeModal(); } wallAiSweep(); aiWork(); } })])),
   ledger: () => DB.watchRecent('ledger', 200, l => { S.ledger = l; render(); }),
   'orders:all': () => DB.watchRecent('orders', 300, l => { S.orders = l; render(); }),
   'wallets:all': () => DB.watchCol('wallets', l => { S.wallets = Object.fromEntries(l.map(d => [d.id, d])); render(); }),

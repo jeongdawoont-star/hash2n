@@ -3000,7 +3000,9 @@ async function lgPush(manual){
     const pay=lgPayload(),b=lg.F.writeBatch(lg.db);
     if(lg.sec){const h=pay.pinH;delete pay.pinH;if(Object.keys(h).length)b.set(lgRef('pins/main'),{h,at:Date.now()});}
     b.set(lgRef('app/main'),pay);if(gDoc)b.set(lgRef('app/gacc'),gDoc);
-    if(ids.length){const f={};ids.forEach(id=>f[`pen.${id}.applied`]=true);b.update(lgRef('app/attitude'),f);}
+    /* 반영이 끝난 환전·되돌리기 기록은 10분 뒤 지움: 학생 기기마다 이 문서를 통째로 받으므로 커질수록 느려짐 (태도 감점 기록은 남김) */
+    const old=Object.keys(lg.pen).filter(id=>{const p=lg.pen[id];return p&&p.applied&&['buy','ex','fix'].includes(p.kind)&&Date.now()-(+p.at||0)>600000;}).slice(0,500);
+    if(ids.length||old.length){const f={};ids.forEach(id=>f[`pen.${id}.applied`]=true);old.forEach(id=>f[`pen.${id}`]=lg.F.deleteField());b.update(lgRef('app/attitude'),f);}
     await b.commit();if(gDoc)try{localStorage.setItem(gKey,gSig);}catch(e){}
     lgStatus((lg.sec?'🔒 보안 연결 · ':'')+'보냄 ✓ '+new Date().toLocaleTimeString());if(manual)toast('학생 라운지로 보냈습니다');
   }catch(e){console.error(e);lgStatus('보내기 실패: '+(e.code||e.message));}

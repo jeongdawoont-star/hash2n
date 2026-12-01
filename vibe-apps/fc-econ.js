@@ -14,7 +14,7 @@
   /** xMin·xGap·xDay = 환전 제한(최소 P·간격 초·하루 횟수), cap = 라운드 수익률 상한%, tax1/taxR1·tax2/taxR2 = 누진세 구간(수익률%)·세율% */
   const DEF_ST = { floor: 10, unit: 100000, rate: 1000000, buyFee: 10, fee: 10, div: 10, allowSelf: false, minBudget: 5, xMin: 5, xGap: 30, xDay: 3, cap: 50, tax1: 20, taxR1: 30, tax2: 40, taxR2: 60 };
   /** 경매·은행 기본값. seatMin·busMin = 최저 입찰가, step = 최소 인상폭, ext = 마감 직전 입찰 시 연장(분), lock = 마감 몇 분 전부터 취소 불가 */
-  const DEF_EC = { seatMin: 10000000, busMin: 10000000, step: 100000, ext: 2, lock: 10, bankers: [] };
+  const DEF_EC = { seatMin: 10000000, busMin: 10000000, step: 100000, ext: 2, lock: 10, bankers: [], bidGap: 10 };
   /** 매점 기본 상품 (가격 = 그날 1인당 통화량 × pct%) */
   const DEF_ITEMS = [
     { id: 'candy', name: '사탕', emoji: '🍬', pmin: 2, pmax: 5, pct: 3.5, stock: 30, daily: 2, on: true, auto: true },
@@ -133,7 +133,11 @@
   /* ---------- 행동 ---------- */
   const ACT = {};
   /** 하루 물가 고정만 (아무나) */
-  ACT.tick = async (tx, who) => { const c = await loadCtx(tx, { items: 'shop/' }); rollDay(c); return { c, msg: '' }; };
+  ACT.tick = async (tx, who) => {
+    // 여러 기기가 동시에 불러도: 이미 오늘 물가가 정해졌으면 아무것도 잠그지 않고 끝 (아침마다 34대가 한꺼번에 부르던 문제)
+    const now = tx.now || Date.now(), e = await (tx.peek || tx.get)('app/econ'); if (e?.day === dayKey(now)) return { c: { ops: [], now }, msg: '' };
+    const c = await loadCtx(tx, { items: 'shop/' }); rollDay(c); return { c, msg: '' };
+  };
 
   /** 환전 제한 (서버가 지갑을 잠근 상태에서 확인 → 같은 학생이 연타해도 하나씩만 통과)
       xMin: 한 번에 최소 P (가진 게 그보다 적으면 전부는 가능) · xGap: 다음 환전까지 초 · xDay: 하루 횟수 (선생님이 바꿔 준 기록은 빼고 셈) */
@@ -182,7 +186,10 @@
 
   /** 🛒 매점에서 사기 → 교환권(orders) */
   ACT.buy = async (tx, who, a) => {
-    const c = await loadLite(tx, [who.sid]); c.items = await tx.col('shop'); needStu(who, c); const me = who.sid, eco = rollDay(c), d = eco.day;
+    const c = await loadLite(tx, [who.sid]); needStu(who, c);
+    // 물가가 오늘 정해져 있으면 산 물건 문서만 잠금 (다른 물건을 사는 친구와 서로 기다리지 않게)
+    if (c.lite && /^[\w-]{1,60}$/.test(String(a.item || ''))) { const it0 = await tx.get('shop/' + a.item); c.items = it0 ? [{ ...it0, id: a.item }] : []; } else c.items = await tx.col('shop');
+    const me = who.sid, eco = rollDay(c), d = eco.day;
     const it = (c.items || []).find(x => x.id === a.item); if (!it || !it.on) E('지금 팔지 않는 물건이에요');
     if ((+it.stock || 0) < 1) E('다 팔렸어요');
     if (+it.daily && myToday(it, d, me) >= +it.daily) E(`오늘은 ${it.daily}개까지만 살 수 있어요`);
@@ -197,12 +204,13 @@
   };
   /** 교환권 사용(간식 나눠 줌) — 선생님 */
   ACT.give = async (tx, who, a) => {
-    needT(who); const c = await loadCtx(tx, { o: 'orders/' + a.id }); const o = c.o; if (!o || o.st !== 'paid') E('이미 처리된 교환권이에요');
+    needT(who); const c = await loadLite(tx, []); c.o = await tx.get('orders/' + a.id); const o = c.o; if (!o || o.st !== 'paid') E('이미 처리된 교환권이에요');
     upd(c, 'orders/' + a.id, { st: 'given', givenAt: c.now }); return { c, msg: `${o.name} ${o.label} 지급 완료` };
   };
   /** 교환권 취소 → 환불 (지급 전, 본인 또는 선생님) */
   ACT.refund = async (tx, who, a) => {
-    const c = await loadCtx(tx, { o: 'orders/' + a.id, items: 'shop/' }); const o = c.o; if (!o || o.st !== 'paid') E('취소할 수 없는 교환권이에요');
+    const o = await tx.get('orders/' + a.id); if (!o || o.st !== 'paid') E('취소할 수 없는 교환권이에요');
+    const c = await loadLite(tx, [o.sid]); c.o = o; const it0 = o.item ? await tx.get('shop/' + o.item) : null; c.items = it0 ? [{ ...it0, id: o.item }] : [];
     if (!(who.role === 't' || (who.role === 's' && who.sid === o.sid))) E('내 교환권만 취소할 수 있어요');
     addCash(c, o.sid, +o.price); upd(c, 'orders/' + a.id, { st: 'refund', refundAt: c.now });
     const it = (c.items || []).find(x => x.id === o.item);
@@ -214,10 +222,17 @@
   /* 🔨 경매 (auctions/{id}) — kind 'seat'(교실 자리) | 'bus'(소풍 버스)
      { title, kind, keys:[팔 자리], min, step, end, status:'open'|'closed'|'done', top:{자리:{sid,amt,at}|null}, hist:[], result:{자리:sid} } */
   const aucOpen = (A, now) => A.status === 'open' && now < +A.end;
+  /** 입찰 간격: 같은 학생은 bidGap초에 한 번만 입찰·취소 (경매 문서 하나에 요청이 몰리지 않게) */
+  function bidGapCheck(c, A, me) {
+    const gap = Math.max(0, +EC(c.set).bidGap || 0) * 1000; if (!gap) return;
+    const last = (A.hist || []).reduce((t, h) => h.sid === me && h.x !== 'out' ? Math.max(t, +h.at || 0) : t, 0);
+    if (c.now - last < gap) E(`${Math.ceil((gap - (c.now - last)) / 1000)}초 뒤에 다시 입찰할 수 있어요`);
+  }
   const myTop = (A, sid) => Object.entries(A.top || {}).find(e => e[1] && e[1].sid === sid);
   ACT.bid = async (tx, who, a) => {
     const c = await loadLite(tx, [who.sid], a.auc); needStu(who, c); const me = who.sid, A = c.auctions.find(x => x.id === a.auc);
     if (!A || !aucOpen(A, c.now)) E('입찰이 끝났어요'); if (!(A.keys || []).includes(a.key)) E('경매하지 않는 자리예요');
+    bidGapCheck(c, A, me);
     const ec = EC(c.set), step = +A.step || ec.step, min = +A.min || ec.seatMin, amt = r10k(+a.amt);
     const cur = A.top?.[a.key], mine = myTop(A, me), hist = (A.hist || []).slice(-300), f = {};
     await needW(tx, c, cur?.sid); // 밀려나는 친구 지갑
@@ -237,7 +252,7 @@
   ACT.unbid = async (tx, who, a) => {
     const c = await loadLite(tx, [who.sid], a.auc); needStu(who, c); const me = who.sid, A = c.auctions.find(x => x.id === a.auc);
     if (!A || !aucOpen(A, c.now)) E('입찰이 끝났어요');
-    const mine = myTop(A, me); if (!mine) E('취소할 입찰이 없어요');
+    const mine = myTop(A, me); if (!mine) E('취소할 입찰이 없어요'); bidGapCheck(c, A, me);
     const lock = (+A.lock >= 0 ? +A.lock : EC(c.set).lock) * 60000; if (+A.end - c.now < lock) E(`마감 ${lock / 60000}분 전부터는 취소할 수 없어요`);
     addCash(c, me, +mine[1].amt);
     upd(c, 'auctions/' + A.id, { ['top.' + mine[0]]: null, hist: [...(A.hist || []).slice(-300), { k: mine[0], sid: me, amt: +mine[1].amt, at: c.now, x: 'cancel' }] });
@@ -246,7 +261,7 @@
   /** 마감 → 낙찰 확정 (선생님. 시간이 지났으면 학생 화면도 자동으로 부를 수 있음) */
   ACT.close = async (tx, who, a) => {
     const A0 = await tx.get('auctions/' + a.auc); if (!A0 || A0.status !== 'open') E('이미 마감된 경매예요'); // 여러 화면이 동시에 불러도 첫 번째 말고는 여기서 끝
-    const c = await loadCtx(tx); const A = c.auctions.find(x => x.id === a.auc); if (!A || A.status !== 'open') E('이미 마감된 경매예요');
+    const c = await loadLite(tx, [], a.auc); const A = c.auctions.find(x => x.id === a.auc); if (!A || A.status !== 'open') E('이미 마감된 경매예요');
     if (who.role !== 't' && c.now < +A.end) E('아직 마감 시간이 아니에요');
     const result = {}, wins = [];
     for (const [k, t] of Object.entries(A.top || {})) if (t && t.sid) { result[k] = t.sid; wins.push({ k, ...t }); }
@@ -266,8 +281,8 @@
 
   /** 🏦 은행: 구매자 → 판매자 화폐 이동 (은행 직책 학생·선생님) */
   ACT.transfer = async (tx, who, a) => {
-    const c = await loadCtx(tx); if (!isBanker(c, who)) E('은행 직책만 할 수 있어요');
-    const from = a.from, to = a.to, amt = r10k(+a.amt);
+    const from = String(a.from || ''), to = String(a.to || ''), amt = r10k(+a.amt);
+    const c = await loadLite(tx, [from, to].filter(x => /^[\w-]{1,60}$/.test(x))); if (!isBanker(c, who)) E('은행 직책만 할 수 있어요');
     if (!isStu(c, from) || !isStu(c, to) || from === to) E('구매자와 판매자를 다르게 골라요');
     if (who.role === 's' && (from === who.sid || to === who.sid)) E('내 거래는 다른 은행원이나 선생님이 입력해요');
     if (!(amt > 0)) E('금액을 10만원 단위로 적어요');
