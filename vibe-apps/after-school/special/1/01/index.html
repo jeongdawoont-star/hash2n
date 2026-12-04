@@ -17,6 +17,19 @@
   .btn { margin-top: 18px; padding: 14px 36px; font-size: 20px; font-weight: 800; border: none; border-radius: 14px; background: #fde047; color: #78350f; cursor: pointer; box-shadow: 0 4px 0 #ca8a04; }
   .controls { display: flex; gap: 10px; padding: 8px 12px 14px; background: #fde68a; }
   .ctrl-btn { flex: 1; padding: 14px 0; font-size: 22px; font-weight: 800; border: none; border-radius: 12px; background: #f59e0b; color: #fff; }
+  /* v3: 점수 숫자가 톡 튀어 오르기 */
+  #score { display: inline-block; transform-origin: center bottom; }
+  #score.pop { animation: scorePop 0.35s ease-out; }
+  @keyframes scorePop {
+    0% { transform: translateY(0) scale(1); color: #fff; }
+    40% { transform: translateY(-8px) scale(1.5); color: #fef08a; }
+    100% { transform: translateY(0) scale(1); color: #fff; }
+  }
+  /* v3: 게임오버 화면 최고 점수 */
+  .best-box { margin-top: 12px; padding: 10px 22px; border-radius: 14px; background: #fde047; color: #78350f; font-size: 20px; font-weight: 900; box-shadow: 0 4px 0 #ca8a04; }
+  .new-record { display: block; margin-top: 4px; font-size: 15px; color: #dc2626; animation: blink 0.6s ease-in-out infinite alternate; }
+  .new-record.hidden { display: none; }
+  @keyframes blink { from { transform: scale(1); } to { transform: scale(1.15); } }
 </style>
 </head>
 <body>
@@ -35,12 +48,13 @@
     <h1>🍗 치킨지키기</h1>
     <p>고양이 발바닥(🐾)을 피해 황금 닭다리(🍗)를 먹어요!<br>무지개 콜라(🥤)를 먹으면 5초 무적!</p>
     <p style="font-size:13px; color:#fcd34d;">01번 민준 (예시 게임)</p>
-    <p style="font-size:12px; color:#fde68a;">v2 업데이트: 닭다리 먹으면 +10이 튀어요! 무적일 땐 무지개로 반짝, 60점이 넘으면 발바닥이 2개씩 떨어져요!</p>
+    <p style="font-size:12px; color:#fde68a;">v3 업데이트: 점수가 오르면 숫자가 톡 튀어요! 게임이 끝나면 최고 점수도 보여 줘요!</p>
     <button class="btn" id="startBtn">치킨 파티 시작!</button>
   </div>
   <div class="overlay hidden" id="endScreen">
     <h1 id="endTitle">게임 끝!</h1>
     <p id="endMsg"></p>
+    <div class="best-box">🏆 최고 점수: <span id="endBest">0</span>점<span class="new-record hidden" id="newRecord">✨ 새 기록이에요! ✨</span></div>
     <button class="btn" id="retryBtn">다시 하기</button>
   </div>
 </div>
@@ -64,13 +78,17 @@ function spawnCat(x, score) { objs.push({ type: 'cat', x, y: -24, r: 20, vy: 210
 let player = { x: W / 2, y: H - 52, r: 24 };
 const keys = { left: false, right: false };
 
+let shownScore = 0, bestAtStart = best; // v3: 점수 튀기기 · 새 기록 확인용
+function popScore() { scoreEl.classList.remove('pop'); void scoreEl.offsetWidth; scoreEl.classList.add('pop'); }
 function updateHud() {
+  if (score > shownScore) popScore();
+  shownScore = score;
   scoreEl.textContent = score;
   livesEl.textContent = invulnT > 0 ? `🛡️무적 ${Math.ceil(invulnT)}초` : '❤️'.repeat(Math.max(0, lives));
   if (score > best) { best = score; localStorage.setItem('best_chicken01', best); bestEl.textContent = best; }
 }
 function startGame() {
-  resize(); score = 0; lives = 3; objs = []; spawnT = 0; invulnT = 0; popTexts = [];
+  resize(); score = 0; shownScore = 0; bestAtStart = best; lives = 3; objs = []; spawnT = 0; invulnT = 0; popTexts = [];
   player = { x: W / 2, y: H - 52, r: 24 }; updateHud();
   startScreen.classList.add('hidden'); endScreen.classList.add('hidden');
   running = true; lastT = performance.now(); requestAnimationFrame(loop);
@@ -78,7 +96,9 @@ function startGame() {
 function finishGame(won) {
   running = false;
   document.getElementById('endTitle').textContent = won ? '🎉 치킨 파티 대성공!' : '🐾 앗! 고양이에게 당했다!';
-  document.getElementById('endMsg').textContent = `최종 점수: ${score}점 (최고 기록: ${best}점)`;
+  document.getElementById('endMsg').textContent = `이번 점수: ${score}점`;
+  document.getElementById('endBest').textContent = best; // v3: 최고 점수 보여 주기
+  document.getElementById('newRecord').classList.toggle('hidden', !(score > bestAtStart));
   endScreen.classList.remove('hidden');
   beep(won ? 880 : 180, 0.3, won ? 'triangle' : 'sawtooth');
 }
