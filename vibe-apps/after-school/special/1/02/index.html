@@ -14,6 +14,9 @@
   .overlay.hidden { display: none; }
   h1 { margin: 0 0 10px; font-size: 30px; }
   p { margin: 6px 0; color: #e0f2fe; line-height: 1.5; }
+  #hud { padding-right: 64px; }
+  #soundBtn { position: absolute; top: 4px; right: 8px; z-index: 20; width: 44px; height: 36px; font-size: 20px; border: none; border-radius: 10px; background: rgba(255,255,255,0.2); color: #fff; cursor: pointer; touch-action: manipulation; }
+  #soundBtn.off { background: rgba(15,23,42,0.45); }
   .btn { margin-top: 18px; padding: 14px 36px; font-size: 20px; font-weight: 800; border: none; border-radius: 14px; background: #fde047; color: #1e293b; cursor: pointer; box-shadow: 0 4px 0 #ca8a04; }
 </style>
 </head>
@@ -24,12 +27,13 @@
     <div id="lives">❤️❤️❤️</div>
     <div>최고 <span id="best">0</span></div>
   </div>
+  <button id="soundBtn" aria-label="소리 켜기/끄기">🔊</button>
   <canvas id="game"></canvas>
   <div class="overlay" id="startScreen">
     <h1>🍱 급식실대탈출</h1>
     <p>4교시 종이 땡! 대걸레(🧹)를 2단 점프로 뛰어넘고<br>포도 젤리(🍇)와 급식 식판(🍱)을 먹어 200점을 달성해요!</p>
     <p style="font-size:13px; color:#bae6fd;">02번 서윤 (예시 게임) · 화면 터치 또는 스페이스바</p>
-    <p style="font-size:12px; color:#7dd3fc;">v2 업데이트: 점프하면 "뿅!" 소리가 나고, 점수에 따라 복도 → 계단 → 급식실로 배경이 바뀌어요!</p>
+    <p style="font-size:12px; color:#7dd3fc;">v3 업데이트: 아이템을 먹으면 별가루가 반짝여요! 오른쪽 위 🔊 버튼(또는 M키)으로 소리를 켜고 끌 수 있어요.</p>
     <button class="btn" id="startBtn">급식실로 출발!</button>
   </div>
   <div class="overlay hidden" id="endScreen">
@@ -43,10 +47,46 @@ const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), bestEl = document.getElementById('best'), comboEl = document.getElementById('combo');
 const startScreen = document.getElementById('startScreen'), endScreen = document.getElementById('endScreen');
 const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
-function beep(f, d = 0.08, t = 'sine') { try { if (!actx) actx = new AudioCtx(); const o = actx.createOscillator(), g = actx.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(0.14, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
+// v3: 소리 켜기/끄기
+let soundOn = localStorage.getItem('sound_lunch02') !== 'off';
+const soundBtn = document.getElementById('soundBtn');
+function refreshSoundBtn() { soundBtn.textContent = soundOn ? '🔊' : '🔇'; soundBtn.classList.toggle('off', !soundOn); }
+function toggleSound() { soundOn = !soundOn; localStorage.setItem('sound_lunch02', soundOn ? 'on' : 'off'); refreshSoundBtn(); if (soundOn) beep(660, 0.08); }
+refreshSoundBtn();
+soundBtn.addEventListener('pointerdown', e => e.stopPropagation());
+soundBtn.addEventListener('click', e => { e.preventDefault(); toggleSound(); soundBtn.blur(); });
+
+// v3: 반짝이는 별가루
+let sparkles = [];
+function addSparkles(x, y, gold) {
+  const colors = gold ? ['#fde047', '#facc15', '#fff7ae', '#ffffff'] : ['#e9d5ff', '#c084fc', '#f0abfc', '#ffffff'];
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180;
+    sparkles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0.6 + Math.random() * 0.5, max: 1.1, size: 3 + Math.random() * 5, rot: Math.random() * 6, c: colors[i % colors.length] });
+  }
+}
+function drawStar(x, y, r, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.35 : r, a = rot + i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function updateDrawSparkles(dt) {
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const p = sparkles[i];
+    p.life -= dt; if (p.life <= 0) { sparkles.splice(i, 1); continue; }
+    p.vy += 220 * dt; p.vx *= 0.97; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 6;
+    const twinkle = 0.6 + 0.4 * Math.sin(p.life * 30);
+    ctx.globalAlpha = Math.min(1, p.life / 0.4) * twinkle; ctx.fillStyle = p.c;
+    drawStar(p.x, p.y, p.size, p.rot);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function beep(f, d = 0.08, t = 'sine') { if (!soundOn) return; try { if (!actx) actx = new AudioCtx(); const o = actx.createOscillator(), g = actx.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(0.14, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
 
 // v2: 점프 효과음 "뿅!" — 음이 위로 휙 올라가는 소리 (2단 점프는 더 높게)
 function playJumpSound(level) {
+  if (!soundOn) return;
   try {
     if (!actx) actx = new AudioCtx();
     if (actx.state === 'suspended') actx.resume();
@@ -156,8 +196,8 @@ function loop(now) {
     const o = objs[i]; o.x -= spd * dt;
     if (Math.hypot(o.x - player.x, o.y - player.y) < o.r + player.r - 8) {
       objs.splice(i, 1);
-      if (o.type === 'jelly') { combo++; score += 15 + combo * 2; beep(720, 0.08); }
-      else if (o.type === 'tray') { combo++; score += 30; beep(920, 0.12, 'triangle'); }
+      if (o.type === 'jelly') { combo++; score += 15 + combo * 2; beep(720, 0.08); addSparkles(o.x, o.y, false); }
+      else if (o.type === 'tray') { combo++; score += 30; beep(920, 0.12, 'triangle'); addSparkles(o.x, o.y, true); }
       else { combo = 0; lives--; beep(190, 0.16, 'sawtooth'); if (lives <= 0) { finishGame(false); return; } }
       continue;
     }
@@ -177,11 +217,12 @@ function loop(now) {
     ctx.fillText(o.type === 'jelly' ? '🍇' : (o.type === 'tray' ? '🍱' : '🧹'), o.x, o.y);
   }
   ctx.font = '42px sans-serif'; ctx.fillText('🏃', player.x, player.y);
+  updateDrawSparkles(dt);
   drawZoneLabel(zone);
   requestAnimationFrame(loop);
 }
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
-window.addEventListener('keydown', e => { if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } });
+window.addEventListener('keydown', e => { if (e.code === 'KeyM') { toggleSound(); return; } if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } });
 document.getElementById('startBtn').onclick = startGame; document.getElementById('retryBtn').onclick = startGame;
 </script>
 </body>
