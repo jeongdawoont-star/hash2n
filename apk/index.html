@@ -88,8 +88,24 @@
 
     <div id="list"></div>
     <p class="empty">앱은 계속 추가할 예정이에요.</p>
-    <p class="empty"><a href="./m8bills-2.0.apk" download style="color:var(--muted)">M8</a></p>
+    <p class="empty">
+      <a href="#" id="m8" style="color:var(--muted)">M8</a>
+      <span style="margin:0 6px">·</span>
+      <a href="./drive/" style="color:var(--muted)">Drive</a>
+    </p>
   </main>
+
+  <dialog id="lock" style="border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);padding:18px;max-width:320px;width:90%">
+    <form id="lockf" method="dialog">
+      <p style="margin:0 0 10px;font-weight:700">비밀번호</p>
+      <input id="lockpw" type="password" autocomplete="current-password" style="width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"/>
+      <p id="lockerr" style="color:#c0392b;font-size:13px;min-height:1.3em;margin:6px 0"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" id="lockx" style="font:inherit;border:1px solid var(--line);background:var(--chip);color:var(--text);border-radius:999px;padding:8px 14px">취소</button>
+        <button type="submit" id="lockok" class="dl" style="min-height:0;padding:8px 16px;font-size:15px;border:0">받기</button>
+      </div>
+    </form>
+  </dialog>
 
   <script>
     // 새 앱은 이 배열에 추가한다(파일은 apk/ 폴더에)
@@ -145,6 +161,36 @@
           <ol>${a.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         </details>
       </article>`).join('');
+
+    // 비밀번호로 암호화된 파일 열기 (AES-GCM, PBKDF2-SHA256)
+    const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    async function openSealed(url, pw) {
+      const box = await (await fetch(url, { cache: 'no-store' })).json();
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(box.salt), iterations: box.iter, hash: 'SHA-256' },
+        base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(box.iv) }, key, b64(box.ct)));
+    }
+    const lock = document.getElementById('lock');
+    document.getElementById('m8').onclick = e => {
+      e.preventDefault(); document.getElementById('lockerr').textContent = '';
+      document.getElementById('lockpw').value = sessionStorage.getItem('hb-pw') || ''; lock.showModal();
+    };
+    document.getElementById('lockx').onclick = () => lock.close();
+    document.getElementById('lockf').onsubmit = async e => {
+      e.preventDefault();
+      const ok = document.getElementById('lockok'), pw = document.getElementById('lockpw').value;
+      ok.disabled = true; ok.textContent = '여는 중…';
+      try {
+        const bytes = await openSealed('./m8.enc', pw);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.android.package-archive' }));
+        a.download = 'm8bills-2.0.apk'; document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        sessionStorage.setItem('hb-pw', pw); lock.close();
+      } catch (err) { document.getElementById('lockerr').textContent = '비밀번호가 맞지 않습니다.'; }
+      finally { ok.disabled = false; ok.textContent = '받기'; }
+    };
   </script>
 </body>
 </html>
