@@ -1,18 +1,23 @@
 /* Vercel 서버 함수: https://hash2n.vercel.app/api/afterschool
    특별방과후 「웹게임 제작 바이브코딩」 기획서·업그레이드 카드·손그림 사진 제출 (학생 로그인 없음)
+   원본: 특별방과후/학습지/제출페이지/api_afterschool.js (배포 때 hash2n/api/afterschool.js 로 복사)
    환경 변수
    - FIREBASE_SERVICE_ACCOUNT : fc.js 와 같은 키 (Firestore 저장)
-   - AFTERSCHOOL_KEY          : 선생님 PC 가져오기용 비밀 키 (목록·사진 읽기·지우기)
-   학생: POST {action:'submit'} → POST {action:'photo'} (사진 1장씩, 4.5MB 요청 제한 때문)
-   선생님: GET ?key=..&list=1 / GET ?key=..&photo=<id> / POST {action:'done'|'delete', key, ids} */
+   - AFTERSCHOOL_KEY          : 선생님 PC·현황판용 비밀 키 (목록·사진 읽기·현황 쓰기·지우기)
+   학생: POST {action:'submit', token, nphotos} → POST {action:'photo'} (사진 1장씩, 4.5MB 요청 제한 때문)
+         token 이 문서 id 라서 같은 제출을 여러 번 눌러도(재시도) 한 번만 저장된다.
+   선생님: GET ?key&list=1 (사진까지 다 올라온 것만) / GET ?key&photo=<id> / GET ?key&board=1차 (현황판, 1번 읽기)
+          POST {action:'board', key, cohort, students:{s03:{...}}} / POST {action:'done'|'delete', key, ids} */
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 const SUBS = 'afterschool_submissions';
 const PHOTOS = 'afterschool_photos';
-const MAX_PHOTO_B64 = 950_000;          // Firestore 문서 1MB 제한 안쪽
+const BOARD = 'afterschool_board';       // 반마다 문서 1개: 현황판이 한 번에 읽음
+const MAX_PHOTO_B64 = 420_000;           // 1024px JPEG 기준 넉넉한 한도 (약 300KB)
 const MAX_PHOTOS = 6;
 const MAX_TEXT = 600;
+const STALE_MS = 10 * 60 * 1000;         // 사진이 덜 올라와도 10분 지나면 글만으로 가져감
 
 let db = null, initErr = null;
 function init() {
@@ -28,6 +33,15 @@ function init() {
 
 const clean = (v, n = MAX_TEXT) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
 const isTeacher = (k) => !!process.env.AFTERSCHOOL_KEY && k === process.env.AFTERSCHOOL_KEY;
+const boardRef = (cohort) => db.collection(BOARD).doc(cohort);
+const skey = (num) => 's' + String(num).padStart(2, '0');
+
+// 학생 제출 소식을 현황판에 바로 반영 (실패해도 제출은 성공으로 둔다)
+async function boardTouch(cohort, num, fields) {
+  try {
+    await boardRef(cohort).set({ students: { [skey(num)]: fields }, updated: Date.now() }, { merge: true });
+  } catch (e) { console.error('board', e); }
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -41,10 +55,16 @@ export default async function handler(req, res) {
         if (!d.exists) return res.status(404).json({ ok: false });
         return res.json({ ok: true, ...d.data(), created: undefined });
       }
+      if (req.query.board) {
+        const d = await boardRef(clean(req.query.board, 4)).get();
+        return res.json({ ok: true, board: d.exists ? d.data() : { students: {} } });
+      }
       const all = req.query.all === '1';
       const q = all ? db.collection(SUBS) : db.collection(SUBS).where('done', '==', false);
       const snap = await q.limit(300).get();
+      const now = Date.now();
       const items = snap.docs.map((d) => ({ id: d.id, ...d.data(), created: d.data().created?.toMillis?.() || 0 }))
+        .filter((it) => all || it.ready !== false || now - it.created > STALE_MS)
         .sort((a, b) => a.created - b.created);
       return res.json({ ok: true, items });
     }
@@ -55,10 +75,24 @@ export default async function handler(req, res) {
       const cohort = clean(b.cohort, 4), num = clean(b.num, 3).replace(/\D/g, ''), name = clean(b.name, 12).replace(/[\\/:*?"<>|\s]/g, '');
       const kind = b.kind === 'card' ? 'card' : 'plan';
       if (!/^\d차$/.test(cohort) || !num || !name) return res.status(400).json({ ok: false, error: '반·번호·이름을 확인해 주세요' });
+      const token = String(b.token || '');
+      if (!/^[A-Za-z0-9_-]{12,40}$/.test(token)) return res.status(400).json({ ok: false, error: '페이지를 새로 고쳐 주세요' });
+      const nphotos = Math.max(0, Math.min(MAX_PHOTOS, Number(b.nphotos) || 0));
       const answers = {};
       for (const [k, v] of Object.entries(b.answers || {}).slice(0, 60)) answers[clean(k, 40)] = clean(Array.isArray(v) ? v.join(', ') : v);
-      const ref = await db.collection(SUBS).add({ cohort, num: num.padStart(2, '0'), name, kind, answers, photos: [], done: false, created: FieldValue.serverTimestamp() });
-      return res.json({ ok: true, id: ref.id });
+      const ref = db.collection(SUBS).doc(token);
+      try {
+        await ref.create({ cohort, num: num.padStart(2, '0'), name, kind, answers, nphotos, ready: nphotos === 0,
+          photos: [], done: false, created: FieldValue.serverTimestamp() });
+      } catch (e) {
+        if (e.code === 6 || /already exists/i.test(e.message)) return res.json({ ok: true, id: token, again: true });
+        throw e;
+      }
+      const now = Date.now();
+      await boardTouch(cohort, num, kind === 'plan'
+        ? { name, plan: now, stage: nphotos ? '사진 받는 중' : '접수', stageAt: now }
+        : { name, cards: FieldValue.increment(1), cardAt: now, stage: nphotos ? '사진 받는 중' : '수정 접수', stageAt: now });
+      return res.json({ ok: true, id: token });
     }
     if (b.action === 'photo') {
       const data = String(b.data || '');
@@ -66,10 +100,29 @@ export default async function handler(req, res) {
       const subRef = db.collection(SUBS).doc(String(b.id || 'x'));
       const sub = await subRef.get();
       if (!sub.exists || sub.data().done) return res.status(404).json({ ok: false, error: '제출을 찾지 못했어요' });
-      if ((sub.data().photos || []).length >= MAX_PHOTOS) return res.status(400).json({ ok: false, error: '사진은 6장까지예요' });
+      const s = sub.data(), have = s.photos || [];
+      const idx = Number.isInteger(b.idx) ? b.idx : have.length;
+      if (have.some((p) => p.idx === idx)) return res.json({ ok: true, again: true });    // 재시도로 같은 사진이 또 옴
+      if (have.length >= MAX_PHOTOS) return res.status(400).json({ ok: false, error: '사진은 6장까지예요' });
       const slot = ['앞면', '뒷면', '그림', '카드'].includes(b.slot) ? b.slot : '그림';
-      const p = await db.collection(PHOTOS).add({ sub: subRef.id, slot, data, created: FieldValue.serverTimestamp() });
-      await subRef.update({ photos: FieldValue.arrayUnion({ id: p.id, slot }) });
+      const pid = `${subRef.id}_${idx}`;
+      await db.collection(PHOTOS).doc(pid).set({ sub: subRef.id, slot, data, created: FieldValue.serverTimestamp() });
+      const ready = have.length + 1 >= (s.nphotos || 0);
+      await subRef.update({ photos: FieldValue.arrayUnion({ id: pid, slot, idx }), ...(ready ? { ready: true } : {}) });
+      if (ready) await boardTouch(s.cohort, s.num, { stage: s.kind === 'plan' ? '접수' : '수정 접수', stageAt: Date.now(), photos: have.length + 1 });
+      return res.json({ ok: true });
+    }
+    if (b.action === 'board') {
+      if (!isTeacher(b.key)) return res.status(403).json({ ok: false, error: 'key' });
+      const cohort = clean(b.cohort, 4);
+      if (!/^\d차$/.test(cohort)) return res.status(400).json({ ok: false });
+      const students = {};
+      for (const [k, v] of Object.entries(b.students || {}).slice(0, 80)) {
+        if (!/^s\d{2,3}$/.test(k) || typeof v !== 'object') continue;
+        students[k] = {};
+        for (const [f, x] of Object.entries(v).slice(0, 20)) students[k][clean(f, 20)] = typeof x === 'number' ? x : clean(x, 300);
+      }
+      await boardRef(cohort).set({ students, updated: Date.now(), ...(b.pc ? { pc: Date.now() } : {}) }, { merge: true });
       return res.json({ ok: true });
     }
     if (b.action === 'done' || b.action === 'delete') {
@@ -82,6 +135,7 @@ export default async function handler(req, res) {
         for (const ph of (s.exists ? s.data().photos : []) || []) await db.collection(PHOTOS).doc(ph.id).delete();
         await ref.delete();
       }
+      if (b.action === 'delete' && b.board) await boardRef(clean(b.board, 4)).delete();
       return res.json({ ok: true, n: ids.length });
     }
     return res.status(400).json({ ok: false, error: 'action' });

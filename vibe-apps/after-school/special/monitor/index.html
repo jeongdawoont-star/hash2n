@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>웹게임 제작 현황판</title>
+<style>
+  * { box-sizing: border-box; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { margin: 0; background: #0f172a; color: #e2e8f0; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 18px; background: #111827; border-bottom: 1px solid #1f2937; position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 20px; margin: 0 8px 0 0; }
+  select, button, input { font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
+  .pill { padding: 5px 10px; border-radius: 999px; background: #1e293b; font-size: 14px; }
+  .pill b { color: #fff; }
+  #pc.on { background: #14532d; } #pc.off { background: #7f1d1d; }
+  main { padding: 14px 18px 40px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #1f2937; text-align: left; vertical-align: middle; font-size: 15px; }
+  th { color: #94a3b8; font-weight: 700; font-size: 13px; }
+  td.who b { font-size: 17px; color: #fff; }
+  .st { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+  .s-none { background: #334155; color: #94a3b8; } .s-wait { background: #713f12; color: #fde68a; }
+  .s-work { background: #1e3a8a; color: #bfdbfe; } .s-done { background: #14532d; color: #bbf7d0; }
+  .s-bad { background: #7f1d1d; color: #fecaca; }
+  .s-work::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #60a5fa; margin-right: 6px; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .muted { color: #64748b; font-size: 13px; }
+  .qr { width: 64px; height: 64px; border-radius: 8px; background: #fff; cursor: zoom-in; display: block; }
+  a { color: #38bdf8; }
+  #big { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; z-index: 5; cursor: zoom-out; }
+  #big img { width: min(80vmin, 560px); border-radius: 16px; background: #fff; }
+  #big p { font-size: 22px; font-weight: 800; margin: 0; }
+  .hide { display: none !important; }
+  #keybox { max-width: 420px; margin: 60px auto; text-align: center; }
+  tr.new td { animation: flash 2s; } @keyframes flash { from { background: #854d0e; } }
+  @media (max-width: 700px) { .wide { display: none; } th, td { padding: 8px 4px; } }
+</style>
+</head>
+<body>
+<div id="keybox" class="hide">
+  <h1>🔑 선생님 현황판</h1>
+  <p class="muted">tools/제출키.txt 의 값을 넣어 주세요. 이 기기에 기억해 둬요.</p>
+  <input id="keyIn" type="password" style="width:100%"> <p><button id="keyGo">열기</button></p>
+</div>
+<header id="head" class="hide">
+  <h1>🎮 웹게임 제작 현황</h1>
+  <select id="cohort"><option>1차</option><option>2차</option><option>3차</option><option>4차</option></select>
+  <span class="pill">제출 <b id="nPlan">0</b></span>
+  <span class="pill">수정 요청 <b id="nCard">0</b></span>
+  <span class="pill">만드는 중 <b id="nWork">0</b></span>
+  <span class="pill">완성 <b id="nDone">0</b></span>
+  <span class="pill" id="pc">제작 PC 확인 중</span>
+  <span class="muted" id="upd"></span>
+  <a href="../submit/" target="_blank" style="margin-left:auto">제출 페이지 ↗</a>
+</header>
+<main id="main" class="hide">
+  <table>
+    <thead><tr><th>번호·이름</th><th>기획서</th><th class="wide">수정 요청</th><th>지금 단계</th><th>완성 게임</th><th>QR</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="muted" id="empty">아직 제출한 학생이 없어요. 학생이 제출하는 순간 여기에 나타나요.</p>
+</main>
+<div id="big" class="hide"><img alt=""><p></p></div>
+<script>
+const API = '/api/afterschool';
+const $ = s => document.querySelector(s);
+let key = new URLSearchParams(location.hash.slice(1)).get('k') || localStorage.getItem('afterschool_key') || '';
+if (location.hash) history.replaceState(null, '', location.pathname);   // 주소창에 키가 남지 않게
+const cohortSel = $('#cohort');
+cohortSel.value = localStorage.getItem('afterschool_cohort') || '1차';
+cohortSel.onchange = () => { localStorage.setItem('afterschool_cohort', cohortSel.value); seen = null; tick(); };
+
+const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1000 | 0); return s < 60 ? s + '초 전' : s < 3600 ? (s / 60 | 0) + '분 전' : (s / 3600 | 0) + '시간 전'; };
+const hm = t => { if (!t) return ''; const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const WORK = ['제작 중', '검사 중', '고치는 중', '배포 중'];
+const cls = st => !st || st === '미제출' ? 's-none' : st === '완성' ? 's-done' : st === '실패' ? 's-bad' : WORK.some(w => st.startsWith(w)) ? 's-work' : 's-wait';
+
+let seen = null, timer;
+async function tick() {
+  clearTimeout(timer);
+  try {
+    const r = await fetch(`${API}?key=${encodeURIComponent(key)}&board=${encodeURIComponent(cohortSel.value)}`, { cache: 'no-store' });
+    if (r.status === 403) { localStorage.removeItem('afterschool_key'); return ask('키가 맞지 않아요. 다시 넣어 주세요.'); }
+    const j = await r.json();
+    if (!j.ok) throw new Error();
+    draw(j.board);
+    $('#upd').textContent = '새로 고침 ' + hm(Date.now());
+  } catch (e) { $('#upd').textContent = '연결 다시 시도 중…'; }
+  timer = setTimeout(tick, document.hidden ? 30000 : 8000);
+}
+function draw(b) {
+  const cid = cohortSel.value.replace(/\D/g, '');
+  const list = Object.entries(b.students || {}).sort(([a], [c]) => a.localeCompare(c));
+  const pcAge = b.pc ? Date.now() - b.pc : Infinity;
+  $('#pc').className = 'pill ' + (pcAge < 90000 ? 'on' : 'off');
+  $('#pc').textContent = pcAge < 90000 ? '제작 PC 켜짐 · 자동 제작 중' : b.pc ? '제작 PC 꺼짐 (' + ago(b.pc) + ')' : '제작 PC 아직 연결 안 됨';
+  let nPlan = 0, nCard = 0, nWork = 0, nDone = 0;
+  const now = new Set();
+  $('#rows').innerHTML = list.map(([k, s]) => {
+    const sid = k.slice(1);
+    now.add(k);
+    if (s.plan) nPlan++;
+    nCard += s.cards || 0;
+    if (WORK.some(w => (s.stage || '').startsWith(w))) nWork++;
+    if (s.live) nDone++;
+    const fresh = seen && !seen.has(k) ? ' class="new"' : '';
+    const qr = s.live ? `../${cid}/qr/${sid}_qr.png?v=${s.live}` : '';
+    return `<tr${fresh}>
+      <td class="who"><b>${esc(sid)}번 ${esc(s.name)}</b></td>
+      <td>${s.plan ? '✅ ' + hm(s.plan) + (s.photos ? ` <span class="muted">사진 ${s.photos}</span>` : '') : '<span class="muted">아직</span>'}</td>
+      <td class="wide">${s.cards ? s.cards + '건 <span class="muted">(마지막 ' + hm(s.cardAt) + ')</span>' : '<span class="muted">-</span>'}</td>
+      <td><span class="st ${cls(s.stage)}">${esc(s.stage || '미제출')}${s.ver && WORK.some(w => (s.stage || '').startsWith(w)) ? ' v' + s.ver : ''}</span>
+          <div class="muted">${s.stageAt ? ago(s.stageAt) : ''}${s.msg ? ' · ' + esc(s.msg) : ''}</div></td>
+      <td>${s.live ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || '게임')}</a> <span class="muted">v${s.live}</span>` : '<span class="muted">-</span>'}</td>
+      <td>${qr ? `<img class="qr" src="${qr}" alt="" data-t="${esc(sid + '번 ' + s.name + ' · ' + (s.title || ''))}">` : ''}</td></tr>`;
+  }).join('');
+  seen = now;
+  $('#empty').classList.toggle('hide', list.length > 0);
+  $('#nPlan').textContent = nPlan; $('#nCard').textContent = nCard; $('#nWork').textContent = nWork; $('#nDone').textContent = nDone;
+}
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('qr')) { $('#big img').src = e.target.src; $('#big p').textContent = e.target.dataset.t; $('#big').classList.remove('hide'); }
+  else if (e.target.closest('#big')) $('#big').classList.add('hide');
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+function ask(msg) {
+  $('#keybox').classList.remove('hide'); $('#head').classList.add('hide'); $('#main').classList.add('hide');
+  if (msg) $('#keybox p').textContent = msg;
+}
+$('#keyGo').onclick = () => { key = $('#keyIn').value.trim(); if (key) start(); };
+function start() {
+  localStorage.setItem('afterschool_key', key);
+  $('#keybox').classList.add('hide'); $('#head').classList.remove('hide'); $('#main').classList.remove('hide');
+  tick();
+}
+key ? start() : ask();
+</script>
+</body>
+</html>
