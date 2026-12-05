@@ -41,6 +41,17 @@
   .nc.work .ph .ic { animation: spin 2.4s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .ph small { font-weight: 400; font-size: 12px; color: #64748b; }
+  .prog { margin: 12px 14px 0; }
+  .pb { height: 12px; border-radius: 999px; background: #0f172a; overflow: hidden; border: 1px solid #2b3a52; }
+  .pb i { display: block; height: 100%; border-radius: 999px; transition: width 1s linear;
+          background: repeating-linear-gradient(45deg, var(--c), var(--c) 10px, color-mix(in srgb, var(--c) 70%, #fff) 10px, color-mix(in srgb, var(--c) 70%, #fff) 20px);
+          background-size: 28px 28px; animation: flow 1s linear infinite; }
+  @keyframes flow { to { background-position: 28px 0; } }
+  .pt { margin-top: 6px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+  .pt small { display: block; color: #64748b; font-size: 12px; }
+  .pt b { color: #fff; font-size: 15px; }
+  .donet { margin: 12px 14px 0; padding: 8px 10px; border-radius: 12px; background: rgba(34, 197, 94, .12); color: #bbf7d0; font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; }
+  .donet b { color: #fff; font-size: 15px; }
   .bot { padding: 12px 14px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
   .st { padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
   .st { white-space: nowrap; } .st .ago { font-weight: 400; opacity: .8; }
@@ -114,6 +125,42 @@ async function tick() {
   } catch (e) { $('#upd').textContent = '연결 다시 시도 중…'; }
   timer = setTimeout(tick, document.hidden ? 30000 : 8000);
 }
+// 로딩바: 단계 + 걸린 시간(최근 평균과 비교) + 지금까지 쓴 코드 크기로 어림한다
+const EST = 8 * 60000;
+const dur = ms => { const m = Math.floor(ms / 60000), sec = Math.round(ms / 1000) % 60; return m ? `${m}분 ${sec}초` : `${sec}초`; };
+function progress(s) {
+  const st = s.stage || '', now = Date.now();
+  if (st.startsWith('제작 중')) {
+    const start = s.startedAt || s.stageAt || now, est = s.est || EST, el = now - start;
+    const f = Math.min(0.97, Math.max(el / est, s.kb ? s.kb / 55 : 0) * 0.95);
+    const left = est - el;
+    return { pct: 8 + 67 * f, text: left > 60000 ? `약 ${Math.ceil(left / 60000)}분 남음` : '거의 다 만들었어요', sub: `${dur(el)} 째${s.kb ? ' · 코드 ' + s.kb + 'KB' : ''}` };
+  }
+  const fixed = { '검사 중': [80, '자동으로 플레이해 보는 중'], '고치는 중': [86, '찾은 문제를 고치는 중'], '배포 중': [93, '사이트에 올리는 중'],
+    '배포 확인 필요': [96, '온라인 반영을 기다려요'], '사진 받는 중': [2, '사진을 받고 있어요'], '접수': [4, '순서를 기다려요'],
+    '수정 접수': [4, '순서를 기다려요'], '제작 대기': [5, '순서를 기다려요'] };
+  const k = Object.keys(fixed).find(x => st.startsWith(x));
+  return k ? { pct: fixed[k][0], text: fixed[k][1], sub: s.stageAt ? ago(s.stageAt) : '' } : null;
+}
+function progHTML(k, s) {
+  if (s.stage === '완성' && (s.doneAt || s.stageAt)) {
+    return `<div class="donet"><span>✅ <b>${hm(s.doneAt || s.stageAt)}</b> 완성</span><span>${s.took ? dur(s.took) + ' 걸림' : ago(s.doneAt || s.stageAt)}</span></div>`;
+  }
+  const p = progress(s);
+  return p ? `<div class="prog" data-k="${k}"><div class="pb"><i style="width:${p.pct.toFixed(1)}%"></i></div>
+    <div class="pt"><b>${Math.round(p.pct)}%</b> ${esc(p.text)}<small>${esc(p.sub)}</small></div></div>` : '';
+}
+let board = null;
+setInterval(() => {                     // 8초마다 받아 오는 사이에도 1초마다 막대가 차오르게
+  if (!board) return;
+  document.querySelectorAll('.prog').forEach(el => {
+    const s = (board.students || {})[el.dataset.k]; const p = s && progress(s);
+    if (!p) return;
+    el.querySelector('i').style.width = p.pct.toFixed(1) + '%';
+    el.querySelector('.pt').innerHTML = `<b>${Math.round(p.pct)}%</b> ${esc(p.text)}<small>${esc(p.sub)}</small>`;
+  });
+}, 1000);
+
 function card(cid, k, s) {
   const sid = k.slice(1), kind = kindOf(s.stage), stage = s.stage || '미제출';
   const fresh = seen && !seen.has(k) ? ' new' : '';
@@ -127,11 +174,13 @@ function card(cid, k, s) {
     <div class="bar"></div>
     <div class="top"><div class="no">${esc(+sid)}</div><div><div class="nm">${esc(s.name)}</div><div class="gt">${title}</div></div></div>
     ${face}
-    <div class="bot"><span class="st">${esc(stage)}${s.ver && (isWork(stage) || kind === 'wait') ? ' v' + s.ver : ''} <span class="ago">${s.stageAt ? ago(s.stageAt) : ''}</span></span>
+    ${progHTML(k, s)}
+    <div class="bot">${progress(s) || s.stage === '완성' ? '<span></span>' : `<span class="st">${esc(stage)}${s.ver && (isWork(stage) || kind === 'wait') ? ' v' + s.ver : ''} <span class="ago">${s.stageAt ? ago(s.stageAt) : ''}</span></span>`}
       <span class="chips">${chips.map(c => `<span>${c}</span>`).join('')}</span></div>
   </div>`;
 }
 function draw(b) {
+  board = b;
   const cid = cohortSel.value.replace(/\D/g, '');
   const list = Object.entries(b.students || {}).sort(([a], [c]) => a.localeCompare(c));
   const pcAge = b.pc ? Date.now() - b.pc : Infinity;
