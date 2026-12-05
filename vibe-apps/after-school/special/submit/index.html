@@ -110,7 +110,7 @@
         <label><input type="checkbox" value="결승선까지 가기"><span>결승선까지 가기</span></label>
         <label><input type="checkbox" value="끝없이 최고 기록 도전"><span>끝없이 최고 기록 도전</span></label>
       </div>
-      <input type="text" data-q="4. 이기는 법 숫자" style="margin-top:8px" placeholder="점수나 시간을 골랐으면 숫자. 예) 300점 / 60초">
+      <input type="text" data-q="4. 이기는 법 숫자" style="margin-top:8px" placeholder="점수나 시간을 골랐으면 숫자를 써요. 예) 300점">
       <label class="q req">지는 법</label>
       <div class="chips" data-q="4. 지는 법" data-type="radio" data-req>
         <label><input type="radio" name="lose" value="목숨이 다 없어지면"><span>목숨이 다 없어지면</span></label>
@@ -171,8 +171,8 @@
         <label><input type="radio" name="mood" value="으스스·모험"><span>으스스·모험</span></label>
       </div>
       <div class="row" style="margin-top:8px">
-        <input type="text" data-q="8. 배경 색" placeholder="배경 색 예) 밤하늘 남색">
-        <input type="text" data-q="8. 가장 많이 쓸 색" placeholder="많이 쓸 색 예) 노랑">
+        <div><label class="q">배경 색</label><input type="text" data-q="8. 배경 색" placeholder="예) 밤하늘색"></div>
+        <div><label class="q">가장 많이 쓸 색</label><input type="text" data-q="8. 가장 많이 쓸 색" placeholder="예) 노랑"></div>
       </div>
     </div>
 
@@ -327,7 +327,7 @@ const say = (t, c) => { $('#msg').textContent = t; $('#msg').className = c || ''
 async function post(body) {
   const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || ('서버 오류 ' + r.status));
+  if (!r.ok || !j.ok) throw new Error(j.error && /[가-힣]/.test(j.error) ? j.error : '선생님 서버가 잠깐 바빠요');
   return j;
 }
 
@@ -336,7 +336,7 @@ $('#send').onclick = async () => {
   const who = { cohort: $('#cohort').value, num: $('#num').value.trim(), name: $('#name').value.trim() };
   if (!who.num || !who.name) return say('번호와 이름을 써 주세요.', 'err');
   const { answers, missing } = collect();
-  if (missing.length) return say('아직 비어 있어요: ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''), 'err');
+  if (missing.length) return say('아직 안 쓴 칸이 있어요: ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''), 'err');
   const slots = kind() === 'plan' ? ['앞면', '뒷면', '그림'] : ['카드', '그림'];
   const files = slots.flatMap(s => (picked[s] || []).map(f => ({ slot: s, f }))).slice(0, 6);
   const btn = $('#send'); btn.disabled = true;
@@ -353,7 +353,7 @@ $('#send').onclick = async () => {
     $('#doneMsg').innerHTML = `${who.cohort} ${who.num}번 ${who.name} · ${kind() === 'plan' ? '기획서' : '업그레이드 카드'}${files.length ? ' + 사진 ' + files.length + '장' : ''}<br>선생님이 순서대로 게임을 만들어 줄게요!`;
     window.scrollTo(0, 0);
   } catch (e) {
-    say('보내지 못했어요: ' + e.message + ' · 다시 눌러 주세요.', 'err');
+    say((/[가-힣]/.test(e.message) ? e.message : '인터넷 연결이 불안정해요') + '. 제출하기를 다시 눌러 주세요.', 'err');
   } finally { btn.disabled = false; }
 };
 $('#again').onclick = () => location.reload();
