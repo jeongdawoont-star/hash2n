@@ -7,34 +7,51 @@
 <title>웹게임 제작 현황판</title>
 <style>
   * { box-sizing: border-box; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  body { margin: 0; background: #0f172a; color: #e2e8f0; }
-  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 18px; background: #111827; border-bottom: 1px solid #1f2937; position: sticky; top: 0; z-index: 2; }
+  body { margin: 0; background: #0b1120; color: #e2e8f0; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px; background: #111827; border-bottom: 1px solid #1f2937; position: sticky; top: 0; z-index: 2; }
   h1 { font-size: 20px; margin: 0 8px 0 0; }
   select, button, input { font-size: 15px; padding: 7px 10px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
-  .pill { padding: 5px 10px; border-radius: 999px; background: #1e293b; font-size: 14px; }
+  .pill { padding: 5px 11px; border-radius: 999px; background: #1e293b; font-size: 14px; }
   .pill b { color: #fff; }
   #pc.on { background: #14532d; } #pc.off { background: #7f1d1d; }
-  main { padding: 14px 18px 40px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 10px 8px; border-bottom: 1px solid #1f2937; text-align: left; vertical-align: middle; font-size: 15px; }
-  th { color: #94a3b8; font-weight: 700; font-size: 13px; }
-  td.who b { font-size: 17px; color: #fff; }
-  .st { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 14px; }
-  .s-none { background: #334155; color: #94a3b8; } .s-wait { background: #713f12; color: #fde68a; }
-  .s-work { background: #1e3a8a; color: #bfdbfe; } .s-done { background: #14532d; color: #bbf7d0; }
-  .s-bad { background: #7f1d1d; color: #fecaca; }
-  .s-work::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #60a5fa; margin-right: 6px; animation: blink 1s infinite; }
-  @keyframes blink { 50% { opacity: .2; } }
-  .muted { color: #64748b; font-size: 13px; }
-  .qr { width: 64px; height: 64px; border-radius: 8px; background: #fff; cursor: zoom-in; display: block; }
   a { color: #38bdf8; }
-  #big { position: fixed; inset: 0; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; z-index: 5; cursor: zoom-out; }
-  #big img { width: min(80vmin, 560px); border-radius: 16px; background: #fff; }
-  #big p { font-size: 22px; font-weight: 800; margin: 0; }
+  main { padding: 20px; }
+  .muted { color: #64748b; font-size: 13px; }
   .hide { display: none !important; }
+
+  /* 학생 한 명 = 명함 카드 한 장 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .nc { --c: #64748b; background: linear-gradient(180deg, #1e293b, #172033); border: 1px solid #2b3a52; border-radius: 20px;
+        overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+  .nc.done { --c: #22c55e; } .nc.work { --c: #60a5fa; } .nc.wait { --c: #fbbf24; } .nc.bad { --c: #f87171; }
+  .nc .bar { height: 6px; background: var(--c); }
+  .nc .top { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; }
+  .nc .no { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--c); color: #0b1120; font-weight: 900; font-size: 17px;
+            display: flex; align-items: center; justify-content: center; }
+  .nc .nm { font-size: 19px; font-weight: 900; color: #fff; line-height: 1.2; }
+  .nc .gt { font-size: 13px; color: #94a3b8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+  .nc .gt a { color: #7dd3fc; text-decoration: none; font-weight: 700; }
+  .qrbox { position: relative; margin: 0 14px; aspect-ratio: 1; border-radius: 16px; background: #fff; overflow: hidden; cursor: zoom-in; }
+  .qrbox img { position: absolute; }
+  .qrbox .rib { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px; text-align: center; font-size: 13px; font-weight: 800;
+                background: rgba(30, 58, 138, .92); color: #fff; }
+  .ph { margin: 0 14px; aspect-ratio: 1; border-radius: 16px; border: 2px dashed #334155; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 8px; color: #94a3b8; font-weight: 800; text-align: center; padding: 10px; }
+  .ph .ic { font-size: 44px; }
+  .nc.work .ph .ic { animation: spin 2.4s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ph small { font-weight: 400; font-size: 12px; color: #64748b; }
+  .bot { padding: 12px 14px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+  .st { padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+  .st { white-space: nowrap; } .st .ago { font-weight: 400; opacity: .8; }
+  .chips { display: flex; gap: 6px; font-size: 12px; color: #94a3b8; }
+  .chips span { background: #0f172a; border-radius: 8px; padding: 3px 7px; }
+  .nc.new { animation: pop 2.5s; } @keyframes pop { from { box-shadow: 0 0 0 4px #facc15; } }
+
+  #big { position: fixed; inset: 0; background: rgba(0, 0, 0, .88); display: flex; align-items: center; justify-content: center; z-index: 5; cursor: zoom-out; }
+  #big img { width: min(86vmin, 640px); border-radius: 18px; background: #fff; }
   #keybox { max-width: 420px; margin: 60px auto; text-align: center; }
-  tr.new td { animation: flash 2s; } @keyframes flash { from { background: #854d0e; } }
-  @media (max-width: 700px) { .wide { display: none; } th, td { padding: 8px 4px; } }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } .nc .nm { font-size: 16px; } .nc .no { width: 32px; height: 32px; font-size: 14px; } .chips, .st .ago { display: none; } }
 </style>
 </head>
 <body>
@@ -55,13 +72,10 @@
   <a href="../submit/" target="_blank" style="margin-left:auto">제출 페이지 ↗</a>
 </header>
 <main id="main" class="hide">
-  <table>
-    <thead><tr><th>번호·이름</th><th>기획서</th><th class="wide">수정 요청</th><th>지금 단계</th><th>완성 게임</th><th>QR</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+  <div class="grid" id="rows"></div>
   <p class="muted" id="empty">아직 제출한 학생이 없어요. 학생이 제출하는 순간 여기에 나타나요.</p>
 </main>
-<div id="big" class="hide"><img alt=""><p></p></div>
+<div id="big" class="hide"><img alt=""></div>
 <script>
 const API = '/api/afterschool';
 const $ = s => document.querySelector(s);
@@ -75,7 +89,17 @@ const ago = t => { if (!t) return ''; const s = Math.max(0, (Date.now() - t) / 1
 const hm = t => { if (!t) return ''; const d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const WORK = ['제작 중', '검사 중', '고치는 중', '배포 중'];
-const cls = st => !st || st === '미제출' ? 's-none' : st === '완성' ? 's-done' : st === '실패' ? 's-bad' : WORK.some(w => st.startsWith(w)) ? 's-work' : 's-wait';
+const isWork = st => WORK.some(w => (st || '').startsWith(w));
+const kindOf = st => !st || st === '미제출' ? '' : st === '완성' ? 'done' : st === '실패' ? 'bad' : isWork(st) ? 'work' : 'wait';
+const ICON = { '': '📝', wait: '⏳', work: '⚙️', bad: '⚠️', done: '🎉' };
+
+// QR 카드 PNG(제목 띠 + QR + 주소)에서 QR 부분만 크게 보이게 잘라 보여 줌 (배포_및_QR.make_qr_card 크기 기준)
+function fitQR(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, q = H - 84 - 34 - 28, x0 = (W - q) / 2, y0 = 84 + 12;
+  if (q <= 0) return;
+  const k = 100 / q;
+  Object.assign(img.style, { width: W * k + '%', left: -x0 * k + '%', top: -y0 * k + '%' });
+}
 
 let seen = null, timer;
 async function tick() {
@@ -90,40 +114,43 @@ async function tick() {
   } catch (e) { $('#upd').textContent = '연결 다시 시도 중…'; }
   timer = setTimeout(tick, document.hidden ? 30000 : 8000);
 }
+function card(cid, k, s) {
+  const sid = k.slice(1), kind = kindOf(s.stage), stage = s.stage || '미제출';
+  const fresh = seen && !seen.has(k) ? ' new' : '';
+  const qr = s.live ? `../${cid}/qr/${sid}_qr.png?v=${s.live}` : '';
+  const title = s.live ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || '게임')}</a> · v${s.live}` : (s.plan ? '기획서 받음' : '아직 안 냈어요');
+  const face = qr
+    ? `<div class="qrbox"><img src="${qr}" alt="" onload="fitQR(this)"></div>`
+    : `<div class="ph"><span class="ic">${ICON[kind]}</span>${esc(stage)}${s.ver && isWork(stage) ? ' v' + s.ver : ''}${s.msg ? `<small>${esc(s.msg)}</small>` : ''}</div>`;
+  const chips = [s.plan ? '📝 ' + hm(s.plan) : '', s.photos ? '📷 ' + s.photos : '', s.cards ? '🔧 ' + s.cards + '건' : ''].filter(Boolean);
+  return `<div class="nc ${kind}${fresh}">
+    <div class="bar"></div>
+    <div class="top"><div class="no">${esc(+sid)}</div><div><div class="nm">${esc(s.name)}</div><div class="gt">${title}</div></div></div>
+    ${face}
+    <div class="bot"><span class="st">${esc(stage)}${s.ver && (isWork(stage) || kind === 'wait') ? ' v' + s.ver : ''} <span class="ago">${s.stageAt ? ago(s.stageAt) : ''}</span></span>
+      <span class="chips">${chips.map(c => `<span>${c}</span>`).join('')}</span></div>
+  </div>`;
+}
 function draw(b) {
   const cid = cohortSel.value.replace(/\D/g, '');
   const list = Object.entries(b.students || {}).sort(([a], [c]) => a.localeCompare(c));
   const pcAge = b.pc ? Date.now() - b.pc : Infinity;
   $('#pc').className = 'pill ' + (pcAge < 90000 ? 'on' : 'off');
   $('#pc').textContent = pcAge < 90000 ? '제작 PC 켜짐 · 자동 제작 중' : b.pc ? '제작 PC 꺼짐 (' + ago(b.pc) + ')' : '제작 PC 아직 연결 안 됨';
-  let nPlan = 0, nCard = 0, nWork = 0, nDone = 0;
-  const now = new Set();
-  $('#rows').innerHTML = list.map(([k, s]) => {
-    const sid = k.slice(1);
-    now.add(k);
-    if (s.plan) nPlan++;
-    nCard += s.cards || 0;
-    if (WORK.some(w => (s.stage || '').startsWith(w))) nWork++;
-    if (s.live) nDone++;
-    const fresh = seen && !seen.has(k) ? ' class="new"' : '';
-    const qr = s.live ? `../${cid}/qr/${sid}_qr.png?v=${s.live}` : '';
-    return `<tr${fresh}>
-      <td class="who"><b>${esc(sid)}번 ${esc(s.name)}</b></td>
-      <td>${s.plan ? '✅ ' + hm(s.plan) + (s.photos ? ` <span class="muted">사진 ${s.photos}</span>` : '') : s.live ? '✅' : '<span class="muted">아직</span>'}</td>
-      <td class="wide">${s.cards ? s.cards + '건 <span class="muted">(마지막 ' + hm(s.cardAt) + ')</span>' : '<span class="muted">-</span>'}</td>
-      <td><span class="st ${cls(s.stage)}">${esc(s.stage || '미제출')}${s.ver && WORK.some(w => (s.stage || '').startsWith(w)) ? ' v' + s.ver : ''}</span>
-          <div class="muted">${s.stageAt ? ago(s.stageAt) : ''}${s.msg ? ' · ' + esc(s.msg) : ''}</div></td>
-      <td>${s.live ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || '게임')}</a> <span class="muted">v${s.live}</span>` : '<span class="muted">-</span>'}</td>
-      <td>${qr ? `<img class="qr" src="${qr}" alt="" data-t="${esc(sid + '번 ' + s.name + ' · ' + (s.title || ''))}">` : ''}</td></tr>`;
-  }).join('');
-  seen = now;
+  $('#rows').innerHTML = list.map(([k, s]) => card(cid, k, s)).join('');
+  seen = new Set(list.map(([k]) => k));
   $('#empty').classList.toggle('hide', list.length > 0);
-  $('#nPlan').textContent = nPlan; $('#nCard').textContent = nCard; $('#nWork').textContent = nWork; $('#nDone').textContent = nDone;
+  $('#nPlan').textContent = list.filter(([, s]) => s.plan || s.live).length;
+  $('#nCard').textContent = list.reduce((n, [, s]) => n + (s.cards || 0), 0);
+  $('#nWork').textContent = list.filter(([, s]) => isWork(s.stage)).length;
+  $('#nDone').textContent = list.filter(([, s]) => s.live).length;
 }
 document.addEventListener('click', e => {
-  if (e.target.classList.contains('qr')) { $('#big img').src = e.target.src; $('#big p').textContent = e.target.dataset.t; $('#big').classList.remove('hide'); }
+  const box = e.target.closest('.qrbox');
+  if (box) { $('#big img').src = box.querySelector('img').src; $('#big').classList.remove('hide'); }   // 크게: 이름·제목이 들어간 QR 카드 그대로
   else if (e.target.closest('#big')) $('#big').classList.add('hide');
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#big').classList.add('hide'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 function ask(msg) {
   $('#keybox').classList.remove('hide'); $('#head').classList.add('hide'); $('#main').classList.add('hide');
