@@ -122,7 +122,10 @@ export default async function handler(req, res) {
         students[k] = {};
         for (const [f, x] of Object.entries(v).slice(0, 20)) students[k][clean(f, 20)] = typeof x === 'number' ? x : clean(x, 300);
       }
-      await boardRef(cohort).set({ students, updated: Date.now(), ...(b.pc ? { pc: Date.now() } : {}) }, { merge: true });
+      // 빈 students:{} 를 merge 로 쓰면 기존 명단이 통째로 지워지므로, 있을 때만 넣는다
+      const patch = { updated: Date.now(), ...(b.pc ? { pc: Date.now() } : {}) };
+      if (Object.keys(students).length) patch.students = students;
+      await boardRef(cohort).set(patch, { merge: true });
       return res.json({ ok: true });
     }
     if (b.action === 'done' || b.action === 'delete') {
