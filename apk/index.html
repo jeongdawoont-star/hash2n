@@ -92,12 +92,18 @@
       <a href="#" id="m8" style="color:var(--muted)">M8</a>
       <span style="margin:0 6px">·</span>
       <a href="./drive/" style="color:var(--muted)">Drive</a>
+      <span style="margin:0 6px">·</span>
+      <a href="https://token-usage-eda67.web.app/" style="color:var(--muted)">Token</a>
+      <span style="margin:0 6px">·</span>
+      <a href="https://token-usage-eda67.web.app/chats.html" style="color:var(--muted)">Chat</a>
     </p>
+    <p class="empty" id="gatemsg" style="margin-top:6px"></p>
   </main>
 
   <dialog id="lock" style="border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);padding:18px;max-width:320px;width:90%">
     <form id="lockf" method="dialog">
-      <p style="margin:0 0 10px;font-weight:700">비밀번호</p>
+      <p style="margin:0 0 4px;font-weight:700">비밀번호 (처음 한 번)</p>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">맞으면 저장돼서 다음부터는 구글 로그인만으로 열려요.</p>
       <input id="lockpw" type="password" autocomplete="current-password" style="width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"/>
       <p id="lockerr" style="color:#c0392b;font-size:13px;min-height:1.3em;margin:6px 0"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -162,34 +168,40 @@
         </details>
       </article>`).join('');
 
-    // 비밀번호로 암호화된 파일 열기 (AES-GCM, PBKDF2-SHA256)
-    const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    async function openSealed(url, pw) {
-      const box = await (await fetch(url, { cache: 'no-store' })).json();
-      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(box.salt), iterations: box.iter, hash: 'SHA-256' },
-        base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(box.iv) }, key, b64(box.ct)));
+  </script>
+  <script type="module">
+    // M8: 주인 구글 계정으로 로그인해야 받을 수 있음 (비밀번호는 서버가 주인에게만 내줌)
+    import { login, getPw, savePw, openSealed } from './gate.js';
+    const $ = id => document.getElementById(id);
+    const lock = $('lock');
+    function download(bytes) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.android.package-archive' }));
+      a.download = 'm8bills-2.0.apk'; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }
-    const lock = document.getElementById('lock');
-    document.getElementById('m8').onclick = e => {
-      e.preventDefault(); document.getElementById('lockerr').textContent = '';
-      document.getElementById('lockpw').value = sessionStorage.getItem('hb-pw') || ''; lock.showModal();
+    $('m8').onclick = async e => {
+      e.preventDefault(); $('gatemsg').textContent = '';
+      try {
+        if (!(await login())) return;
+        $('gatemsg').textContent = 'M8 여는 중…';
+        const pw = await getPw('m8');
+        if (pw) { try { download(await openSealed('./m8.enc', pw)); $('gatemsg').textContent = ''; return; } catch (err) {} }
+        $('gatemsg').textContent = '';
+        $('lockerr').textContent = ''; $('lockpw').value = ''; lock.showModal();
+      } catch (err) { $('gatemsg').textContent = err.message; }
     };
-    document.getElementById('lockx').onclick = () => lock.close();
-    document.getElementById('lockf').onsubmit = async e => {
+    $('lockx').onclick = () => lock.close();
+    $('lockf').onsubmit = async e => {
       e.preventDefault();
-      const ok = document.getElementById('lockok'), pw = document.getElementById('lockpw').value;
+      const ok = $('lockok'), pw = $('lockpw').value;
       ok.disabled = true; ok.textContent = '여는 중…';
       try {
-        const bytes = await openSealed('./m8.enc', pw);
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.android.package-archive' }));
-        a.download = 'm8bills-2.0.apk'; document.body.appendChild(a); a.click();
-        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-        sessionStorage.setItem('hb-pw', pw); lock.close();
-      } catch (err) { document.getElementById('lockerr').textContent = '비밀번호가 맞지 않습니다.'; }
-      finally { ok.disabled = false; ok.textContent = '받기'; }
+        let bytes;
+        try { bytes = await openSealed('./m8.enc', pw); } catch (err) { $('lockerr').textContent = '비밀번호가 맞지 않습니다.'; return; }
+        download(bytes); lock.close();
+        await savePw('m8', pw).catch(err => { $('gatemsg').textContent = '저장 못 함: ' + err.message; });
+      } finally { ok.disabled = false; ok.textContent = '받기'; }
     };
   </script>
 </body>

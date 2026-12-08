@@ -59,12 +59,14 @@
   </style>
 </head>
 <body>
-  <header><a href="../">← APK 저장소</a><span class="muted">Drive</span></header>
+  <header><a href="../">← APK 저장소</a><span class="muted">Drive <button class="ghost" id="lo" style="display:none;margin-left:6px">로그아웃</button></span></header>
 
   <div class="gate" id="gate">
     <h1>Drive</h1>
-    <p class="muted">비밀번호를 입력하세요.</p>
-    <form id="f"><input id="pw" type="password" autocomplete="current-password" autofocus/>
+    <p class="muted">주인 구글 계정으로만 열 수 있어요.</p>
+    <button type="button" id="glogin">구글로 로그인</button>
+    <form id="f" style="display:none"><p class="muted" style="margin:14px 0 0">처음 한 번만 비밀번호를 넣어 주세요. 맞으면 저장돼서 다음부터는 로그인만으로 열려요.</p>
+      <input id="pw" type="password" autocomplete="current-password"/>
       <button type="submit" id="go">열기</button></form>
     <p class="err" id="err"></p>
   </div>
@@ -98,18 +100,12 @@
     <div class="card" id="qa"></div>
   </main>
 
-  <script>
+  <script type="module">
+    import { login, onUser, logout, getPw, savePw, openSealed } from '../gate.js';
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-    async function openSealed(url, pw) {
-      const box = await (await fetch(url, { cache: 'no-store' })).json();
-      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(box.salt), iterations: box.iter, hash: 'SHA-256' },
-        base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(box.iv) }, key, b64(box.ct)));
-    }
     function save(name, bytes, type) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
@@ -154,19 +150,35 @@
       $('qa').innerHTML = d.qa.map(x => `<details><summary>${esc(x[0])}</summary><p class="muted" style="margin:6px 0 0">${esc(x[1])}</p></details>`).join('');
     }
 
-    async function unlock(pw) {
+    async function unlock(pw, remember) {
       $('err').textContent = ''; $('go').disabled = true; $('go').textContent = '여는 중…';
       try {
         const bytes = await openSealed('./data.enc', pw);
         render(JSON.parse(new TextDecoder().decode(bytes)));
-        sessionStorage.setItem('hb-pw', pw);
         $('gate').style.display = 'none'; $('app').style.display = 'block';
+        if (remember) await savePw('drive', pw).catch(e => alert('비밀번호 저장 못 함: ' + e.message));
+        return true;
       } catch (e) {
-        $('err').textContent = '비밀번호가 맞지 않습니다.'; sessionStorage.removeItem('hb-pw');
+        if (remember) $('err').textContent = '비밀번호가 맞지 않습니다.';
+        return false;
       } finally { $('go').disabled = false; $('go').textContent = '열기'; }
     }
-    $('f').onsubmit = e => { e.preventDefault(); unlock($('pw').value); };
-    const saved = sessionStorage.getItem('hb-pw'); if (saved) unlock(saved);
-  </script>
+    async function openForOwner() {
+      $('glogin').style.display = 'none'; $('lo').style.display = '';
+      $('err').textContent = '여는 중…';
+      try {
+        const pw = await getPw('drive');
+        if (pw && await unlock(pw, false)) return;
+        $('err').textContent = ''; $('f').style.display = 'block'; $('pw').focus();
+      } catch (e) { $('err').textContent = e.message; }
+    }
+    let opened = false;
+    onUser(u => { if (u && !opened) { opened = true; openForOwner(); } });
+    $('glogin').onclick = async () => {
+      $('err').textContent = '';
+      try { if (await login() && !opened) { opened = true; openForOwner(); } } catch (e) { $('err').textContent = e.message; }
+    };
+    $('lo').onclick = () => logout().then(() => location.reload());
+    $('f').onsubmit = e => { e.preventDefault(); unlock($('pw').value, true); };  </script>
 </body>
 </html>
