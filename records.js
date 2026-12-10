@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "리틀 아나모",
+    desc: "낱말 두세 개를 주면 소인들이 블록 한 덩어리에 그림을 몰래 숨겨 짓는 아나모픽 조각 게임이다. 조각을 돌려 그림이 맞춰지는 자리를 찾는다.",
+    tags: "anamorphic, sculpture, threejs, 3d, words, puzzle, kids, games",
+    category: "games",
+    link: "./vibe-apps/little-anamo/",
+    image: "img/little-anamo.png",
+  },
+
+  {
     title: "AI 어드벤트 캘린더",
     desc: "산타 할아버지께 받고 싶은 선물을 편지로 적으면, AI가 소원에 맞춘 25일치 3D 선물과 한 줄 이야기·덕담·운세·크리스마스 답장까지 준비해 주는 디지털 어드벤트 캘린더다.",
     tags: "christmas, advent-calendar, ai, threejs, 3d, kids, fortune, games",

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리틀 아나모</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 조용한 작업장, 소인 반장이 말을 건다. 다정하고 짧게
+   IDEA: 낱말 몇 개를 한 덩어리 조각에 숨긴다. 어디서 맞춰질지는 아무도 모른다
+   PICTURE: 미니어처 전시장(심도 얕은 렌즈), 매달리거나 막대에 서거나 쌓인 조각, 도트 소인들
+   COLOUR and TYPE: 아침 하늘색 바탕, 모래빛 바닥, 금잔화 강조. 이사만루 제목·버튼, 빙그레 말풍선, Gowun Dodum 본문
+   LAYOUT: 3D 장면이 화면 전체. 글은 소인 머리 위 말풍선, 시작·갤러리는 장면 위에 뜨는 카드, 작품명은 목재 명판 */
+:root{color-scheme:light dark;--bg:light-dark(#d6e6ee,#1d2433);--card:light-dark(#fffaf2,#23202a);--ink:light-dark(#3a2c2a,#f3e9dc);--soft:light-dark(#7d6b5f,#b8a999);--acc:#f2a541;--acc2:light-dark(#b8640f,#ffc36b);--line:light-dark(#ecdcc6,#3d3644);--say:light-dark(#fff,#2d2935)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0}
+#stage{position:absolute;inset:0;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h2{font:400 22px/1.2 "Isamanru",Jua,sans-serif;margin:0}
+.sub{color:var(--soft);font:15px/1.5 "BinggraeB","Gowun Dodum",sans-serif;margin:0;text-align:center}
+@font-face{font-family:"Isamanru";src:url(fonts/isamanru-bold.woff) format("woff");font-display:swap}
+@font-face{font-family:"BinggraeB";src:url(fonts/binggrae-bold.woff) format("woff");font-display:swap}
+button{font:inherit;color:inherit;cursor:pointer}
+/* 게임 버튼: 두꺼운 테두리 + 아래로 눌리는 그림자 */
+.btn,.cbtn{white-space:nowrap;letter-spacing:-.01em;font-family:"Isamanru",sans-serif;--bc:#f7ead2;--bd:#7a4f2c;--tx:#5a3a1e;
+  background:linear-gradient(#fffaf0,var(--bc));color:var(--tx);border:2.5px solid var(--bd);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 4px 0 var(--bd),0 7px 10px rgba(60,35,15,.22);
+  transition:transform .08s,box-shadow .08s,filter .15s}
+.btn{min-height:46px;padding:7px 18px 6px;border-radius:16px;margin-bottom:4px}
+.btn:hover,.cbtn:hover{filter:brightness(1.06)}
+.btn:active,.cbtn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 1px 0 var(--bd),0 2px 4px rgba(60,35,15,.2)}
+.btn.main{--bc:#f6a23a;--bd:#8a4a12;--tx:#4a2406;background:linear-gradient(#ffd27a,var(--bc));text-shadow:0 1px 0 rgba(255,255,255,.45);font-size:18px}
+.btn.green{--bc:#a6dc7e;--bd:#3f7a2a;--tx:#24481a;background:linear-gradient(#d6f5b8,var(--bc))}
+.btn.sky{--bc:#9fd6f5;--bd:#2a628a;--tx:#173a55;background:linear-gradient(#d6efff,var(--bc))}
+.btn.pink{--bc:#ffb3c8;--bd:#9a3a5a;--tx:#5a1a32;background:linear-gradient(#ffe0ea,var(--bc))}
+.btn.grape{--bc:#cdb4f2;--bd:#5c3f8f;--tx:#36225a;background:linear-gradient(#ece0ff,var(--bc))}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+form{display:flex;gap:8px}
+input[type=text],input[type=password]{flex:1;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--say);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:13px;color:var(--soft);margin:0}
+.warn{font-size:14px;color:var(--acc2);margin:0;text-align:center}
+details{font-size:14px;color:var(--soft)}
+details summary{cursor:pointer;min-height:32px}
+details .row{margin-top:8px}
+.credit{font-size:12px;color:var(--soft);margin:0;text-align:center}
+.credit a{color:inherit}
+/* 덮개 카드(시작·갤러리): 3D 장면 위에 뜬다 */
+.ov{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:light-dark(rgba(214,230,238,.35),rgba(20,24,34,.45))}
+.panel{background:var(--card);border-radius:24px;box-shadow:0 12px 40px rgba(40,25,10,.22);padding:22px;width:min(480px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.panel.wide{width:min(900px,100%)}
+.logo{display:flex;justify-content:center}
+.logo img{max-width:100%;max-height:170px;display:block}
+/* 목재 간판(로고 그림이 없을 때와 작품명 명판) */
+.wood{background:repeating-linear-gradient(176deg,rgba(255,255,255,.05) 0 3px,rgba(0,0,0,.04) 3px 7px),linear-gradient(#b98552,#8d5a31);color:#fff6e4;border:3px solid #6b4226;border-radius:16px;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 16px rgba(60,35,15,.3)}
+#logoTxt{font:400 44px/1 "Isamanru",Jua,sans-serif;margin:0;padding:14px 26px 12px;text-shadow:2px 2px 0 #c8462f,4px 4px 0 rgba(0,0,0,.18);letter-spacing:.02em}
+/* 소인 말풍선 */
+#bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#fffaf2;color:#3a2c2a;border:2px solid #e6d2b5;border-radius:14px;padding:4px 11px 3px;font:15px/1.3 "BinggraeB","Gowun Dodum",sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.12);animation:bub .25s;transition:opacity .2s}
+.bub::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:#fffaf2;border-bottom:0}
+.bub.big{font:17px/1.3 "BinggraeB","Gowun Dodum",sans-serif;border-color:#f2a541;white-space:normal;width:max-content;max-width:min(320px,70vw);text-align:center}
+@keyframes bub{from{transform:translate(-50%,-80%) scale(.6);opacity:0}}
+/* 작품명 명판 */
+#plaque{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(460px,calc(100% - 24px));padding:14px 20px 16px;text-align:center;animation:drop .6s}
+#plaque .lab{margin:0;font-size:13px;opacity:.85}
+#title{font:400 44px/1.05 "Isamanru",Jua,sans-serif;margin:2px 0 6px;text-shadow:2px 2px 0 rgba(0,0,0,.25)}
+#line{margin:0 0 10px;font-size:15px}
+#plaque .row{justify-content:center}
+
+#plaque .note{color:#ffe6bf;margin-top:8px}
+@keyframes drop{from{transform:translate(-50%,40px);opacity:0}}
+#toast{position:absolute;top:16px;left:50%;transform:translate(-50%,-8px);background:var(--card);color:var(--ink);border:1.5px solid var(--acc);padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#4a3d35;background:rgba(255,250,242,.85);padding:4px 10px;border-radius:12px;max-width:calc(100% - 180px)}
+#corner{position:absolute;right:12px;top:12px;display:flex;gap:8px;z-index:5}
+#app>.ov{z-index:4}#gallery{z-index:6!important}
+.cbtn.fast{--bc:#f6a23a;--bd:#8a4a12;--tx:#4a2406;background:linear-gradient(#ffd27a,var(--bc))}
+.cbtn{min-height:40px;padding:6px 15px 5px;font-size:15px;border-radius:14px}
+/* 옵션 창: 고르는 버튼 묶음 */
+.opt{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:center}
+.opt>b{font:400 17px/1.2 "Isamanru",sans-serif}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg .btn{min-height:42px;padding:6px 16px 5px;font-size:15px}
+.seg .btn[aria-pressed=true]{--bc:#f6a23a;--bd:#8a4a12;--tx:#4a2406;background:linear-gradient(#ffd27a,var(--bc))}
+/* 누름 반응: 버튼은 통 튀고, 누른 자리에서 색 알갱이가 터진다 */
+.pop{animation:pop .32s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{0%{transform:translateY(3px) scale(.94)}55%{transform:scale(1.08)}100%{transform:none}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.fxp{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;animation:fxp .55s cubic-bezier(.2,.8,.4,1) forwards}
+.fxp.s{border-radius:2px;width:8px;height:8px}
+@keyframes fxp{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.15);opacity:0}}
+.fxr{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border:3px solid #ffd27a;border-radius:50%;animation:fxr .45s ease-out forwards}
+@keyframes fxr{from{transform:scale(.2);opacity:1}to{transform:scale(1.35);opacity:0}}
+#opt{z-index:7!important}
+/* 갤러리 */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.gcard{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.gcard img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:var(--line)}
+.gcard>div{padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px}
+.gcard b,.gcard .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.03em}
+.gcard b{font:400 20px/1.15 "Isamanru",Jua,sans-serif}
+.gcard .row{flex-wrap:nowrap;gap:6px}.gcard .row .btn{flex:1;min-height:36px;padding:4px 8px;font-size:14px;border-radius:12px}
+/* 메인 아래 작은 버튼들, 설명·안내 팝업 */
+.links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.btn.sm{min-height:40px;padding:5px 14px 4px;font-size:15px;border-radius:14px}
+/* 입력칸 + 슬롯 릴(아무거나) */
+.inwrap{position:relative;flex:1;display:flex}
+.slots{position:absolute;inset:0;cursor:text;display:flex;gap:6px;align-items:center;justify-content:center;padding:4px 6px;border-radius:12px;background:#3a2c2a;border:2.5px solid #7a4f2c;box-shadow:inset 0 3px 8px rgba(0,0,0,.5);overflow:hidden}
+.reel{flex:1;min-width:0;height:calc(100% - 4px);display:grid;place-items:center;background:linear-gradient(#fffaf0,#efe0c4 50%,#fffaf0);border-radius:8px;font:18px/1 "Isamanru",sans-serif;color:#5a3a1e;white-space:nowrap;overflow:hidden;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.reel.spin span{display:block;animation:spin .07s linear infinite;filter:blur(.6px)}
+.reel.stop{animation:stop .32s cubic-bezier(.3,1.6,.5,1)}
+.reel.q{background:linear-gradient(#e6d8ff,#c3a6f0 50%,#e6d8ff);color:#36225a;font-size:22px}
+.slots.n4{gap:4px;padding:4px}.slots.n4 .reel{font-size:15px;letter-spacing:-.05em}
+@media(max-width:600px){.slots.n4 .reel{font-size:13px}.slots.n3 .reel{font-size:15px}}
+@keyframes spin{from{transform:translateY(-60%)}to{transform:translateY(60%)}}
+@keyframes stop{0%{transform:translateY(-14%)}60%{transform:translateY(6%)}100%{transform:none}}
+#about,#info{z-index:7!important}
+.panel h3{font:400 18px/1.2 "Isamanru",Jua,sans-serif;margin:0}
+.panel .body p{margin:0 0 10px}.panel .body a{color:var(--acc2)}
+.panel .body section{margin-bottom:6px}
+/* 찾은 그림: 가운데 큰 글씨로 떴다가 사라짐 */
+#big{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font:400 clamp(40px,8.5vw,92px)/1.1 "Isamanru",Jua,sans-serif;color:#fff6e4;text-align:center;width:max-content;max-width:92vw;
+  text-shadow:3px 3px 0 #c8462f,6px 6px 0 rgba(60,30,10,.25),0 0 28px rgba(242,165,65,.7);pointer-events:none;opacity:0;letter-spacing:-.01em}
+#big.on{animation:bigIn 2.8s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes bigIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.14)}22%{transform:translate(-50%,-50%) scale(1)}72%{opacity:1;transform:translate(-50%,-52%) scale(1.03)}100%{opacity:0;transform:translate(-50%,-66%) scale(1.08)}}
+@keyframes bigFade{0%,100%{opacity:0}15%,75%{opacity:1}}
+[hidden]{display:none!important}
+@media(max-width:600px){#logoTxt{font-size:34px}#title{font-size:34px}#hint{display:none}}
+@media(prefers-reduced-motion:reduce){#toast,.bub,#plaque{transition:none;animation:none}#big.on{animation:bigFade 2.8s forwards}}
+</style>
+</head>
+<body>
+<div id="app"><div id="fx" aria-hidden="true"></div>
+  <div id="stage"><div id="bubbles" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="big" role="status" aria-live="polite"></div>
+    <div id="hint" hidden></div>
+    <div id="corner" class="top"><button class="cbtn spd" id="spdBtn" type="button" hidden></button><button class="cbtn" id="newBtn" type="button" data-t="newBtn" hidden></button><button class="cbtn" id="galBtn" type="button" data-t="gal"></button><button class="cbtn" id="optBtn" type="button" data-t="opt"></button></div>
+    <div id="plaque" class="wood" role="status" hidden><p class="lab" data-t="plaqueLab"></p><p id="title"></p><p id="line"></p>
+      <div class="row"><button class="btn" id="tour" type="button" data-t="tour"></button><button class="btn" id="remix" type="button" data-t="remix"></button><button class="btn main" id="again" type="button" data-t="again"></button></div>
+      <p class="note" id="saved" data-t="saved"></p><p class="note" id="tixNote" hidden></p><div class="row" id="drawNowRow" hidden style="margin-top:8px"><button class="btn main" id="drawNow" type="button" data-t="drawNow"></button></div></div>
+  </div>
+  <div id="ask" class="ov"><div class="panel">
+    <div class="logo"><img id="logoImg" src="logo_ko.webp" alt="리틀 아나모" onerror="this.remove();document.getElementById('logoTxt').hidden=false"><h1 id="logoTxt" class="wood" hidden>리틀 아나모</h1></div>
+    <p class="sub" data-t="sub"></p>
+    <form id="wordForm"><div class="inwrap"><input type="text" id="wordIn" maxlength="40" autocomplete="off"><div class="slots" id="slots" aria-hidden="true" hidden></div></div><button class="btn main" type="submit" id="go" data-t="go"></button></form>
+    <p class="note" id="askSay" hidden></p>
+    <p class="warn" id="askWarn" hidden></p>
+    
+    <div class="links"><button class="btn sm green" type="button" id="randBtn" data-t="rand"></button><button class="btn sm pink" type="button" id="picBtn"><span data-t="myBtn"></span><span class="badge" id="tixBadge" hidden></span></button><button class="btn sm sky" type="button" id="aboutBtn" data-t="about"></button><button class="btn sm grape" type="button" id="infoBtn" data-t="info"></button></div>
+  </div></div>
+  <div id="gallery" class="ov" hidden><div class="panel wide">
+    <div class="row" style="justify-content:space-between"><h2 data-t="galTitle"></h2><button class="btn" id="galClose" type="button" data-t="close"></button></div>
+    <div class="gal" id="galGrid"></div>
+    <p class="note" id="galEmpty" data-t="galEmpty"></p>
+  </div></div>
+  <div id="about" class="ov" hidden><div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 data-t="aboutTitle"></h2><button class="btn" type="button" data-close="about" data-t="close"></button></div>
+    <div class="body" id="aboutBody"></div>
+  </div></div>
+  <div id="opt" class="ov" hidden><div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 data-t="opt"></h2><button class="btn" type="button" data-close="opt" data-t="close"></button></div>
+    <div class="opt">
+      <b data-t="langLab"></b><div class="seg"><button class="btn" type="button" data-lang="ko" lang="ko">한국어</button><button class="btn" type="button" data-lang="en" lang="en">English</button></div>
+      <b data-t="dofLab"></b><div class="seg"><button class="btn" type="button" data-dof="1" data-t="on"></button><button class="btn" type="button" data-dof="0" data-t="off"></button></div>
+      <b data-t="sndLab"></b><div class="seg"><button class="btn" type="button" data-snd="1" data-t="on"></button><button class="btn" type="button" data-snd="0" data-t="off"></button></div>
+    </div>
+    <p class="note" data-t="dofNote"></p>
+  </div></div>
+  <div id="info" class="ov" hidden><div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 data-t="infoTitle"></h2><button class="btn" type="button" data-close="info" data-t="close"></button></div>
+    <div class="body" id="infoBody"></div>
+    <details id="aiBox"><summary data-t="aiSum"></summary>
+      <p class="note" data-t="aiNote"></p>
+      <div class="row"><input type="password" id="gKey" autocomplete="off"></div>
+      <div class="row"><input type="text" id="gModel" aria-label="Gemini model"><button class="btn" type="button" id="gSave" data-t="save"></button></div>
+      <p class="note" id="aiState"></p>
+    </details>
+  </div></div>
+</div>
+<script>setTimeout(()=>{if(!window.__ok){const t=document.getElementById('toast');t.textContent='3D 엔진을 불러오지 못했어요. 새로고침해 주세요 / Could not load the 3D engine. Please reload.';t.classList.add('on')}},9000)</script>
+<script src="lexicon.js"></script>
+<script src="i18n.js"></script>
+<script src="mypics.js"></script>
+<script src="draw.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as LOOK from './look.js';
+window.__ok=true;
+const $=s=>document.querySelector(s),V3=THREE.Vector3,rnd=(a,b)=>a+Math.random()*(b-a),PI=Math.PI,Y=new V3(0,1,0);
+const LEX=window.LEX||{words:{},icons:{},names:{},peeps:{}};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PALS=[[0xc8462f,0xf4a259],[0x1f5f8b,0x6cc1d6],[0x2d6a4f,0xa3cf8b],[0x2b2d6e,0xe8b23a],[0x7a3b69,0xf2a6c0]];
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xac00;return c>=0&&c<11172&&c%28?a:b};
+const hash=s=>[...s].reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7);
+const pick=a=>a[Math.random()*a.length|0];
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// ---------- 언어(한국어·영어): i18n.js. {n} 같은 자리 채우기, {이|가}는 바로 앞 글자 받침으로 고른다 ----------
+const I18=window.I18N;let LANG=store.get('la.lang')||((navigator.language||'ko').toLowerCase().startsWith('ko')?'ko':'en');if(!I18[LANG])LANG='ko';
+const L_=()=>I18[LANG];
+function tpl(s,v={}){let out='';String(s).replace(/\{([^}]*)\}|[^{]+/g,(m,g)=>{if(g===undefined)out+=m;else if(g.includes('|')){const [a,b]=g.split('|');out+=LANG==='en'?a:josa(out,a,b)}else out+=v[g]!=null?v[g]:m;return ''});return out}
+const T=(k,v)=>tpl(L_().ui[k],v),S=(k,v)=>tpl(pick(L_().say[k]),v),SL=(k,v)=>L_().say[k].map(s=>tpl(s,v));
+
+// ---------- 낱말 → 그림 ----------
+const STRIP=/(이랑|랑|이나|이요|이에요|예요|에서|에게|한테|처럼|하고|요|이|가|을|를|은|는|도|와|과|의)$/;
+function lookup(t){const D=LEX.words;if(D[t])return D[t];const s=t.replace(STRIP,'');if(s&&D[s])return D[s];
+  let best=null;for(const k in D)if(k.length>=2&&t.includes(k)&&(!best||k.length>best.length))best=k;if(best)return D[best];
+  if(t.length>=2){let b2=null;for(const k in D)if(k.startsWith(t)&&(!b2||k.length<b2.length))b2=k;if(b2)return D[b2]}return null}
+const refName=r=>r[0]==='p'?r.slice(2):(LEX.names[r.slice(2)]||r.slice(2));
+const ALL=[...Object.keys(LEX.icons).map(n=>'i:'+n),...Object.keys(LEX.peeps).map(n=>'p:'+n)];
+// 영어 낱말: 아이콘 이름 그대로 + 자주 쓰는 말 바로가기
+const PEEP_EN={'웃는 아이':'smiling kid','안경 쓴 할아버지':'grandpa with glasses','꿈꾸는 소녀':'dreamy girl','놀란 친구':'surprised friend','수염 아저씨':'bearded man','장난꾸러기':'prankster','털모자 소년':'boy in a beanie','단발 소녀':'girl with a bob','선글라스 멋쟁이':'cool cat in sunglasses','외눈 괴물':'one-eyed monster','해적 선장':'pirate captain','졸린 직장인':'sleepy office worker','깔깔 웃는 이':'laughing person','사랑에 빠진 이':'person in love','화난 요리사':'angry chef','쪽머리 할머니':'grandma with a bun'};
+const EN={mouse:'i:cheese',rat:'i:cheese',kid:'p:웃는 아이',child:'p:웃는 아이',children:'p:웃는 아이',baby:'p:웃는 아이',boy:'p:털모자 소년',girl:'p:단발 소녀',grandpa:'p:안경 쓴 할아버지',grandfather:'p:안경 쓴 할아버지',oldman:'p:안경 쓴 할아버지',elder:'p:안경 쓴 할아버지',
+  grandma:'p:쪽머리 할머니',grandmother:'p:쪽머리 할머니',granny:'p:쪽머리 할머니',mom:'p:꿈꾸는 소녀',mother:'p:꿈꾸는 소녀',dad:'p:수염 아저씨',father:'p:수염 아저씨',man:'p:수염 아저씨',woman:'i:woman',pirate:'p:해적 선장',captain:'p:해적 선장',
+  worker:'p:졸린 직장인',office:'p:졸린 직장인',employee:'p:졸린 직장인',chef:'p:화난 요리사',cook:'p:화난 요리사',monster:'p:외눈 괴물',friend:'p:놀란 친구',lover:'p:사랑에 빠진 이',prankster:'p:장난꾸러기',
+  sea:'i:ripple',ocean:'i:ripple',bird:'i:feather',castle:'i:building-castle',house:'i:home',airplane:'i:plane',aeroplane:'i:plane',boat:'i:sailboat',money:'i:coin',king:'i:crown',queen:'i:crown',princess:'i:crown',prince:'i:crown',
+  rabbit:'i:carrot',bunny:'i:carrot',bear:'i:paw',fire:'i:flame',lightning:'i:bolt',thunder:'i:bolt',love:'i:heart',snow:'i:snowflake',winter:'i:snowflake',letter:'i:mail',glasses:'i:eyeglass',hat:'i:cap-straight',guitar:'i:guitar-pick',
+  bicycle:'i:bike',rain:'i:cloud-rain',church:'i:building-church',hospital:'i:building-hospital',lighthouse:'i:building-lighthouse',puppy:'i:dog',kitten:'i:cat',kitty:'i:cat',night:'i:moon',day:'i:sun',time:'i:hourglass',dream:'i:stars',
+  song:'i:music',rose:'i:flower',chicken:'i:egg',dinosaur:'i:egg-cracked',dino:'i:egg-cracked',penguin:'i:snowflake',whale:'i:fish',turtle:'i:fish',owl:'i:paw',idea:'i:bulb',computer:'i:device-laptop',laptop:'i:device-laptop',
+  knight:'i:sword',wizard:'i:wand',magic:'i:wand',space:'i:planet',earth:'i:world',world:'i:world',hotair:'i:air-balloon',bag:'i:backpack',present:'i:gift',flower:'i:flower',ice:'i:snowflake',icecream:'i:ice-cream',smartphone:'i:device-mobile'};
+function lookupEn(t){t=t.toLowerCase().replace(/^(a|an|the)\s+/,'').replace(/[^a-z-]/g,'');if(!t)return null;const hit=w=>EN[w]||(LEX.icons[w]?'i:'+w:null);
+  return hit(t)||hit(t.replace(/ies$/,'y'))||hit(t.replace(/es$/,''))||hit(t.replace(/s$/,''))}
+const findRef=t=>LANG==='en'?(lookupEn(t)||lookup(t)):(lookup(t)||lookupEn(t));
+const nameOf=r=>r[0]==='u'?(CUSTOM.get(r.slice(2))||{name:'?'}).name:LANG==='en'?(r[0]==='p'?PEEP_EN[r.slice(2)]||r.slice(2):r.slice(2).replace(/-/g,' ')):refName(r);
+const nameMap=()=>new Map(ALL.map(r=>[nameOf(r),r]));
+// 아무거나: 서로 다른 그림이 되는 낱말 2~4개
+const POOL={ko:['고양이','쥐','해','달','별','커피','직장인','바다','해적','꽃','할머니','열쇠','성','시계','드래곤','나무','집','자동차','비행기','물고기','개','우산','기타','책','케이크','사과','로켓','배','왕관','아이','노인','눈사람','하트','음악','카메라','자전거','피자','버섯','선물','산','불','구름','번개','말','전화','편지','안경','신발','컵','나비','유령','로봇','외계인','돼지','당근','빵','풍선','트로피','텐트','기차','지구','행성','열기구','등대','풍차','해골','거미','박쥐','칼','방패','촛불','전구','가방','망원경','요리사','괴물','무지개','눈','사슴','포도','레몬','아이스크림','쿠키','주사위','체스','깃발','종'],
+  en:['cat','mouse','sun','moon','star','coffee','pirate','flower','key','castle','clock','dragon','tree','house','car','plane','fish','dog','umbrella','guitar','book','cake','apple','rocket','boat','crown','kid','grandpa','grandma','snowman','heart','music','camera','bicycle','pizza','mushroom','gift','mountain','fire','cloud','lightning','horse','phone','letter','glasses','shoe','cup','butterfly','ghost','robot','alien','pig','carrot','bread','balloon','trophy','tent','train','planet','lighthouse','windmill','skull','spider','bat','sword','shield','candle','bulb','telescope','chef','monster','rainbow','deer','grape','lemon','cookie','dice','flag','bell']};
+function randWords(){const n=2+(Math.random()*3|0),seen=new Set(),out=[];for(const w of shuf([...POOL[LANG]])){const r=findRef(w);if(!r||seen.has(r))continue;seen.add(r);out.push(w);if(out.length>=n)break}return out}
+
+// ---------- 그림 그리기: 선(line) 또는 색칠(fill) ----------
+const CS=360,cv=document.createElement('canvas');cv.width=cv.height=CS;const cx=cv.getContext('2d',{willReadFrequently:true});
+const INK='#2b2420',SKINS=['#f6d7c0','#ecc0a0','#c99070','#fbe8d8'],HAIRS=['#4e3a34','#8a5a3c','#2f2c3a','#b9773f','#c47c6c','#e0b86a'],
+  CLOTH=['#6c91c2','#c8462f','#6f8a5e','#c9a35e','#a96f8e'],TINTS=['#f4a259','#6cc1d6','#a3cf8b','#e8b23a','#f2a6c0','#e07a5f','#9c89b8'];
+function drawPic(ref,sc,tx,ty,style,col,lw){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,CS,CS);cx.lineJoin=cx.lineCap='round';
+  if(ref[0]==='p'){for(const [x,y,sx,sy,d,k] of LEX.peeps[ref.slice(2)]){if(style==='line'&&k!=='o')continue;
+      cx.setTransform(sc*sx,0,0,sc*sy,tx+sc*x,ty+sc*y);const p=new Path2D(d);
+      cx.fillStyle=style==='line'||k==='o'?INK:k==='s'?col.skin:k==='h'?col.hair:k==='c'?col.cloth:k==='w'?'#ffffff':k;cx.fill(p);
+      if(k==='o'&&lw){cx.strokeStyle=INK;cx.lineWidth=(style==='line'?lw:lw*.4)/sc;cx.stroke(p)}}}
+  else{cx.setTransform(sc,0,0,sc,tx,ty);const ds=LEX.icons[ref.slice(2)].split('|'),DOT=/^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*(?:[vh]\s*-?\.0\d*|l\s*-?\.0\d*[\s,]+-?[\d.]+)$/;
+    const ps=[],dots=[];for(const d of ds){const m=d.match(DOT);if(m)dots.push([+m[1],+m[2]]);else ps.push(new Path2D(d))}
+    if(style==='fill'){cx.fillStyle=col.tint;for(const p of ps)cx.fill(p)}
+    cx.strokeStyle=INK;cx.lineWidth=lw/sc;for(const p of ps)cx.stroke(p);
+    // 눈처럼 점 하나로 된 부분: 선 굵기만 한 점은 작아서 사라지니 동그라미로 또렷하게
+    cx.fillStyle=INK;for(const [x,y] of dots){cx.beginPath();cx.arc(x,y,Math.max(1.15,lw/sc*.75),0,2*PI);cx.fill()}}}
+const BB=new Map();
+function bbox(ref){if(BB.has(ref))return BB.get(ref);const S=ref[0]==='p'?.3:12;drawPic(ref,S,0,0,'fill',{skin:'#000',hair:'#000',cloth:'#000',tint:'#000'},2);
+  const a=cx.getImageData(0,0,CS,CS).data;let x0=CS,x1=0,y0=CS,y1=0;
+  for(let y=0;y<CS;y++)for(let x=0;x<CS;x++)if(a[(y*CS+x)*4+3]>40){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const b={cx:(x0+x1)/2/S,cy:(y0+y1)/2/S,bw:(x1-x0)/S,bh:(y1-y0)/S};BB.set(ref,b);return b}
+function thin(g,w,h){const at=(r,c)=>r<0||c<0||r>=h||c>=w?0:g[r*w+c];let ch=true;
+  while(ch){ch=false;for(const st of [0,1]){const rm=[];
+    for(let r=0;r<h;r++)for(let c=0;c<w;c++){if(!g[r*w+c])continue;
+      const p=[at(r-1,c),at(r-1,c+1),at(r,c+1),at(r+1,c+1),at(r+1,c),at(r+1,c-1),at(r,c-1),at(r-1,c-1)];
+      const B=p.reduce((s,v)=>s+v,0);let A=0;for(let i=0;i<8;i++)if(!p[i]&&p[(i+1)%8])A++;
+      const ok=st?(p[0]*p[2]*p[6]===0&&p[0]*p[4]*p[6]===0):(p[0]*p[2]*p[4]===0&&p[2]*p[4]*p[6]===0);
+      if(B>=2&&B<=6&&A===1&&ok)rm.push(r*w+c)}
+    for(const i of rm)g[i]=0;if(rm.length)ch=true}}return g}
+// 그림 한 장 → 화면 좌표 점들(가운데 0, 오른쪽 +x, 위 +y, 단위 = 칸). 높이 RES칸
+function picPts(ref,style,RES,col){if(ref[0]==='u')return customPts(ref,style,RES);
+  const b=bbox(ref);let sc=RES/b.bh;if(b.bw*sc>RES*1.4)sc=RES*1.4/b.bw;
+  const w=Math.ceil(b.bw*sc)+8,h=Math.ceil(b.bh*sc)+8;
+  drawPic(ref,sc,w/2-b.cx*sc,h/2-b.cy*sc,style,col,style==='line'?(ref[0]==='p'?.7:Math.max(2,RES*.024)):Math.max(2,RES*.06));
+  const a=cx.getImageData(0,0,w,h).data,pts=[];
+  if(style==='fill'){for(let j=0;j<h;j++)for(let i=0;i<w;i++){const o=(j*w+i)*4;if(a[o+3]>110)pts.push({x:i-w/2,y:h/2-j,c:(a[o]<<16)|(a[o+1]<<8)|a[o+2]})}return {pts,w}}
+  const g=new Uint8Array(w*h),e=new Uint8Array(w*h);for(let i=0;i<w*h;i++)g[i]=a[i*4+3]>80?1:0;
+  const at=(r,c)=>r<0||c<0||r>=h||c>=w?0:g[r*w+c];
+  const full=(r,c)=>{for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(!at(r+i,c+j))return false;return true};
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++)if(g[r*w+c]&&!full(r,c))e[r*w+c]=1;
+  thin(e,w,h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(e[j*w+i])pts.push({x:i-w/2,y:h/2-j});return {pts,w}}
+// 한 자리에 그림 여러 장을 나란히
+// 한 자리에 그림이 둘이면 두 시선의 공통 축(n)의 화면 방향으로 쌓는다. 옆으로 늘어놓으면 깊이 쪽으로 갈라져 덩어리가 둘이 된다
+function groupPts(refs,style,RES,cols,dir){
+  if(refs.length>1&&dir){const r=RES*.56,L=refs.length,gap=r*.1,out=[];refs.forEach((rf,i)=>{const o=((L-1)/2-i)*(r+gap);for(const q of picPts(rf,style,r,cols[i]).pts)out.push({...q,x:q.x+dir[0]*o,y:q.y+dir[1]*o})});return out}
+  RES=RES/Math.max(1,refs.length*.8);const parts=refs.map((r,i)=>picPts(r,style,RES,cols[i])),gap=RES*.12,tot=parts.reduce((s,p)=>s+p.w,0)+gap*(parts.length-1);
+  let x=-tot/2;const out=[];for(const p of parts){const ox=x+p.w/2;for(const q of p.pts)out.push({...q,x:q.x+ox});x+=p.w+gap}return out}
+
+// ---------- 두 자리 아나모픽 풀이 ----------
+// 두 시선 d1·d2에 함께 수직인 축 n을 따라 '같은 줄'이 생긴다. 줄마다 그림 A의 칸과 그림 B의 칸을 짝지으면
+// 블록 하나가 두 그림의 점을 동시에 맡는다. 시선이 어느 방향이든(위·아래·비스듬히) 정확히 맞는다.
+const SPAN=2.7,TMAX=3.1;
+function basisFromDir(d){const r=new V3().crossVectors(d,Y).normalize(),u=new V3().crossVectors(r,d).normalize();return {d:d.clone(),r,u}}
+function solve(B1,B2,P1,P2,kind,cell){
+  const n=new V3().crossVectors(B1.d,B2.d).normalize(),m1=new V3().crossVectors(B1.d,n),m2=new V3().crossVectors(B2.d,n);
+  const e1=new V3().crossVectors(n,m1),c=m1.dot(m2),em=e1.dot(m2);
+  const st=(B,m,P)=>{const nx=n.dot(B.r),ny=n.dot(B.u),mx=m.dot(B.r),my=m.dot(B.u);return P.map(q=>({s:q.x*nx+q.y*ny,t:q.x*mx+q.y*my,c:q.c}))};
+  const Q=[st(B1,m1,P1),st(B2,m2,P2)],rg=Q.map(L=>{let a=1e9,b=-1e9,c0=1e9,c1=-1e9;for(const q of L){a=Math.min(a,q.s);b=Math.max(b,q.s);c0=Math.min(c0,q.t);c1=Math.max(c1,q.t)}return {s0:a,s1:b,t0:c0,t1:c1}});
+  let S=SPAN;for(const r of rg)S=Math.min(S,TMAX*(r.s1-r.s0)/Math.max(1e-6,r.t1-r.t0));
+  const bins=Q.map((L,k)=>{const r=rg[k],f=S/Math.max(1e-6,r.s1-r.s0),sm=(r.s0+r.s1)/2,tm=(r.t0+r.t1)/2,M=new Map();
+    for(const q of L){const b=Math.round((q.s-sm)*f/cell),t=Math.round((q.t-tm)*f/cell);let o=M.get(b);if(!o)M.set(b,o=new Map());if(!o.has(t))o.set(t,q.c)}return M});
+  const pos=(b,t1,t2)=>{const s=b*cell,T1=t1*cell,T2=t2*cell,beta=(T2-T1*c)/em;return n.clone().multiplyScalar(s).addScaledVector(m1,T1).addScaledVector(e1,beta)};
+  const keys=[...new Set([...bins[0].keys(),...bins[1].keys()])].sort((a,b)=>a-b),out=[];
+  const nearest=(M,b)=>{for(let d=1;d<400;d++)for(const q of [b-d,b+d])if(M.has(q))return M.get(q);return new Map([[0,0]])};
+  // 한쪽 그림에만 있는 줄: 다른 그림 쪽에선 옆 줄의 한 점으로 모아서(한 점만 보이게) 그림이 끊기지 않게 한다
+  const mid=Mp=>{const ks=[...Mp.keys()].sort((x,y)=>x-y);return ks[ks.length>>1]};
+  if(kind==='line'){const seen=new Set();
+    for(const b of keys){let X=bins[0].has(b)?[...bins[0].get(b).keys()]:[mid(nearest(bins[0],b))],Z=bins[1].has(b)?[...bins[1].get(b).keys()]:[mid(nearest(bins[1],b))];shuf(X);shuf(Z);
+      const k=Math.max(X.length,Z.length);for(let i=0;i<k;i++){const t1=i<X.length?X[i]:pick(X),t2=i<Z.length?Z[i]:pick(Z),key=b+','+t1+','+t2;
+        if(!seen.has(key)){seen.add(key);out.push({p:pos(b,t1,t2),b})}}}
+    return {list:out,n}}
+  // 색칠: 두 그림이 함께 덮는 부피를 채우고, 각 자리에서 맨 앞에 오는 조각에 그 그림의 색을 입힌다
+  const dep=(p,B)=>p.dot(B.d),seen=new Map();
+  const add=(b,t1,t2,col,role)=>{const key=b+','+t1+','+t2,o=seen.get(key);if(o){if(o.role==='in'||o.role==='back'){o.col=col;o.role=role}return}const it={p:pos(b,t1,t2),col,role,b};seen.set(key,it);out.push(it)};
+  const cd=(x,y)=>x==null||y==null?1e9:Math.abs((x>>16)-(y>>16))+Math.abs((x>>8&255)-(y>>8&255))+Math.abs((x&255)-(y&255));
+  // 한쪽만 있는 줄: 그 줄 조각을 다른 시점에선 한 칸에 겹치게 두고, 그 칸은 옆 줄에서 색이 가장 비슷한 자리로 고른다
+  const lone=(b,Mine,other,mine1)=>{const nb=nearest(bins[other],b),T=[...Mine.keys()],ta=Math.min(...T),tb=Math.max(...T);
+    const Bo=other?B2:B1,probe=[...nb.keys()][0],pa=mine1?pos(b,ta,probe):pos(b,probe,ta),pb=mine1?pos(b,tb,probe):pos(b,probe,tb),fr=dep(pa,Bo)<dep(pb,Bo)?ta:tb,cf=Mine.get(fr);
+    let best=probe,bd=1e9;for(const [t,c2] of nb){const d=cd(cf,c2);if(d<bd){bd=d;best=t}}
+    for(const t of T)mine1?add(b,t,best,Mine.get(t),'A'):add(b,best,t,Mine.get(t),'B')};
+  for(const b of keys){const A=bins[0].get(b),Bm=bins[1].get(b);if(!A||!Bm){if(A)lone(b,A,1,true);else if(Bm)lone(b,Bm,0,false);continue}
+    const T1=[...A.keys()],T2=[...Bm.keys()],t1a=Math.min(...T1),t1b=Math.max(...T1),t2a=Math.min(...T2),t2b=Math.max(...T2);
+    for(const t1 of T1){const pa=pos(b,t1,t2a),pb=pos(b,t1,t2b),fr=dep(pa,B1)<dep(pb,B1);add(b,t1,fr?t2a:t2b,A.get(t1),'A');add(b,t1,fr?t2b:t2a,null,'back')}
+    for(const t2 of T2){const pa=pos(b,t1a,t2),pb=pos(b,t1b,t2),fr=dep(pa,B2)<dep(pb,B2);add(b,fr?t1a:t1b,t2,Bm.get(t2),'B');add(b,fr?t1b:t1a,t2,null,'back')}
+    // 속 채움: 겉면에서 3칸 이상 안쪽만(앞 그림을 가리지 않게)
+    const I1=T1.filter(t=>t>t1a+3&&t<t1b-3),I2=T2.filter(t=>t>t2a+3&&t<t2b-3);
+    if(I1.length&&I2.length){const k=Math.min(24,Math.round(I1.length*I2.length*.03));for(let i=0;i<k;i++)add(b,pick(I1),pick(I2),null,'in')}}
+  return {list:out,n}}
+// ---------- 세 자리 아나모픽(색 그림 3장): 세 시선의 실루엣이 겹치는 부피를 깎아 내고, 겉면을 시선마다 맨 앞 조각에 색칠 ----------
+function solve3(Bs,its,cell){const S=2.5,N=Math.round(S/cell),h=N/2,W=2*N,res=Math.round(N*.86);
+  const masks=its.map(it=>{const {pts}=picPts(it.ref,'fill',res,it.col),A=new Int32Array(W*W);
+    for(const q of pts){const x=Math.round(q.x)+N,y=Math.round(q.y)+N;if(x>=0&&y>=0&&x<W&&y<W)A[y*W+x]=q.c+1}return A});
+  const V=Bs.map(B=>[B.r.x,B.r.y,B.r.z,B.u.x,B.u.y,B.u.z,B.d.x,B.d.y,B.d.z]);
+  const pix=(v,x,y,z)=>{const m=V[v];return (Math.round((x*m[3]+y*m[4]+z*m[5])/cell)+N)*W+Math.round((x*m[0]+y*m[1]+z*m[2])/cell)+N};
+  const co=i=>(i-h+.5)*cell,I=(i,j,k)=>(i*N+j)*N+k,keep=new Uint8Array(N*N*N);
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)for(let k=0;k<N;k++){const x=co(i),y=co(j),z=co(k);let ok=1;for(let v=0;v<V.length;v++)if(!masks[v][pix(v,x,y,z)]){ok=0;break}keep[I(i,j,k)]=ok}
+  const D6=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],surf=[];
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++)for(let k=0;k<N;k++){if(!keep[I(i,j,k)])continue;let nx=0,ny=0,nz=0,e=0;
+    for(const [a,b,c] of D6){const ii=i+a,jj=j+b,kk=k+c;if(ii<0||jj<0||kk<0||ii>=N||jj>=N||kk>=N||!keep[I(ii,jj,kk)]){nx+=a;ny+=b;nz+=c;e++}}
+    if(e)surf.push({x:co(i),y:co(j),z:co(k),n:[nx,ny,nz]})}
+  // 시선마다 화면 칸별 맨 앞 조각
+  const front=V.map(()=>new Map());
+  surf.forEach((s,si)=>{for(let v=0;v<V.length;v++){const m=V[v],p=pix(v,s.x,s.y,s.z),dp=s.x*m[6]+s.y*m[7]+s.z*m[8],o=front[v].get(p);if(!o||dp<o.d)front[v].set(p,{d:dp,si})}});
+  const claim=new Map();front.forEach((F,v)=>{for(const [p,o] of F){let L=claim.get(o.si);if(!L)claim.set(o.si,L=[]);L.push([v,p])}});
+  const out=[];surf.forEach((s,si)=>{const L=claim.get(si);let col=null,role='back';
+    if(L){let best=null,bs=-1e9;for(const [v,p] of L){const m=V[v],sc=-(s.n[0]*m[6]+s.n[1]*m[7]+s.n[2]*m[8]);if(sc>bs){bs=sc;best=[v,p]}}col=masks[best[0]][best[1]]-1;role='A'}
+    out.push({p:new V3(s.x,s.y,s.z),col,role})});
+  return {list:out}}
+// ---------- 구슬 비(키네틱): 구슬은 제자리 실에 매달려 높이만 바뀐다 ----------
+// 시선 두 개의 화면 가로축 r1·r2는 둘 다 수평이라, 구슬 (x,z) 하나로 두 그림의 가로 자리를 동시에 맞출 수 있다.
+// 세로 자리는 시선마다 실 길이(높이 y)로 맞춘다 → 시점이 바뀌면 실 길이가 그 그림 쪽으로 움직인다
+function solveBeads(B1,B2,P1,P2,cell){const a0=B1.r.x,a1=B1.r.z,b0=B2.r.x,b1=B2.r.z,det=a0*b1-a1*b0;
+  const n=Math.max(P1.length,P2.length),A=shuf([...P1]),Bq=shuf([...P2]),out=[];
+  for(let i=0;i<n;i++){const p=A[i%A.length],q=Bq[i%Bq.length],s1=p.x*cell,s2=q.x*cell,x=(s1*b1-a1*s2)/det,z=(a0*s2-b0*s1)/det;
+    const y1=(p.y*cell-x*B1.u.x-z*B1.u.z)/B1.u.y,y2=(q.y*cell-x*B2.u.x-z*B2.u.z)/B2.u.y;out.push({p:new V3(x,(y1+y2)/2,z),ys:[y1,y2]})}
+  return {list:out}}
+
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// ---------- 장면 ----------
+const stage=$('#stage'),renderer=new THREE.WebGLRenderer({antialias:true});
+// 최적화: 화면 해상도는 프레임 시간을 보고 단계로 낮추고 올린다(drei PerformanceMonitor 방식), 그림자 지도는 바뀔 때만 다시 그린다
+const PRS=[1.5,1.25,1,.85,.7].filter(p=>p<=Math.max(.7,Math.min(devicePixelRatio,1.5))+1e-6);let prI=0;
+renderer.setPixelRatio(PRS[0]);renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;let shDirty=true,shAt=0,lastTurn=0;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(),FH=3.2,camera=new THREE.OrthographicCamera(-FH,FH,FH,-FH,.1,60),R=18;
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.enablePan=true;controls.screenSpacePanning=false;controls.minZoom=.8;controls.maxZoom=3.2;
+// 왼쪽=돌리기, 가운데·오른쪽=옮기기, 휠=확대 / 한 손가락=돌리기, 두 손가락=옮기기+확대
+controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.PAN};controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
+let home=new V3(0,1.6,0);const panOff=new V3();
+const sph=(phi,th)=>new V3().setFromSpherical(new THREE.Spherical(R,phi,th)).add(controls.target);
+function themeBg(){scene.background=new THREE.Color(getComputedStyle(document.body).backgroundColor)}
+themeBg();new MutationObserver(themeBg).observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeBg);
+const hemi=new THREE.HemisphereLight(0xe3eef7,0xcdb79a,1.05);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0dc,1.6);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);
+{const c=sun.shadow.camera;c.left=c.bottom=-7.5;c.right=c.top=7.5;c.near=1;c.far=45}sun.shadow.bias=-.0005;sun.shadow.normalBias=.02;sun.position.set(5,11,7);scene.add(sun,sun.target);
+const floorMat=new THREE.MeshStandardMaterial({color:0xe6d4b6,roughness:.95});
+const floor=new THREE.Mesh(new THREE.CircleGeometry(30,64),floorMat);floor.rotation.x=-PI/2;floor.receiveShadow=true;scene.add(floor);
+const stageMesh=new THREE.Mesh(new THREE.CylinderGeometry(3.1,3.25,.08,64),new THREE.MeshStandardMaterial({color:0xd9c29c,roughness:.9}));stageMesh.position.y=.04;stageMesh.receiveShadow=true;scene.add(stageMesh);
+const wallMat=new THREE.MeshStandardMaterial({color:0xf1e4d0,roughness:.95}),backWall=new THREE.Mesh(new THREE.PlaneGeometry(22,12),wallMat);backWall.position.set(1,6,-3.6);backWall.receiveShadow=true;scene.add(backWall);
+const wood=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:.8}),stoneMat=new THREE.MeshStandardMaterial({color:0xb79d7e,roughness:.9});
+// 재료 더미: 크고 작은 큐브(색은 이번 작품 조각 색). 소인이 하나 들고 가서 그대로 던지면 떨어진 자리에서 조각들로 풀린다
+const PILE=new V3(3.9,0,1.5),cubeGeo=new THREE.BoxGeometry(1,1,1),heap=[];
+for(let i=0;i<26;i++){const L=i<13?0:i<21?1:2,s=L===0?rnd(.11,.16):L===1?rnd(.08,.13):rnd(.07,.1),a=rnd(0,2*PI),r=L===0?rnd(.08,.42):L===1?rnd(0,.26):rnd(0,.1);
+  const m=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({color:0xb79d7e,roughness:.8}));m.scale.setScalar(s);m.position.set(PILE.x+Math.cos(a)*r,[0,.12,.22][L]+s/2,PILE.z+Math.sin(a)*r);
+  m.rotation.y=rnd(0,PI);m.castShadow=m.receiveShadow=true;scene.add(m);heap.push(m)}
+let obsR=0;const groundY=(x,z)=>Math.hypot(x,z)<3.12?.08:0;
+
+// ---------- 흐림 렌즈(DOF): 깊이에 따라 원판 흐림. 직교 카메라라 깊이가 곧 거리 ----------
+let dofOn=store.get('la.dof')!=='0';
+const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:2});rt.depthTexture=new THREE.DepthTexture(4,4);rt.depthTexture.type=THREE.FloatType;
+const dofMat=new THREE.ShaderMaterial({defines:{TAPS:20},uniforms:{tC:{value:rt.texture},tD:{value:rt.depthTexture},near:{value:.1},far:{value:60},focus:{value:R},range:{value:1.6},maxR:{value:7},px:{value:new THREE.Vector2(1,1)}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tC,tD;uniform float near,far,focus,range,maxR;uniform vec2 px;varying vec2 vUv;
+  float coc(vec2 uv){float z=near+texture2D(tD,uv).x*(far-near);return clamp((abs(z-focus)-range)/2.2,0.,1.)*maxR;}
+  void main(){float c0=coc(vUv);vec4 acc=vec4(texture2D(tC,vUv).rgb,1.);
+    if(c0>.4){for(int i=0;i<TAPS;i++){float fi=float(i)+.5,r=sqrt(fi/float(TAPS)),a=fi*2.39996;vec2 o=vec2(cos(a),sin(a))*r*c0;vec2 uv=vUv+o*px;float cs=coc(uv);
+      float w=clamp(cs/(length(o)+.5),0.,1.);acc+=vec4(texture2D(tC,uv).rgb*w,w);}}
+    gl_FragColor=vec4(acc.rgb/acc.a,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`,depthTest:false,depthWrite:false});
+const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),dofMat),quadScene=new THREE.Scene(),quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;quadScene.add(quad);
+function setDof(v){dofOn=v;store.set('la.dof',v?'1':'0');for(const b of document.querySelectorAll('[data-dof]'))b.setAttribute('aria-pressed',(b.dataset.dof==='1')===v)}
+for(const b of document.querySelectorAll('[data-dof]'))b.onclick=()=>setDof(b.dataset.dof==='1');setDof(dofOn);
+
+// ---------- 표현 방식 ----------
+// line: 블록 선 그림(두 그림이 맞춰지는 자리 2곳은 전방위 무작위) / fill: 색 그림 두 장을 덩어리에 담는다
+// line: 블록 선 그림 / bead: 실 길이가 바뀌는 구슬 / fill: 색 그림을 덩어리에 담는다. 이름은 i18n.js modes
+const MODES={hang:{kind:'line',el:[.1,1.05]},rods:{kind:'line',el:[.12,1.1]},shadow:{kind:'line'},glass:{kind:'line',el:[.1,1.0]},kinetic:{kind:'bead',el:[.1,.45]},
+  junk:{kind:'fill',el:[.12,1.05]},cloth:{kind:'fill',el:[.12,1.05]},blocks:{kind:'fill',el:[.12,1.05]},paper:{kind:'fill',el:[.12,1.05]}};
+const FILLM=Object.keys(MODES).filter(m=>MODES[m].kind==='fill');let lastMode=null;
+let mode=null,M=null,lamp=null;const turn=new THREE.Group(),props=new THREE.Group();scene.add(turn,props);
+const dirOf=(el,th)=>new V3(-Math.cos(el)*Math.sin(th),-Math.sin(el),-Math.cos(el)*Math.cos(th));
+function pickViews(m,n=2){
+  if(m==='shadow'){const r1=rnd(-PI,PI),r2=r1+(Math.random()<.5?-1:1)*rnd(1.25,1.9);return [{rot:wrapA(r1)},{rot:wrapA(r2)}]}
+  const [a,b]=MODES[m].el,lo=n===3?1.1:1.2,hi=n===3?2.3:2.0;for(let tries=0;tries<600;tries++){
+    const vs=[...Array(n)].map(()=>({el:rnd(a,b),th:rnd(-PI,PI)}));let ok=true;
+    for(let i=0;i<n&&ok;i++)for(let j=i+1;j<n;j++){const g=dirOf(vs[i].el,vs[i].th).angleTo(dirOf(vs[j].el,vs[j].th));if(g<lo||g>hi){ok=false;break}}
+    if(ok)return vs}
+  return n===3?[{el:.25,th:0},{el:.3,th:1.9},{el:.95,th:-2.2}]:[{el:.3,th:.4},{el:.6,th:2.1}]}
+function viewBasis(v){if(v.rot!==undefined){const R_=new THREE.Matrix4().makeRotationY(-v.rot);return {d:new V3(0,0,-1).applyMatrix4(R_),r:new V3(1,0,0).applyMatrix4(R_),u:Y.clone()}}return basisFromDir(dirOf(v.el,v.th))}
+
+// 조각 모양: 블록 / 잡동사니(상자·깡통·공·고깔) / 천(눌린 공·도넛·납작 상자)
+const GEOS={box:new THREE.BoxGeometry(1,1,1),can:new THREE.CylinderGeometry(.5,.5,1,8),ball:new THREE.SphereGeometry(.55,8,6),cone:new THREE.ConeGeometry(.55,1,8),
+  ring:new THREE.TorusGeometry(.42,.2,5,10),pillow:new THREE.SphereGeometry(.6,8,6),bead:new THREE.SphereGeometry(.5,8,6),crumple:new THREE.IcosahedronGeometry(.6,0),sheet:new THREE.BoxGeometry(1,1,1)};
+const KIT={line:['box'],bead:['bead'],junk:['box','can','ball','cone','box'],cloth:['pillow','pillow','ring','box'],blocks:['box'],paper:['crumple','crumple','sheet']};
+const BLOCKC=[0xe63946,0xf4a259,0xf6d743,0x52b788,0x3a86ff,0x8e7dbe,0xff8fab,0xfefae0],PAPERC=[0xfdf6e3,0xf7e1d7,0xdbe7e4,0xe8e0f0,0xfff1c1,0xd8e2dc,0xf2d0a4],JUNKC=[0x9aa3a8,0xb5643b,0x6f7f5f,0xc9a35e,0x5a6c86,0x8c6e5a,0xd8cfc0,0x7b4f4f],CLOTHC=[0xc9b8a0,0x8e9fb5,0xb78a8a,0x9db59a,0xe0d4c0,0x7a6f8f,0xc2a37a];
+let pieces=[],meshes={},threads=null,built=0,reserved=0,pops=[],flies=[],building=false,done=false,mult=1,anchorY=0;
+const dummy=new THREE.Object3D(),mats={};
+const MATP={cloth:{roughness:.97},junk:{roughness:.6,metalness:.15},blocks:{roughness:.32},paper:{roughness:.95,flatShading:true},bead:{roughness:.22,metalness:.12},line:{roughness:.7}};
+const matOf=k=>mats[k]||(mats[k]=new THREE.MeshStandardMaterial(MATP[k]||MATP.line));
+function setupMode(m){
+  mode=m;M={...MODES[m]};props.clear();turn.clear();turn.rotation.set(0,0,0);if(lamp){scene.remove(lamp,lamp.target);lamp.dispose();lamp=null}
+  backWall.visible=m==='shadow';sun.intensity=m==='shadow'?.45:1.6;hemi.intensity=m==='shadow'?.8:1.05;
+  $('#hint').textContent=T(m==='shadow'?'hintShadow':'hint');shDirty=true;
+  // 카메라는 바닥 아래로 내려가지 않는다. 그림자 조각은 벽이 보이는 앞쪽에서만
+  controls.enableRotate=true;controls.minPolarAngle=m==='shadow'?.55:.2;controls.maxPolarAngle=m==='shadow'?PI/2-.12:PI/2-.07;
+  controls.minAzimuthAngle=m==='shadow'?-1.0:-Infinity;controls.maxAzimuthAngle=m==='shadow'?1.25:Infinity}
+// 무대 조명: tools/lamp_blender.py로 만든 models/lamp.glb (head·pole·legs). 못 읽으면 나무 상자로 대신
+let siteR=2.2,grabs=[],lampTpl=null;const lampP=new GLTFLoader().loadAsync('models/lamp.glb').then(g=>{lampTpl=g.scene;return lampTpl}).catch(()=>null);
+function addLamp(h){const myMode=mode;lampP.then(T=>{if(mode!==myMode||!M)return;const S=1.35,g=new THREE.Group();
+  if(!T){const box=new THREE.Mesh(new THREE.BoxGeometry(.5,.36,.36),wood);box.position.y=h;g.add(box)}
+  else{const head=T.getObjectByName('head').clone(),pole=T.getObjectByName('pole').clone(),legs=T.getObjectByName('legs').clone();
+    const top=h/S-.28;head.position.set(0,h/S,0);pole.position.set(0,.36,0);pole.scale.set(1,Math.max(.05,top-.36),1);g.add(head,pole,legs);g.scale.setScalar(S);
+    head.traverse(o=>{if(o.material&&o.material.emissive&&o.material.emissiveIntensity)o.material.emissiveIntensity=1.2})}
+  g.position.set(.15,0,4.5);props.add(g);shDirty=true})}
+// 조각 목록을 장면에 놓는다: 방식마다 바닥·받침 높이에 맞춰 옮기고, 받침(실·막대·돌림판)을 만든다
+function placeAndBuild(list,kind,cell,pal){
+  const bb=new THREE.Box3();for(const it of list)bb.expandByPoint(it.p);const c=bb.getCenter(new V3()),sz=bb.getSize(new V3());
+  let lift,yLo=bb.min.y,yHi=bb.max.y;
+  if(kind==='bead'){yLo=1e9;yHi=-1e9;for(const it of list)for(const y of it.ys){yLo=Math.min(yLo,y);yHi=Math.max(yHi,y)}lift=.55-yLo}
+  else if(mode==='hang')lift=1.7-bb.min.y;else if(mode==='rods')lift=1.05-bb.min.y;else if(mode==='shadow')lift=.3-bb.min.y;else if(mode==='glass')lift=1.1-bb.min.y;else lift=.08+cell*.6-bb.min.y;
+  const off=new V3(-c.x,lift,-c.z);for(const it of list){it.p.add(off);if(it.ys)it.ys=it.ys.map(y=>y+lift)}
+  M.center=new V3(0,lift+(yLo+yHi)/2,0);M.size=Math.max(sz.x,yHi-yLo,sz.z);const F=Math.max(sz.x,sz.z)/2+.2;grabs=[];
+  obsR=mode==='rods'?F*.9+.15:mode==='shadow'?F+.27:mode==='hang'?0:mode==='glass'?F+.22:F;siteR=Math.max(2.2,obsR+.35);
+  if(mode==='hang'||mode==='kinetic'){anchorY=lift+yHi+(kind==='bead'?.6:.8);
+    for(const [w,d,x,z] of [[2*F+.12,.12,0,F],[2*F+.12,.12,0,-F],[.12,2*F,F,0],[.12,2*F,-F,0]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),wood);b.position.set(x,anchorY,z);b.castShadow=true;props.add(b)}
+    for(const [x,z] of [[F,F],[-F,F],[F,-F],[-F,-F]]){const r=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,8),wood);r.position.set(x,anchorY+4,z);props.add(r)}}
+  if(mode==='rods'){anchorY=.62;const base=new THREE.Mesh(new THREE.CylinderGeometry(F*.8,F*.9,.5,40),stoneMat);base.position.y=.33;base.castShadow=base.receiveShadow=true;props.add(base)}
+  if(mode==='glass'){const W_=2*F+.15,H_=sz.y+.55;const pl=new THREE.Mesh(new THREE.BoxGeometry(W_+.24,.85,W_+.24),new THREE.MeshStandardMaterial({color:0x6b4a32,roughness:.7}));pl.position.y=.425;pl.castShadow=pl.receiveShadow=true;props.add(pl);
+    const gb=new THREE.Mesh(new THREE.BoxGeometry(W_,H_,W_),new THREE.MeshStandardMaterial({color:0xdcefff,transparent:true,opacity:.12,roughness:.05,metalness:.2,depthWrite:false}));gb.position.y=.85+H_/2;gb.renderOrder=2;props.add(gb);
+    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(gb.geometry),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.6}));ed.position.copy(gb.position);props.add(ed)}
+  if(mode==='shadow'){anchorY=.09;const tt=new THREE.Mesh(new THREE.CylinderGeometry(F+.1,F+.15,.09,48),new THREE.MeshStandardMaterial({color:0xe2c79c,roughness:.85,emissive:0x3a2a18}));tt.position.y=.045;tt.receiveShadow=true;turn.add(tt);
+    const grab=new THREE.Mesh(new THREE.CylinderGeometry(F,F,sz.y+.5,16),new THREE.MeshBasicMaterial({visible:false}));grab.position.y=M.center.y;turn.add(grab);grabs=[tt,grab];
+    lamp=new THREE.DirectionalLight(0xfff0dc,2.6);lamp.castShadow=true;lamp.shadow.mapSize.set(2048,2048);const s=lamp.shadow.camera;s.left=s.bottom=-2.4;s.right=s.top=2.4;s.near=.5;s.far=30;
+    lamp.shadow.bias=-.0004;lamp.shadow.normalBias=.012;lamp.position.set(0,M.center.y,12);lamp.target.position.set(0,M.center.y,0);scene.add(lamp,lamp.target);
+    addLamp(M.center.y)}
+  // 조각 모양·크기·색
+  const lineish=kind!=='fill',kit=KIT[kind==='fill'?mode:kind],c1=new THREE.Color(pal[0]),c2=new THREE.Color(pal[1]),col=new THREE.Color(),R4=()=>(Math.random()*4|0)*PI/2;
+  pieces=shuf(list.map(it=>{const g=pick(kit);
+    const s0=kind==='bead'?cell*1.2:kind==='line'?cell:cell*(it.role==='in'?rnd(1.8,2.6):it.role==='back'?rnd(1.1,1.6):rnd(1,1.3));
+    let sc;if(lineish)sc=new V3(s0,s0,s0);
+    else if(mode==='blocks')sc=Math.random()<.5?new V3(s0*1.15,s0*1.15,s0*1.15):new V3(s0*1.9,s0*.95,s0*.95);
+    else if(g==='pillow')sc=new V3(s0*1.5,s0*.55,s0*1.2);else if(g==='can')sc=new V3(s0*.8,s0*1.3,s0*.8);else if(g==='sheet')sc=new V3(s0*1.6,s0*.4,s0*1.3);else if(g==='crumple')sc=new V3(s0*1.05,s0*.95,s0*1.05);
+    else if(g==='box')sc=new V3(s0*rnd(.8,1.4),s0*rnd(.5,1.1),s0*rnd(.8,1.3));else sc=new V3(s0,s0,s0);
+    const q=lineish?new THREE.Quaternion():new THREE.Quaternion().setFromEuler(mode==='blocks'?new THREE.Euler(R4(),R4(),R4()):new THREE.Euler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3)));
+    if(kind==='line')col.copy(c1).lerp(c2,THREE.MathUtils.clamp((it.p.y-bb.min.y-off.y)/Math.max(.1,sz.y),0,1)).multiplyScalar(rnd(.88,1.06));
+    else if(kind==='bead')col.copy(c1).lerp(c2,Math.random()).multiplyScalar(rnd(.9,1.08));
+    else if(it.col!=null)col.setHex(it.col).multiplyScalar(rnd(.94,1.04));
+    else col.setHex(pick(mode==='cloth'?CLOTHC:mode==='blocks'?BLOCKC:mode==='paper'?PAPERC:JUNKC)).multiplyScalar(rnd(.8,1));
+    return {p:it.p,ys:it.ys,q,sc,g,c:col.getHex()}}));
+  const counts={};for(const pc of pieces){pc.i=counts[pc.g]=(counts[pc.g]||0);counts[pc.g]++}
+  meshes={};const mt=matOf(kind==='fill'?mode:kind);
+  for(const g in counts){const im=new THREE.InstancedMesh(GEOS[g],mt,counts[g]);im.castShadow=true;im.receiveShadow=kind==='fill';meshes[g]=im;turn.add(im)}
+  for(const pc of pieces){dummy.position.copy(pc.p);dummy.quaternion.copy(pc.q);dummy.scale.setScalar(0);dummy.updateMatrix();meshes[pc.g].setMatrixAt(pc.i,dummy.matrix);meshes[pc.g].setColorAt(pc.i,col.setHex(pc.c))}
+  for(const g in meshes)meshes[g].instanceColor.needsUpdate=true;
+  threads=null;
+  if(lineish&&mode!=='glass'){const pos=new Float32Array(pieces.length*6);pieces.forEach((pc,i)=>pos.set([pc.p.x,anchorY,pc.p.z,pc.p.x,anchorY,pc.p.z],i*6));
+    const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const cc=mode==='shadow'?0xffffff:mode==='rods'?0x5a4a40:0x3a2c2a,op=mode==='shadow'?.22:mode==='rods'?.42:mode==='kinetic'?.26:.16;
+    threads=new THREE.LineSegments(tg,new THREE.LineBasicMaterial({color:cc,transparent:true,opacity:op}));threads.frustumCulled=false;turn.add(threads)}
+  shDirty=true;
+}
+const endY=pc=>mode==='hang'||mode==='kinetic'?pc.p.y+pc.sc.y/2:pc.p.y-pc.sc.y/2;
+
+// ---------- 소인: 모닥불 마을 캐릭터(맨손). 종족을 돌려 가며 고르고 옷 색을 색상환에 고르게 ----------
+const workers=[],texCache=new WeakMap(),shadowDisc=new THREE.Mesh(new THREE.CircleGeometry(.12,16),new THREE.MeshBasicMaterial({color:0x3a2c2a,transparent:true,opacity:.22,depthWrite:false}));shadowDisc.rotation.x=-PI/2;
+const texOf=c=>{let t=texCache.get(c);if(!t){t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.colorSpace=THREE.SRGBColorSpace;texCache.set(c,t)}return t};
+const WALK=[2,3,4,5,6,7],IDLE=[0,1],NW=14,hx=(h,s,l)=>LOOK.rgb2hex(LOOK.hsl2rgb([((h%1)+1)%1,s,l]));
+const raceOrder=shuf([...Array(LOOK.RACES.length).keys()]),hue0=Math.random();
+for(let i=0;i<NW;i++){const L=LOOK.random(),race=raceOrder[i%raceOrder.length];
+  if(L.race!==race){L.race=race;L.col.skin=race>=5||race===0?LOOK.RACES[race][3]:pick(LOOK.SWATCH.skin.slice(0,4))}
+  L.size=Math.min(LOOK.RACES[race][2],1);L.job=(i*5+(Math.random()*3|0))%LOOK.JOBS.length;
+  const h=hue0+i/NW+rnd(-.025,.025);L.col.shirt=Math.random()<.2?pick(['#ece2cc','#f4ecdc']):hx(h,.3+Math.random()*.25,.5+Math.random()*.16);
+  L.col.pants=hx(h+.5,.22,.28+Math.random()*.14);L.col.gear=hx(h+.33,.34,.4+Math.random()*.14);L.col.hair=pick(LOOK.SWATCH.hair);
+  if(L.job===0&&Math.random()<.5)L.decoMask|=4;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.5,depthWrite:true}));sp.scale.set(.62*96/112,.62,1);sp.center.set(.5,1-98/112);
+  const g=new THREE.Group(),carry=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({roughness:.75})),sh=shadowDisc.clone();carry.position.y=.6;carry.visible=false;sh.position.y=.012;g.add(sp,carry,sh);
+  g.position.set(PILE.x+rnd(-1,1),0,PILE.z+rnd(-1,1));g.userData={L,sp,st:'idle',tgt:g.position.clone(),wait:Math.random()*2,carry,hop:0,ph:Math.random()*9,face:new V3(0,0,1),walk:false,work:0,batch:null};scene.add(g);workers.push(g);
+  LOOK.preload(L).catch(()=>{})}
+const nearPile=()=>new V3(PILE.x+rnd(-1.1,.2),0,PILE.z+rnd(-.9,.4));
+const nearSite=()=>{const a=rnd(0,2*PI),r=rnd(siteR,siteR+.5);return new V3(Math.sin(a)*r,0,Math.cos(a)*r)};
+const camR=new V3(),camF=new V3();
+function drawWorker(w,now){const u=w.userData;camR.setFromMatrixColumn(camera.matrixWorld,0);camF.setFromMatrixColumn(camera.matrixWorld,2).negate();camF.y=0;camF.normalize();
+  const vx=u.face.dot(camR),vy=-u.face.dot(camF),d=LOOK.dirIndex(vx,vy),fr=u.walk?WALK[Math.floor(u.ph*.9)%6]:IDLE[Math.floor(now*1.6+u.ph)%2];
+  const c=LOOK.frame(u.L,fr,d);if(c){const t=texOf(c);if(u.sp.material.map!==t){u.sp.material.map=t;u.sp.material.needsUpdate=!u.had;u.had=true}}}
+
+// ---------- 나르기·던지기: 들고 간 큐브(작은 것·큰 것)가 같은 크기 그대로 날아가 떨어진 자리에서 조각들로 풀린다 ----------
+const reserve=k=>{const a=reserved,b=Math.min(pieces.length,a+k);reserved=b;return [a,b]};
+function popRange(a,b,now,gap){for(let i=a;i<b;i++){pops.push({i,t:now+(i-a)*gap});built++}}
+const back3=x=>{const c1=1.70158,c3=c1+1;return 1+c3*(x-1)**3+c1*(x-1)**2};
+const flyPool=[],perTrip=()=>Math.max(1,Math.ceil(pieces.length/120));
+function pickUp(w){const u=w.userData;if(reserved>=pieces.length)return false;const big=Math.random()<.4,[a,b]=reserve(Math.max(1,Math.round(perTrip()*(big?1.7:.6))));
+  const s=.07+.07*Math.min(1,(b-a)/(perTrip()*1.7)),c=u.carry;c.scale.setScalar(s);c.position.y=.6+s/2;c.rotation.set(0,rnd(0,PI),0);c.material.color.setHex(pieces[a].c);c.visible=true;u.batch=[a,b];return true}
+function launch(w,now){const u=w.userData,[a,b]=u.batch,c=u.carry;u.batch=null;w.updateMatrixWorld();turn.updateMatrixWorld();
+  let m=flyPool.pop();if(!m){m=new THREE.Mesh(cubeGeo,new THREE.MeshStandardMaterial({roughness:.75}));scene.add(m)}
+  const p0=c.getWorldPosition(new V3()),to=turn.localToWorld(pieces[a].p.clone());m.scale.copy(c.scale);m.material.color.copy(c.material.color);m.position.copy(p0);m.rotation.copy(c.rotation);m.visible=true;c.visible=false;
+  flies.push({m,p0,p1:to,ry:c.rotation.y,t:now,dur:.75,a,b,h:.5+Math.max(0,to.y-p0.y)*.35})}
+// 받침대·돌림판·더미 둘레를 돌아서 걷는다
+function avoid(p,dir,tgt){if(obsR<=0)return;const r=Math.hypot(p.x,p.z);if(r>obsR+.4||r<1e-4)return;const nx=p.x/r,nz=p.z/r,inw=-(dir.x*nx+dir.z*nz);if(inw<=0)return;
+  dir.x+=inw*nx;dir.z+=inw*nz;if(dir.x*dir.x+dir.z*dir.z<.04){const sg=Math.sign(p.x*tgt.z-p.z*tgt.x)||1;dir.set(-nz*sg,0,nx*sg)}dir.normalize()}
+function resetWorkers(st){for(const w of workers){const u=w.userData;u.st=st;u.home=null;u.batch=null;u.carry.visible=false;u.wait=rnd(0,.3);u.tgt=nearPile()}}
+// ---------- 소리 ----------
+let ac=null;
+let sndOn=store.get('la.snd')!=='0';
+function tone(f,d=.5,g=.06){if(!sndOn)return;try{ac=ac||new AudioContext();const t=ac.currentTime,o=ac.createOscillator(),v=ac.createGain();o.type='sine';o.frequency.value=f;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const chime=k=>{const f=[523,659,784][k%3];tone(f,.9,.08);setTimeout(()=>tone(f*1.5,1.1,.06),130);setTimeout(()=>tone(f*2,1.4,.04),260)};
+
+// ---------- 화면 글 ----------
+let toastTimer=0;
+function toast(s,ms=2200){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),ms)}
+let chatAt=0,lastFind=0;
+
+// ---------- 소인 말풍선 ----------
+function bigText(t){const b=$('#big');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
+const bubLayer=$('#bubbles'),bubs=[];
+function say(w,text,ms=2200,big=false){if(!w)return;const u=w.userData;if(u.bub){u.bub.el.remove();bubs.splice(bubs.indexOf(u.bub),1);u.bub=null}
+  if(!big&&bubs.length>=6)return;const el=document.createElement('div');el.className='bub'+(big?' big':'');el.textContent=text;bubLayer.append(el);
+  const b={el,w,until:performance.now()/1000+ms/1000};u.bub=b;bubs.push(b)}
+const pv=new V3();
+const onScreen=()=>workers.filter(w=>{pv.copy(w.position).project(camera);return Math.abs(pv.x)<.85&&pv.y<.8&&pv.y>-.9});
+const anyone=()=>{const vs=onScreen();return pick(vs.length?vs:workers)};
+function sayMany(lines,n,ms){const vs=shuf(onScreen());for(let i=0;i<Math.min(n,vs.length);i++){const w=vs[i],t=pick(lines);setTimeout(()=>say(w,t,ms),i*220)}}
+function updBubbles(now){const W=stage.clientWidth,H=stage.clientHeight;for(let i=bubs.length-1;i>=0;i--){const b=bubs[i];
+  if(now>b.until){b.el.remove();b.w.userData.bub=null;bubs.splice(i,1);continue}
+  pv.copy(b.w.position);pv.y+=.7;pv.project(camera);b.el.style.left=((pv.x+1)/2*W).toFixed(1)+'px';b.el.style.top=((1-pv.y)/2*H).toFixed(1)+'px';b.el.style.opacity=Math.abs(pv.x)>1.02||Math.abs(pv.y)>1.02?0:1}}
+let reactAt=0,murmurAt=0,lastTier=0,cheerUntil=0,capAt=0;
+// ---------- 갤러리: 다 찾은 작품을 이 브라우저에 담는다 ----------
+const GKEY='la.gallery',galLoad=()=>{try{return JSON.parse(store.get(GKEY)||'[]')}catch(e){return []}};
+function galSave(img){const g=galLoad();const cu=items.filter(it=>it.ref[0]==='u').map(it=>{const c=CUSTOM.get(it.ref.slice(2));if(!c)return null;const k=Math.min(1,140/Math.max(c.cv.width,c.cv.height)),t=document.createElement('canvas');t.width=Math.round(c.cv.width*k);t.height=Math.round(c.cv.height*k);t.getContext('2d').drawImage(c.cv,0,0,t.width,t.height);return c.mine?{n:c.name,id:it.ref.slice(3),img:t.toDataURL('image/webp',.9)}:{n:c.name,img:t.toDataURL('image/webp',.9)}}).filter(Boolean);
+  const pk={};for(const it of items)pk[it.word]=it.ref;
+  g.unshift({t:titleRes.title,w:words,tw:typed,cu,pk,m:mode,img,d:Date.now()});while(g.length>30)g.pop();
+  try{localStorage.setItem(GKEY,JSON.stringify(g));$('#saved').hidden=false}catch(e){g.length=Math.max(1,g.length-10);try{localStorage.setItem(GKEY,JSON.stringify(g))}catch(e2){}}}
+function galRender(){const g=galLoad();$('#galEmpty').hidden=g.length>0;$('#galGrid').replaceChildren(...g.map((e,i)=>{const c=document.createElement('div');c.className='gcard';
+  const im=document.createElement('img');im.src=e.img;im.alt=T('photo',{t:e.t});const d=document.createElement('div'),b=document.createElement('b');b.textContent=LANG==="en"?`“${e.t}”`:`「${e.t}」`;
+  const s=document.createElement('span');s.className='note';const dt=new Date(e.d);s.textContent=`${e.w.join('·')} · ${dt.getMonth()+1}.${dt.getDate()}`;s.title=e.w.join(' · ');
+  const r=document.createElement('div');r.className='row';const re=document.createElement('button');re.className='btn';re.type='button';re.textContent=T('remake');
+  re.onclick=async()=>{$('#gallery').hidden=true;if(pieces.length)leave();$('#wordIn').value=(e.tw||e.w).join(' ');dropLegacy();
+    // 내 그림은 그림판에 남아 있으면 지금 모습으로, 지워졌으면 갤러리에 담아 둔 모습으로
+    const pk={...(e.pk||{})};if(e.cu&&e.cu.length)for(const c of e.cu){if(c.id&&MyPics.get(c.id))continue;await addCustom(c.img,c.n);if(c.id){const k=String(cuN);for(const w in pk)if(pk[w]==='u:m'+c.id)pk[w]='u:'+k}}
+    submit(e.m,true,pk)};
+  const del=document.createElement('button');del.className='btn';del.type='button';del.textContent=T('del');del.onclick=()=>{const g2=galLoad();g2.splice(i,1);store.set(GKEY,JSON.stringify(g2));galRender()};
+  r.append(re,del);d.append(b,s,r);c.append(im,d);return c}))}
+$('#galBtn').onclick=()=>{galRender();$('#gallery').hidden=false};$('#galClose').onclick=()=>{$('#gallery').hidden=true};
+
+// ---------- AI 작명 (구글 Gemini → Claude → 소인 사전) ----------
+const gKey=$('#gKey'),gModel=$('#gModel');gKey.value=store.get('sj.gkey')||'';gModel.value=store.get('sj.gmodel')||'gemini-2.5-flash';
+function aiStateText(){$('#aiState').textContent=store.get('sj.gkey')?T('aiOn',{m:store.get('sj.gmodel')||'gemini-2.5-flash'}):T('aiOff')}
+aiStateText();$('#gSave').onclick=()=>{store.set('sj.gkey',gKey.value.trim());store.set('sj.gmodel',gModel.value.trim()||'gemini-2.5-flash');aiStateText();toast(T('aiSaved'))};
+let sampleP=null;const getSample=()=>sampleP||(sampleP=(window.claude&&window.claude.use)?Promise.resolve(window.claude.use('sample')).catch(()=>null):Promise.resolve(null));
+setTimeout(getSample,0);
+function prompt(words,unknown,drawn){const names=[...nameMap().keys()].join(', ');
+  if(LANG==='en')return `You name pieces at the 'Little Anamo' workshop. Little folk hid several pictures inside one lump of blocks: an anamorphic sculpture that shows a different picture from each angle.
+Words given: ${words.join(', ')}
+${unknown.length?`Words with no picture: ${unknown.join(', ')}. For each, choose the closest picture name from this list.
+Picture names: ${names}`:''}
+Pictures in the piece: ${drawn.join(', ')||'(none yet)'}
+1) Give an English title of one to three words that captures the relationship between the words. Examples: child+old man → Life, cat+mouse → Natural Enemies, sun+moon → One Day. Do not just list the words.
+2) One short sentence (under 70 characters) the workshop foreman says to visitors.
+Answer JSON only: {"pick":{"word":"picture name"},"title":"title","line":"line"}`;
+  return `너는 '리틀 아나모' 공방의 작명가야. 소인들이 블록 한 덩어리 안에 여러 그림을 숨긴 아나모픽 조각을 만들었어. 보는 각도에 따라 다른 그림이 나타나.
+사용자가 준 낱말: ${words.join(', ')}
+${unknown.length?`그림 사전에 없는 낱말: ${unknown.join(', ')}. 낱말마다 아래 그림 이름 목록에서 뜻이 가장 가까운 것 하나를 골라.
+그림 이름 목록: ${names}`:''}
+조각에 담긴 그림: ${drawn.join(', ')||'(아직 없음)'}
+1) 낱말들 사이의 관계를 꿰뚫는 작품 제목을 한국어 한두 단어로 지어. 예: 아이+노인 → 인생, 고양이+쥐 → 천적, 해+달 → 하루. 낱말을 그대로 늘어놓지 마.
+2) 소인 반장이 관람객에게 건네는 해설 한 문장 (존댓말, 45자 이내).
+JSON만 답해: {"pick":{"낱말":"그림 이름"},"title":"제목","line":"해설"}`}
+async function askGemini(p){const k=store.get('sj.gkey');if(!k)throw new Error('no key');
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(store.get('sj.gmodel')||'gemini-2.5-flash')}:generateContent`,{method:'POST',signal:ctl.signal,
+      headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:p}]}],generationConfig:{responseMimeType:'application/json',temperature:.9}})});
+    if(!r.ok)throw new Error('gemini '+r.status);const j=await r.json();return JSON.parse(j.candidates[0].content.parts.map(x=>x.text||'').join(''))}finally{clearTimeout(t)}}
+async function askClaude(p){const s=await getSample();if(!s)throw new Error('no sample');return await s.json(p,{modelTier:'quick'})}
+async function askAI(p){for(const [f,n] of [[askGemini,'Gemini'],[askClaude,'Claude']]){try{const r=await f(p);if(r&&typeof r==='object'){r.src=n;return r}}catch(e){}}return null}
+const TT=[[['아이','어린이','아기','소년','소녀','꼬마'],['노인','할머니','할아버지','어르신'],'인생'],[['고양이'],['쥐','치즈'],'천적'],[['해','태양'],['달'],'하루'],
+  [['개','강아지'],['고양이'],'앙숙'],[['바다','배','물고기','닻'],['해적','선장'],'항해'],[['커피'],['직장인','회사원'],'월요일'],[['사랑','연인','하트'],['꽃','편지','반지'],'고백'],
+  [['꽃'],['할머니','할아버지'],'봄날'],[['씨앗','새싹'],['나무','꽃'],'자람'],[['알'],['닭','새'],'처음'],[['눈사람'],['해','불'],'이별'],[['열쇠'],['자물쇠','문','성'],'비밀'],
+  [['아이','아기'],['엄마','아빠','어머니','아버지'],'품'],[['돈','동전'],['직장인','회사원'],'월급날'],[['별','달'],['꿈','소녀'],'잠'],[['책'],['아이','학생'],'꿈'],[['시계','모래시계'],['노인','할머니','할아버지'],'세월']];
+const TT_EN={'인생':'Life','천적':'Natural Enemies','하루':'One Day','앙숙':'Old Rivals','항해':'Voyage','월요일':'Monday','고백':'Confession','봄날':'Spring Day','자람':'Growing Up','처음':'Beginning','이별':'Farewell','비밀':'Secret','품':'Embrace','월급날':'Payday','잠':'Sleep','꿈':'Dream','세월':'Time Flies'};
+const TTR=TT.map(([a,b,t])=>[new Set(a.map(lookup).filter(Boolean)),new Set(b.map(lookup).filter(Boolean)),t]);
+function localTitle(refs,n){for(const [a,b,t] of TTR)if(refs.some(r=>a.has(r))&&refs.some(r=>b.has(r)))return LANG==='en'?TT_EN[t]:t;
+  const G=n>2?L_().titles3:L_().titles;return G[hash(refs.join())%G.length]}
+
+// ---------- 흐름 ----------
+let items=[],words=[],titleRes=null,found=[],al=-1,peekTold=false,flash=0,cam=null,dragging=false,palI=0,rotDrag=null,rotTw=null,hintAt=0,dragEnd=-9;
+$('#wordForm').addEventListener('submit',e=>{e.preventDefault();submit()});
+function warn(s){const w=$('#askWarn');w.textContent=s;w.hidden=!s}
+// 메인 아래 버튼: 아무거나 · 아나모가 뭐예요? · 이용 안내 · 언어
+// 아무거나: 슬롯 릴이 돌다가 하나씩 멈춘다. 세 번에 한 번쯤은 물음표로 멈춰 무슨 낱말인지 숨긴다
+let mystery=null,rolling=false;const MYS=()=>mystery.map(()=>'?').join(' ');
+// 멈춘 릴은 그대로 보여 주고, 누르면 입력칸으로 돌아간다(물음표였으면 비우고)
+$('#slots').onclick=()=>{if(rolling)return;$('#slots').hidden=true;if(mystery){mystery=null;$('#wordIn').value='';$('#askSay').hidden=true}$('#wordIn').focus()};
+$('#wordIn').addEventListener('input',()=>{if(mystery){mystery=null;$('#askSay').hidden=true}});
+$('#randBtn').onclick=()=>{if(rolling||busy)return;const ws=randWords(),secret=Math.random()<1/3,box=$('#slots'),pool=POOL[LANG];warn('');mystery=null;$('#askSay').hidden=true;
+  const reels=ws.map(()=>{const r=document.createElement('div');r.className='reel spin';r.innerHTML='<span></span>';return r});box.replaceChildren(...reels);box.className='slots n'+ws.length;box.hidden=false;rolling=true;$('#randBtn').disabled=true;
+  const t0=performance.now(),stopAt=ws.map((w,i)=>(RM?0:520)+i*(RM?0:260)),done_=new Set();
+  const step=()=>{const t=performance.now()-t0;reels.forEach((r,i)=>{if(done_.has(i))return;
+      if(t>=stopAt[i]){done_.add(i);r.className='reel stop'+(secret?' q':'');r.firstChild.textContent=secret?'?':ws[i];tone(620+i*140,.16,.05)}
+      else r.firstChild.textContent=pick(pool)});
+    if(done_.size<ws.length){if(Math.random()<.5)tone(300+Math.random()*200,.03,.015);setTimeout(step,60);return}
+    setTimeout(()=>{rolling=false;$('#randBtn').disabled=false;
+      if(secret){mystery=ws;$('#wordIn').value=MYS();$('#askSay').textContent=T('mystery');$('#askSay').hidden=false}else $('#wordIn').value=ws.join(' ');
+      $('#go').focus()},RM?200:700)};
+  step()};
+const openOv=id=>{$('#'+id).hidden=false;$('#'+id).querySelector('[data-close]').focus()};
+$('#aboutBtn').onclick=()=>openOv('about');$('#infoBtn').onclick=()=>{aiStateText();openOv('info')};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>{$('#'+b.dataset.close).hidden=true};
+for(const id of ['about','info','gallery','opt'])$('#'+id).addEventListener('click',e=>{if(e.target.id===id)$('#'+id).hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const id of ['about','info','gallery','opt'])$('#'+id).hidden=true});
+function applyLang(){const U=L_().ui;document.documentElement.lang=LANG;document.title=LANG==='en'?'Little Anamo':'리틀 아나모';
+  for(const el of document.querySelectorAll('[data-t]'))el.textContent=T(el.dataset.t);
+  const im=$('#logoImg');if(im){im.src=LANG==='en'?'logo_en.webp':'logo_ko.webp';im.alt=document.title}$('#logoTxt').textContent=document.title;
+  for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',b.dataset.lang===LANG);$('#wordIn').placeholder=U.ph;$('#wordIn').setAttribute('aria-label',U.ph);$('#gKey').placeholder=U.aiKey;$('#gKey').setAttribute('aria-label',U.aiKey);
+  $('#aboutBody').innerHTML=U.aboutBody.map(p=>`<p>${p}</p>`).join('');
+  $('#infoBody').innerHTML=U.infoBody.map(([h,p])=>`<section><h3>${h}</h3><p>${p}</p></section>`).join('');
+  setDof(dofOn);aiStateText();if(typeof updTix==='function'&&window.MyPics)updTix();if(typeof setSpeed==='function')$('#spdBtn').textContent=T('speed',{k:mult});if(mode)$('#hint').textContent=T(mode==='shadow'?'hintShadow':'hint')}
+function setLang(l){LANG=l;store.set('la.lang',l);applyLang()}
+// 빠르기: 갤러리에서 다시 만들 때만 1→2→3배속 (처음 만들 땐 늘 같은 빠르기)
+function setSpeed(k){mult=k;const b=$('#spdBtn');b.textContent=T('speed',{k});b.setAttribute('aria-pressed',k>1);b.classList.toggle('fast',k>1)}
+$('#spdBtn').onclick=()=>{setSpeed(mult%3+1);tone(500+mult*160,.1,.04)};
+for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>setLang(b.dataset.lang);
+// 옵션: 언어 · 흐림 렌즈 · 소리
+function setSnd(v){sndOn=v;store.set('la.snd',v?'1':'0');for(const b of document.querySelectorAll('[data-snd]'))b.setAttribute('aria-pressed',(b.dataset.snd==='1')===v)}
+for(const b of document.querySelectorAll('[data-snd]'))b.onclick=()=>setSnd(b.dataset.snd==='1');setSnd(sndOn);
+$('#optBtn').onclick=()=>openOv('opt');applyLang();
+// 누름 반응: 버튼은 통 튀며 딸깍, 누른 자리에 알갱이·고리. 장면을 톡 누르면 고리만
+const FXC=['#f6a23a','#ffd27a','#a6dc7e','#9fd6f5','#cdb4f2','#ff8fab','#fff6e4'];
+function burst(x,y,n){const L=$('#fx');const r=document.createElement('div');r.className='fxr';r.style.left=x+'px';r.style.top=y+'px';L.append(r);setTimeout(()=>r.remove(),500);
+  if(RM)return;for(let i=0;i<n;i++){const d=document.createElement('div'),a=i/n*2*PI+rnd(-.3,.3),R_=rnd(26,52);d.className='fxp'+(i%3?'':' s');d.style.left=x+'px';d.style.top=y+'px';d.style.background=pick(FXC);
+    d.style.setProperty('--dx',(Math.cos(a)*R_).toFixed(1)+'px');d.style.setProperty('--dy',(Math.sin(a)*R_).toFixed(1)+'px');d.style.setProperty('--r',(rnd(-200,200)|0)+'deg');L.append(d);setTimeout(()=>d.remove(),600)}}
+addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');
+  if(b&&!b.disabled){burst(e.clientX,e.clientY,9);if(!RM){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}tone(b.classList.contains('main')?740:880,.07,.035);setTimeout(()=>tone(1320,.06,.02),45)}
+  else if(e.target===renderer.domElement)burst(e.clientX,e.clientY,0)},{capture:true});
+addEventListener('animationend',e=>{if(e.animationName==='pop')e.target.classList.remove('pop')});
+// ---------- 내 그림: 엔딩 3번마다 하나씩 직접 그리는 그림(draw.js 그림판 · mypics.js 저장) ----------
+// 게임 안에서는 CUSTOM에 'm'+id로 올려 두고 'u:m…' 그림으로 쓴다. 갤러리의 예전 작품(사진 넣기)도 다시 만들 수 있게 cutout은 남겨 둔다
+const CUSTOM=new Map();let cuN=0;
+function cutout(img){const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,k=Math.min(1,220/Math.max(iw,ih)),w=Math.max(8,Math.round(iw*k)),h=Math.max(8,Math.round(ih*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+  const id=g.getImageData(0,0,w,h),a=id.data,N=w*h,bg=new Uint8Array(N);let tr=0;for(let i=0;i<N;i++)if(a[i*4+3]<200)tr++;
+  if(tr>N*.04){for(let i=0;i<N;i++)bg[i]=a[i*4+3]<110?1:0}
+  else{// 투명한 곳이 없으면: 테두리 색을 배경으로 보고, 비슷한 색을 따라 안쪽으로 번져 지운다(그림 속 흰 곳은 남는다)
+    const df=(i,j)=>Math.abs(a[i*4]-a[j*4])+Math.abs(a[i*4+1]-a[j*4+1])+Math.abs(a[i*4+2]-a[j*4+2]);const border=[];
+    for(let x=0;x<w;x++)border.push(x,(h-1)*w+x);for(let y=0;y<h;y++)border.push(y*w,y*w+w-1);
+    const ch=k=>border.map(i=>a[i*4+k]).sort((p,q)=>p-q)[border.length>>1],ref=[ch(0),ch(1),ch(2)],dr=i=>Math.abs(a[i*4]-ref[0])+Math.abs(a[i*4+1]-ref[1])+Math.abs(a[i*4+2]-ref[2]);
+    const q=[];for(const i of border)if(!bg[i]&&dr(i)<70){bg[i]=1;q.push(i)}
+    while(q.length){const i=q.pop(),x=i%w,y=(i-x)/w;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&!bg[j]&&df(i,j)<34&&dr(j)<130){bg[j]=1;q.push(j)}}}
+  // 작은 티끌 덩어리는 버린다
+  const lab=new Int32Array(N).fill(-1),sizes=[];let fgN=0;
+  for(let s=0;s<N;s++){if(bg[s]||lab[s]>=0)continue;const L=sizes.length,st=[s];lab[s]=L;let n=0;
+    while(st.length){const i=st.pop(),x=i%w,y=(i-x)/w;n++;for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&!bg[j]&&lab[j]<0){lab[j]=L;st.push(j)}}sizes.push(n);fgN+=n}
+  const keep=sizes.map(n=>n>=Math.max(10,fgN*.01));let x0=w,x1=0,y0=h,y1=0,kept=0;
+  for(let i=0;i<N;i++){const on=!bg[i]&&keep[lab[i]];if(!on)a[i*4+3]=0;else{kept++;const x=i%w,y=(i-x)/w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
+  if(kept<N*.02){g.drawImage(img,0,0,w,h);x0=0;y0=0;x1=w-1;y1=h-1}else g.putImageData(id,0,0);// 지울 게 없어 보이면 통째로
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o}
+// 내 그림 → 점: 색칠은 그 색 그대로, 선은 바깥 테두리 + 안쪽의 뚜렷한 색 경계
+function customPts(ref,style,RES){const E=CUSTOM.get(ref.slice(2)),C=E.cv;let sc=RES/C.height;if(C.width*sc>RES*1.4)sc=RES*1.4/C.width;
+  const iw=Math.max(3,Math.round(C.width*sc)),ih=Math.max(3,Math.round(C.height*sc)),w=iw+8,h=ih+8;
+  // 내 그림의 선 레이어가 있으면: 선 조각은 그 선만 가늘게 줄여 쓴다(색칠 경계는 넣지 않음)
+  if(style!=='fill'&&E.line){cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,CS,CS);cx.imageSmoothingEnabled=true;cx.drawImage(E.line,4,4,iw,ih);
+    const a=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h),pts=[];for(let i=0;i<w*h;i++)g[i]=a[i*4+3]>90?1:0;
+    thin(g,w,h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(g[j*w+i])pts.push({x:i-w/2,y:h/2-j});if(pts.length>8)return {pts,w}}
+  cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,CS,CS);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(C,4,4,iw,ih);
+  const a=cx.getImageData(0,0,w,h).data,pts=[];
+  if(style==='fill'){for(let j=0;j<h;j++)for(let i=0;i<w;i++){const o=(j*w+i)*4;if(a[o+3]>110)pts.push({x:i-w/2,y:h/2-j,c:(a[o]<<16)|(a[o+1]<<8)|a[o+2]})}return {pts,w}}
+  const g=new Uint8Array(w*h),Lm=new Float32Array(w*h);for(let i=0;i<w*h;i++){g[i]=a[i*4+3]>110?1:0;Lm[i]=.3*a[i*4]+.59*a[i*4+1]+.11*a[i*4+2]}
+  const at=(r,c)=>r<0||c<0||r>=h||c>=w?0:g[r*w+c],L=(r,c)=>Lm[Math.min(h-1,Math.max(0,r))*w+Math.min(w-1,Math.max(0,c))];
+  const mag=new Float32Array(w*h);for(let r=0;r<h;r++)for(let c=0;c<w;c++){if(!g[r*w+c])continue;
+    const gx=L(r-1,c+1)+2*L(r,c+1)+L(r+1,c+1)-L(r-1,c-1)-2*L(r,c-1)-L(r+1,c-1),gy=L(r+1,c-1)+2*L(r+1,c)+L(r+1,c+1)-L(r-1,c-1)-2*L(r-1,c)-L(r-1,c+1);mag[r*w+c]=Math.hypot(gx,gy)}
+  let T_=220,e;for(let k=0;k<6;k++){e=new Uint8Array(w*h);let n=0;
+    for(let r=0;r<h;r++)for(let c=0;c<w;c++){const i=r*w+c;if(!g[i])continue;if(!(at(r-1,c)&&at(r+1,c)&&at(r,c-1)&&at(r,c+1))||mag[i]>T_){e[i]=1;n++}}
+    if(n<w*h*.14)break;T_*=1.35}
+  thin(e,w,h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(e[j*w+i])pts.push({x:i-w/2,y:h/2-j});return {pts,w}}
+function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>ok(im);im.onerror=no;im.src=src})}
+async function addCustom(src,name){
+  let cv;try{const im=await loadImg(src);cv=cutout(im);cv.getContext('2d').getImageData(0,0,1,1)}catch(e){return}
+  const id=String(++cuN),n=name||`${T('picDef')}${cuN}`;CUSTOM.set(id,{id,cv,name:n,legacy:true})}
+const dropLegacy=()=>{for(const [k,c] of CUSTOM)if(c.legacy)CUSTOM.delete(k)};
+function syncMine(){for(const [k,c] of CUSTOM)if(c.mine)CUSTOM.delete(k);for(const p of MyPics.list)CUSTOM.set('m'+p.id,{id:'m'+p.id,cv:p.cv,line:p.lineCv,name:p.word,mine:true});updTix()}
+function updTix(){const n=MyPics.tix(),b=$('#tixBadge');b.textContent=n;b.hidden=n<1;$('#picBtn').setAttribute('aria-label',n?T('myBtnN',{n}):T('myBtn'))}
+// 사전에 똑같은 낱말이 있는지(겹침 판정용): 비슷한 낱말까지 찾는 findRef와 달리 딱 그 낱말만
+function dictExact(w){if(LANG==='en'){const r=lookupEn(w);if(r)return r}const D=LEX.words;return D[w]||D[w.replace(STRIP,'')]||null}
+// 낱말 → 내 그림. 같은 낱말 그림이 여럿이거나 사전 그림과 섞기로 했으면 무작위로 하나
+function mineRef(t){let ms=MyPics.byWord(t);if(!ms.length){const s=t.replace(STRIP,'');if(s&&s!==t)ms=MyPics.byWord(s)}if(!ms.length)return null;
+  const pool=ms.map(p=>'u:m'+p.id);if(ms.some(p=>p.mix)){const d=dictExact(t)||findRef(t);if(d)pool.push(d)}return pick(pool)}
+function dictThumb(ref){const b=bbox(ref),S=150/Math.max(b.bw,b.bh,1e-3);drawPic(ref,S,90-b.cx*S,90-b.cy*S,'fill',{skin:SKINS[0],hair:HAIRS[0],cloth:CLOTH[0],tint:TINTS[0]},ref[0]==='p'?.7:3);
+  const c=document.createElement('canvas');c.width=c.height=180;c.getContext('2d').drawImage(cv,0,0,180,180,0,0,180,180);return c.toDataURL()}
+Draw.setup({T,maxLen:()=>LANG==='en'?10:5,dictRef:dictExact,dictThumb,toast:(s,ms)=>toast(s,ms),onChange:syncMine,onClose:()=>{if(!$('#ask').hidden)$('#wordIn').focus()}});
+MyPics.ready.then(syncMine);
+$('#picBtn').onclick=()=>Draw.openList();
+$('#drawNow').onclick=async()=>{await Draw.openEditor(null)};
+let busy=false,typed=[];
+async function submit(force,remake,fixed){
+  const raw=(mystery&&$('#wordIn').value===MYS()?mystery.join(' '):$('#wordIn').value).trim();if(busy||rolling)return;warn('');
+  if(!remake)dropLegacy();
+  const toks=[...new Set(raw.split(/[\s,.、·/+&]+/).map(t=>t.trim()).filter(Boolean))].slice(0,6),cus=[...CUSTOM.values()].filter(c=>c.legacy);
+  const okRef=r=>r&&(r[0]!=='u'||CUSTOM.has(r.slice(2)));
+  if(toks.length+cus.length<2){warn(T('need2'));return}
+  busy=true;tone(620,.2,.05);$('#go').disabled=true;$('#askSay').textContent=T('meeting');$('#askSay').hidden=false;
+  const fs=[...toks.map(t=>({word:t,ref:(fixed&&okRef(fixed[t])&&fixed[t])||mineRef(t)||findRef(t)})),...cus.map(c=>({word:c.name,ref:'u:'+c.id}))],unknown=fs.filter(f=>!f.ref).map(f=>f.word);
+  let ai=null;try{ai=await askAI(prompt(fs.map(f=>f.word),unknown,fs.filter(f=>f.ref).map(f=>nameOf(f.ref))))}catch(e){}
+  const NM=nameMap();if(ai&&ai.pick&&typeof ai.pick==='object')for(const f of fs){const nm=String(ai.pick[f.word]);if(!f.ref&&NM.has(nm)){f.ref=NM.get(nm);f.alias=true}}
+  const seen=new Set(),list=[];for(const f of fs)if(f.ref&&!seen.has(f.ref)){seen.add(f.ref);list.push(f)}
+  busy=false;$('#go').disabled=false;$('#askSay').hidden=true;
+  if(list.length<2){warn(T('notFound',{w:fs.filter(f=>!f.ref).map(f=>f.word).join(', ')||T('sameWords')}));return}
+  const miss=fs.filter(f=>!f.ref).map(f=>f.word);
+  words=fs.filter(f=>f.ref).map(f=>f.word);typed=toks;titleRes=ai&&ai.title?{title:String(ai.title).slice(0,LANG==='en'?28:14),line:String(ai.line||'').slice(0,LANG==='en'?110:90),src:ai.src}:{title:localTitle(list.map(f=>f.ref),list.length),line:'',src:'local'};
+  items=list;start(force||null,remake);
+  if(miss.length)setTimeout(()=>toast(T('missing',{w:miss.join(', ')}),3200),3000);
+}
+const MAXW=4;
+function start(prefer,remake){setSpeed(1);$('#spdBtn').hidden=!remake;
+  // 전시 방식: 바로 전과 같은 방식은 다시 나오지 않는다. 그림 셋이면 색 더미(세 방향)를 자주 고른다
+  const all=Object.keys(MODES).filter(m=>m!==lastMode),fills=FILLM.filter(m=>m!==lastMode);
+  const m=prefer&&MODES[prefer]?prefer:(items.length===3&&Math.random()<.7?pick(fills):pick(all));lastMode=m;setupMode(m);
+  const use=items.slice(0,MAXW),three=use.length===3&&MODES[m].kind==='fill';let groups=[[],[]];if(three)groups=use.map(it=>[it]);else use.forEach((it,i)=>groups[i%2].push(it));
+  for(const it of use)it.col={skin:pick(SKINS),hair:pick(HAIRS),cloth:pick(CLOTH),tint:pick(TINTS)};
+  M.groups=groups;M.vs=pickViews(m,three?3:2);const B=M.vs.map(viewBasis);
+  let cell=M.kind==='line'?.036:.042,sol;
+  if(three){cell=.05;sol=solve3(B,use,cell)}
+  else if(M.kind==='bead'){cell=.05;const P=groups.map(g=>groupPts(g.map(it=>it.ref),'line',58,g.map(it=>it.col)));sol=solveBeads(B[0],B[1],P[0],P[1],cell)}
+  else{const RES=M.kind==='line'?92:Math.round(2.5/cell),nA=new V3().crossVectors(B[0].d,B[1].d).normalize(),P=groups.map((g,k)=>groupPts(g.map(it=>it.ref),M.kind,RES,g.map(it=>it.col),[nA.dot(B[k].r),nA.dot(B[k].u)]));sol=solve(B[0],B[1],P[0],P[1],M.kind,cell)}
+  palI=(palI+1+(Math.random()*3|0))%PALS.length;placeAndBuild(sol.list,M.kind,cell,PALS[palI]);
+  found=M.vs.map(()=>false);al=-1;peekTold=false;
+  if(m==='shadow')turn.rotation.y=wrapA(M.vs[0].rot+rnd(.7,1.1)*(Math.random()<.5?-1:1));
+  $('#ask').hidden=true;$('#plaque').hidden=true;$('#newBtn').hidden=false;$('#hint').hidden=false;
+  built=reserved=0;building=true;done=false;lastTier=0;cheerUntil=0;capAt=0;
+  controls.target.copy(m==='shadow'?new V3(.3,M.center.y-.1,-1.6):M.center);home=controls.target.clone();
+  goTo(m==='shadow'?1.18:1.1,m==='shadow'?.62:rnd(-PI,PI),-1);
+  for(const m of heap)m.material.color.setHex(pieces[Math.random()*pieces.length|0].c);resetWorkers('toPile');
+  if(items.length>use.length)toast(T('tooMany',{k:use.length}),2800);lastFind=performance.now()/1000;chatAt=lastFind;
+  setTimeout(()=>say(anyone(),S(three?'start3':'start'),2600,true),600);
+}
+function picSvg(ref){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('aria-hidden','true');
+  const mk=(d,t)=>{const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);if(t)p.setAttribute('transform',t);s.append(p);return p};
+  if(ref[0]==='p'){s.setAttribute('viewBox','250 150 640 720');s.classList.add('p');for(const [x,y,sx,sy,d,k] of LEX.peeps[ref.slice(2)])if(k==='o')mk(d,`translate(${x} ${y}) scale(${sx} ${sy})`)}
+  else{s.setAttribute('viewBox','0 0 24 24');s.classList.add('i');for(const d of LEX.icons[ref.slice(2)].split('|'))mk(d)}return s}
+// 완성: 소인들이 작품 둘레에 고르게 퍼져 서서 구경한다
+function finish(){building=false;setSpeed(1);$('#spdBtn').hidden=true;done=true;lastFind=performance.now()/1000;murmurAt=lastFind;al=-1;
+  const a0=rnd(0,2*PI);workers.forEach((w,i)=>{const u=w.userData,a=a0+i/NW*2*PI+rnd(-.12,.12),r=siteR+rnd(.15,.75);u.home=new V3(Math.sin(a)*r,0,Math.cos(a)*r);
+    u.st='idle';u.batch=null;u.carry.visible=false;u.tgt=u.home.clone();u.wait=rnd(0,.6);u.hop=.8});
+  say(anyone(),S(mode==='shadow'?'doneShadow':mode==='kinetic'?'doneKinetic':'done'),3600,true);
+  setTimeout(()=>sayMany(SL('after'),2,2200),900)}
+function reveal(k){const now=performance.now()/1000;found[k]=true;lastFind=now;murmurAt=now+2;chime(k);flash=now;cheerUntil=now+2.6;
+  const gw=M.groups[k].map(it=>it.word),n=gw.length>1?(LANG==='en'?`${gw[0]} and ${gw[1]}`:`${gw[0]}${josa(gw[0],'과','와')} ${gw[1]}`):gw[0];bigText(T('seen',{n}));
+  sayMany([...SL('cheer'),...SL('foundN',{n})],7,2400);
+  if(found.every(Boolean)){const t=titleRes;$('#title').textContent=LANG==='en'?`“${t.title}”`:`「${t.title}」`;$('#line').textContent=t.line||T('allIn',{w:words.join(', ')});
+    $('#saved').hidden=true;const en=MyPics.addEnding();updTix();$('#tixNote').textContent=en.gained?T('tixGot'):T('tixProg',{k:en.left});$('#tixNote').hidden=false;$('#drawNowRow').hidden=!en.gained;
+    setTimeout(()=>{$('#plaque').hidden=false;if(en.gained){bigText(T('tixGotBig'));tone(880,.3,.06);setTimeout(()=>tone(1320,.4,.06),160)}$('#hint').hidden=true;say(anyone(),S('title',{t:t.title}),3200,true)},1700);capAt=now+1.25}
+  else setTimeout(()=>sayMany(SL('more'),2,2600),2600)}
+const curSph=()=>new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+function goTo(ph,th,k){const s=curSph();cam={th0:s.theta,ph0:s.phi,th1:s.theta+wrapA(th-s.theta),ph1:ph,s:performance.now()/1000-(RM?9:0),k}}
+function goView(k){const v=M.vs[k];if(v.rot!==undefined){rotTw={a:turn.rotation.y,b:turn.rotation.y+wrapA(v.rot-turn.rotation.y),s:performance.now()/1000-(RM?9:0),k};return}goTo(PI/2-v.el,v.th,k)}
+function clearSculpt(){shDirty=true;for(const g in meshes)meshes[g].dispose();if(threads){threads.geometry.dispose();threads.material.dispose()}turn.clear();meshes={};threads=null;pieces=[];pops=[];
+  for(const f of flies){f.m.visible=false;flyPool.push(f.m)}flies=[];resetWorkers('idle')}
+function leave(){setSpeed(1);$('#spdBtn').hidden=true;$('#slots').hidden=true;mystery=null;$('#askSay').hidden=true;clearSculpt();props.clear();done=building=false;$('#plaque').hidden=true;$('#newBtn').hidden=true;$('#hint').hidden=true;$('#ask').hidden=false;for(const b of bubs.splice(0)){b.el.remove();b.w.userData.bub=null}}
+$('#again').onclick=$('#newBtn').onclick=()=>{leave();$('#wordIn').select()};
+$('#remix').onclick=()=>{clearSculpt();$('#plaque').hidden=true;lastMode=mode;start(null)};
+$('#tour').onclick=()=>goView((al+1)%M.vs.length);
+function nowAll(){if(!building)return;const now=performance.now()/1000;
+    for(const w of workers){const u=w.userData;if(u.batch){popRange(u.batch[0],u.batch[1],now,.002);u.batch=null;u.carry.visible=false}if(u.st==='toSite')u.st='toPile'}
+  const [a,b]=reserve(pieces.length);popRange(a,b,now,1.4/Math.max(1,b-a))}
+controls.addEventListener('start',()=>{dragging=true;cam=null;if(mode!=='shadow')al=-1});controls.addEventListener('end',()=>{dragging=false;dragEnd=performance.now()/1000});
+let down=null;const cvs=renderer.domElement;
+// 그림자 조각: 조각(돌림판)을 잡고 끌면 조각이 돌고, 빈 곳을 끌면 카메라가 돈다. 컨트롤보다 먼저 받으려고 capture
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+cvs.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};
+  if(mode==='shadow'&&pieces.length&&e.isPrimary&&e.button===0&&grabs.length){const r=cvs.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(ndc,camera);if(ray.intersectObjects(grabs,false).length){rotDrag={x:e.clientX,r:turn.rotation.y};rotTw=null;al=-1;dragging=true;controls.enabled=false}}},{capture:true});
+addEventListener('pointermove',e=>{if(rotDrag)turn.rotation.y=rotDrag.r+(e.clientX-rotDrag.x)*.008});
+addEventListener('pointerup',e=>{if(rotDrag){rotDrag=null;dragging=false;dragEnd=performance.now()/1000;controls.enabled=true}if(!down||!building||e.target!==cvs){down=null;return}const m=Math.hypot(e.clientX-down.x,e.clientY-down.y);
+  if(m<6&&performance.now()-down.t<350){const [a,b]=reserve(Math.max(8,Math.ceil(pieces.length/120)));popRange(a,b,performance.now()/1000,.02);tone(880,.12,.04);say(anyone(),S('thanks'),1200)}down=null});
+window.__test={cpts:(id,style,line)=>{const E=CUSTOM.get('m'+id),keep=E.line;if(!line)E.line=null;const r=customPts('u:m'+id,style,92).pts.length;E.line=keep;return r},items:()=>items.map(i=>[i.word,i.ref]),gal:galLoad,mine:()=>MyPics,draw:()=>Draw,now:nowAll,lang:setLang,rand:randWords,make:async(w,m)=>{$('#wordIn').value=w;await submit(m)},goView,state:()=>({found,n:pieces.length,done,mode,vs:M&&M.vs,groups:M&&M.groups&&M.groups.map(g=>g.map(i=>i.word)),title:titleRes}),
+  look:(el,th)=>{cam=null;camera.position.copy(sph(PI/2-el,th));controls.update()},dof:setDof,cam:()=>[+camera.position.y.toFixed(2),+controls.target.y.toFixed(2),+curSph().phi.toFixed(2)],ws:()=>({w:workers.map(w=>{const u=w.userData;return [u.st,+u.wait.toFixed(2),!!u.batch]}),reserved,built}),
+  peek:(x,y,z,zm)=>{const o=camera.position.clone().sub(controls.target);controls.target.set(x,y,z);home.copy(controls.target);camera.position.copy(controls.target).add(o);camera.zoom=zm;camera.updateProjectionMatrix();controls.update()}};
+
+// ---------- 매 프레임 ----------
+function resize(){const w=stage.clientWidth,h=stage.clientHeight,a=w/h,fh=a<1?FH/a*.95:FH;renderer.setSize(w,h,false);
+  camera.left=-fh*a;camera.right=fh*a;camera.top=fh;camera.bottom=-fh;camera.updateProjectionMatrix();
+  const pr=renderer.getPixelRatio();rt.setSize(Math.round(w*pr),Math.round(h*pr));dofMat.uniforms.px.value.set(1/(w*pr),1/(h*pr));dofMat.uniforms.maxR.value=6*pr}
+new ResizeObserver(resize).observe(stage);resize();
+controls.target.set(0,1.6,0);camera.position.copy(sph(1.12,.78));controls.update();
+const camDir=new V3();
+function viewDist(k){const v=M.vs[k];if(v.rot!==undefined)return Math.abs(wrapA(turn.rotation.y-v.rot))*1.3;camera.getWorldDirection(camDir);return camDir.angleTo(dirOf(v.el,v.th))}
+function hintFor(k){const v=M.vs[k],s=curSph(),el=PI/2-s.phi,de=v.el-el,dt=wrapA(v.th-s.theta),Q=L_().say;
+  const up=de>.15?Q.hintUp:de<-.15?Q.hintDown:Q.hintSame;
+  const turnS=Math.abs(dt)<.2?Q.hintTurn[1]:tpl(Q.hintTurn[0],{d:Math.round(Math.abs(dt)*180/PI),lr:dt>0?Q.right:Q.left});
+  return LANG==='en'?`${turnS[0].toUpperCase()+turnS.slice(1)}, ${up}.`:`${turnS}, ${up} ${Q.hintEnd}`}
+let last=performance.now()/1000,hvPrev=-1;const pf={t:0,n:0,s:last,good:0};
+// 자석: 거의 맞춘 채 손을 떼면 2.5초 동안 가장 가까운 '못 찾은' 그림 쪽으로 살살 끌어당긴다(가까울수록 세게)
+const MAG=.5;
+function magnet(dist,want,now,D){if(!done||dragging||cam||rotTw||rotDrag||al>=0||!want.length||now-dragEnd>2.5)return;
+  const k=want.reduce((a,b)=>dist[a]<dist[b]?a:b),d=dist[k];if(d>=MAG||d<.17)return;const f=Math.min(1,D*(1.2+3*(1-d/MAG))),v=M.vs[k];
+  if(v.rot!==undefined){turn.rotation.y+=wrapA(v.rot-turn.rotation.y)*f;return}
+  const s=curSph();camera.position.copy(sph(s.phi+(PI/2-v.el-s.phi)*f,s.theta+wrapA(v.th-s.theta)*f))}
+// 구슬 비: 시점이 각 그림 자리에 가까울수록 실 길이가 그 그림 높이로 바뀐다
+const bw=[0,0];
+function beads(dist,D){if(mode!=='kinetic'||!pieces.length)return;let sw=1e-3;for(let k=0;k<2;k++){bw[k]=Math.exp(-((dist[k]/.32)**2));sw+=bw[k]}
+  const f=Math.min(1,D*5),pos=threads&&threads.geometry.attributes.position;let moved=0;const tm={};
+  for(let i=0;i<pieces.length;i++){const pc=pieces[i],ys=pc.ys,tgt=(bw[0]*ys[0]+bw[1]*ys[1]+1e-3*(ys[0]+ys[1])/2)/sw,dy=(tgt-pc.p.y)*f;if(Math.abs(dy)<1e-4)continue;
+    pc.p.y+=dy;moved++;if(!pc.on)continue;dummy.position.copy(pc.p);dummy.quaternion.copy(pc.q);dummy.scale.copy(pc.sc);dummy.updateMatrix();meshes[pc.g].setMatrixAt(pc.i,dummy.matrix);tm[pc.g]=1;
+    if(pos)pos.setY(i*2+1,endY(pc))}
+  if(moved){for(const g in tm)meshes[g].instanceMatrix.needsUpdate=true;if(pos)pos.needsUpdate=true;shDirty=true}}
+// 화면 해상도 자동 조절: 1.2초 평균 프레임이 느리면 한 단계 내리고, 계속 넉넉하면 올린다
+function adapt(raw,now){pf.t+=raw;pf.n++;if(now-pf.s<1.2)return;const avg=pf.t/pf.n;pf.t=pf.n=0;pf.s=now;
+  if(avg>.026&&prI<PRS.length-1){prI++;pf.good=0;renderer.setPixelRatio(PRS[prI]);resize()}
+  else if(avg<.0185){if(++pf.good>=4&&prI>0){prI--;pf.good=0;renderer.setPixelRatio(PRS[prI]);resize()}}else pf.good=0}
+function tick(){requestAnimationFrame(tick);if(document.hidden){last=performance.now()/1000;return}
+  const now=performance.now()/1000,raw=now-last,D=Math.min(.05,raw);last=now;adapt(raw,now);
+  const wd=D*mult;
+  {const hv=building&&pieces.length?Math.max(4,Math.ceil(heap.length*(1-reserved/pieces.length))):heap.length;if(hv!==hvPrev){hvPrev=hv;heap.forEach((m,i)=>m.visible=i<hv);shDirty=true}}
+  for(const w of workers){const u=w.userData,p=w.position;u.ph+=wd*12;u.walk=false;
+    if(u.wait>0)u.wait-=u.st==='idle'?D:wd;
+    else{const to=u.tgt.clone().sub(p);to.y=0;const dist=to.length(),spd=u.st==='idle'?(u.home&&dist>.6?.9:.35):1.05;
+      if(dist>.05){to.normalize();avoid(p,to,u.tgt);p.addScaledVector(to,Math.min(dist,spd*(u.st==='idle'?D:wd)));u.face.copy(to);u.walk=true}
+      else if(u.st==='idle'){if(u.home){u.tgt=u.home.clone().add(new V3(rnd(-.25,.25),0,rnd(-.25,.25)));u.wait=rnd(2,5);if(p.x*p.x+p.z*p.z>1e-4)u.face.set(-p.x,0,-p.z).normalize()}
+        else{u.tgt=nearPile().add(new V3(rnd(-1,.6),0,rnd(-.6,1.2)));u.wait=rnd(1,3)}}
+      else if(u.st==='toPile'){if(building&&pickUp(w)){u.wait=.3;u.st='toSite';u.tgt=nearSite()}else{u.st='idle';u.tgt=nearPile()}}
+      else if(u.st==='toSite'){if(u.batch)launch(w,now);u.wait=.25;u.st=building&&reserved<pieces.length?'toPile':'idle';u.tgt=u.st==='toPile'?nearPile():p.clone()}}
+    // 서로 겹치지 않게, 받침대 안으로 들어가지 않게
+    for(const o of workers){if(o===w)continue;const dx=p.x-o.position.x,dz=p.z-o.position.z,d2=dx*dx+dz*dz;if(d2<.1225&&d2>1e-6){const d=Math.sqrt(d2),k=(.35-d)*.35;p.x+=dx/d*k;p.z+=dz/d*k}}
+    {const r=Math.hypot(p.x,p.z);if(obsR>0&&r<obsR&&r>1e-4){p.x*=obsR/r;p.z*=obsR/r}}
+    const gy=groundY(p.x,p.z);
+    if(cheerUntil>now&&u.hop<=0&&!RM)u.hop=.8;
+    p.y=gy+(u.walk&&!RM?Math.abs(Math.sin(u.ph))*.02:0)+(u.hop>0?Math.sin((1-u.hop/.8)*PI*2)**2*.18:0);u.hop=Math.max(0,u.hop-D);w.children[2].position.y=gy-p.y+.012;drawWorker(w,now)}
+  for(let i=flies.length-1;i>=0;i--){const f=flies[i],e=(now-f.t)*mult/f.dur;
+    if(e>=1){f.m.visible=false;flyPool.push(f.m);flies.splice(i,1);popRange(f.a,f.b,now,.03);continue}
+    f.m.position.lerpVectors(f.p0,f.p1,e);f.m.position.y+=4*f.h*e*(1-e);f.m.rotation.set(e*6,f.ry+e*4,0)}
+  if(pops.length&&pieces.length){const pos=threads&&threads.geometry.attributes.position,touched=new Set();
+    for(let i=pops.length-1;i>=0;i--){const q=pops[i],e=(now-q.t)/.35,pc=pieces[q.i];
+      dummy.position.copy(pc.p);dummy.quaternion.copy(pc.q);dummy.scale.copy(pc.sc).multiplyScalar(e<=0?0:e>=1?1:back3(e));dummy.updateMatrix();meshes[pc.g].setMatrixAt(pc.i,dummy.matrix);touched.add(pc.g);
+      if(pos&&e>0)pos.setY(q.i*2+1,anchorY+(endY(pc)-anchorY)*Math.min(1,e));if(e>=1){pc.on=true;pops.splice(i,1)}}
+    for(const g of touched)meshes[g].instanceMatrix.needsUpdate=true;if(pos)pos.needsUpdate=true;shDirty=true}
+  if(building){if(now-chatAt>3.2){chatAt=now;const pc=built/pieces.length,ph=pc<.35?0:pc<.8?1:2;say(anyone(),S('build'+ph),2600)}
+    if(built>=pieces.length&&!pops.length&&!flies.length)finish()}
+  const arrive=k=>{al=k;if(k<0)return;if(done&&!found[k])reveal(k);else if(!done&&!peekTold){peekTold=true;say(anyone(),S('peek'),2600,true)}};
+  if(cam){const e=Math.min(1,(now-cam.s)/1.2),s=e*e*(3-2*e);camera.position.copy(sph(cam.ph0+(cam.ph1-cam.ph0)*s,cam.th0+(cam.th1-cam.th0)*s));
+    if(e>=1){const k=cam.k;cam=null;arrive(k)}}
+  if(rotTw){const e=Math.min(1,(now-rotTw.s)/.9),s=e*e*(3-2*e);turn.rotation.y=rotTw.a+(rotTw.b-rotTw.a)*s;if(e>=1){const k=rotTw.k;rotTw=null;arrive(k)}}
+  const live=pieces.length&&M&&M.vs,dist0=live?M.vs.map((v,k)=>viewDist(k)):null,want0=live?M.vs.map((v,k)=>k).filter(k=>!found[k]):[];
+  if(live){magnet(dist0,want0,now,D);beads(dist0,D)}
+  controls.update();
+  {const off=controls.target.clone().sub(home),L=off.length(),lim=2.6;if(L>lim){off.multiplyScalar((L-lim)/L);controls.target.sub(off);camera.position.sub(off)}
+   // 중심점은 바닥 위에, 카메라는 늘 바닥보다 높게(바닥 밑으로 파고들지 않게)
+   const ty=THREE.MathUtils.clamp(controls.target.y,.15,4.5)-controls.target.y;if(ty){controls.target.y+=ty;camera.position.y+=ty}
+   if(camera.position.y<.6){const d=.6-camera.position.y;camera.position.y+=d;controls.target.y+=d}}
+  if(live){const dist=M.vs.map((v,k)=>viewDist(k));
+    if(!dragging&&!cam&&!rotTw&&al<0){let k=0;dist.forEach((d,i)=>{if(d<dist[k])k=i});if(dist[k]<.17)goView(k)}
+    const ks=M.vs.map((v,k)=>k),want=ks.filter(k=>!found[k]),dd=Math.min(...(want.length?want:ks).map(k=>dist[k])),f=Math.max(0,1-dd/.9);
+    if(done&&want.length){const tier=f>.82?3:f>.6?2:f>.35?1:0;
+      if(tier>lastTier&&now-reactAt>1.1){reactAt=now;say(anyone(),S('react'+tier),1800)}
+      else if(lastTier>=2&&tier===0&&now-reactAt>1.5){reactAt=now;say(anyone(),S('miss'),1800)}
+      lastTier=tier;
+      if(found.some(Boolean)&&now-murmurAt>7){murmurAt=now;sayMany(SL(mode==='shadow'?'murmurShadow':mode==='kinetic'?'murmurKinetic':'murmur'),2,2600)}
+      else if(!found.some(Boolean)&&now-lastFind>12&&now-chatAt>8){chatAt=now;say(anyone(),S('idle'),2400)}
+      if(now-lastFind>30&&now-hintAt>12){hintAt=now;const k=want.reduce((a,b)=>dist[a]<dist[b]?a:b);
+        say(anyone(),mode==='shadow'?S('hintShadow'):hintFor(k),4200,true)}}}
+  if(flash>0){const f=Math.max(0,1-(now-flash)/1.1);for(const k in mats)mats[k].emissive.setRGB(f*.45,f*.36,f*.14);if(!f)flash=0}
+  // 초점: 조각 가운데까지의 거리
+  if(M&&M.center){camera.getWorldDirection(camDir);const fc=mode==='shadow'?new V3(0,M.center.y,-1.6):M.center;dofMat.uniforms.focus.value=fc.clone().sub(camera.position).dot(camDir);dofMat.uniforms.range.value=mode==='shadow'?2.8:Math.max(1.1,(M.size||2.6)*.55)}
+  else dofMat.uniforms.focus.value=R;
+  // 그림자 지도: 돌림판이 돌면 바로, 짓는 중에는 0.1초에 한 번만 다시 그린다(카메라만 움직일 땐 안 그림)
+  if(turn.rotation.y!==lastTurn){lastTurn=turn.rotation.y;shDirty=true;shAt=-9}
+  if(shDirty&&now-shAt>(building?.1:0)){renderer.shadowMap.needsUpdate=true;shDirty=false;shAt=now}
+  if(dofOn){renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(quadScene,quadCam)}
+  else renderer.render(scene,camera);
+  updBubbles(now);
+  if(capAt&&now>capAt){capAt=0;try{const c=document.createElement('canvas'),src=renderer.domElement;c.width=360;c.height=240;const sw=src.width,sh=src.height,r=Math.min(sw/360,sh/240);
+    c.getContext('2d').drawImage(src,(sw-360*r)/2,(sh-240*r)/2,360*r,240*r,0,0,360,240);galSave(c.toDataURL('image/jpeg',.78))}catch(e){}}}
+tick();
+</script>
+</body>
+</html>
