@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "신키우기",
+    desc: "세계 신화 속 신 38명이 시대를 거슬러 싸우는 3D 배틀 게임이다. 스토리 모드에서 그림자에 갇힌 신을 하나씩 깨우고 마을을 돌보며, 배틀 모드에서는 컴퓨터나 친구들과 온라인으로 겨룬다.",
+    tags: "threejs, 3d, mythology, gods, story, battle, online, games",
+    category: "games",
+    link: "./vibe-apps/god-grow/arena.html",
+    image: "img/god-grow.png",
+  },
+
+  {
     title: "리틀 아나모",
     desc: "낱말 두세 개를 주면 소인들이 블록 한 덩어리에 그림을 몰래 숨겨 짓는 아나모픽 조각 게임이다. 조각을 돌려 그림이 맞춰지는 자리를 찾는다.",
     tags: "anamorphic, sculpture, threejs, 3d, words, puzzle, kids, games",
