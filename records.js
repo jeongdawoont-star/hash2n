@@ -37,7 +37,7 @@ export const RECORDS = [
     tags: "threejs, 3d, mythology, gods, story, battle, online, games",
     category: "games",
     link: "./vibe-apps/god-grow/arena.html",
-    image: "img/god-grow.png",
+    image: "img-re/god-grow.avif",
   },
 
   {
@@ -46,7 +46,7 @@ export const RECORDS = [
     tags: "anamorphic, sculpture, threejs, 3d, words, puzzle, kids, games",
     category: "games",
     link: "./vibe-apps/little-anamo/",
-    image: "img/little-anamo.png",
+    image: "img-re/little-anamo.avif",
   },
 
   {
