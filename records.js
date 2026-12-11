@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "이세계에 왔더니 마왕군 참모가 되어있었다",
+    desc: "앞으로만 걷는 마왕군 졸개에게 굴착·다리·자폭 같은 역할을 붙여 용사의 진지를 함락시키는 3D 도트 공성 퍼즐이다. 누르는 동안 어느 졸개에게 무엇이 들어갈지 미리 보여 주고, 폭발 흔들림과 연쇄 폭발 연출로 손맛을 살렸다.",
+    tags: "godot, puzzle, lemmings-like, pixel-art, 3d, strategy, touch, games",
+    category: "games",
+    link: "./vibe-apps/maou-sanbou/",
+    image: "img/maou-sanbou.png",
+  },
+
+  {
     title: "한국사에 환생했더니 무한 레벨업",
     desc: "5학년 2학기 사회 역사를 선사 시대부터 광복과 6·25까지 아홉 시대로 걷는 도트 액션 게임이다. 깜깜이를 물리치며 퀴즈를 풀고 유물을 모으며, 쓰러지면 환생해 더 강해진다.",
     tags: "pixel-art, history, korean-history, quiz, roguelike, rpg, social-studies, grade5, games",
