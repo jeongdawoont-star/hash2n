@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "한국사에 환생했더니 무한 레벨업",
+    desc: "5학년 2학기 사회 역사를 선사 시대부터 광복과 6·25까지 아홉 시대로 걷는 도트 액션 게임이다. 깜깜이를 물리치며 퀴즈를 풀고 유물을 모으며, 쓰러지면 환생해 더 강해진다.",
+    tags: "pixel-art, history, korean-history, quiz, roguelike, rpg, social-studies, grade5, games",
+    category: "games",
+    link: "./vibe-apps/history-rebirth/",
+    image: "img/history-rebirth.png",
+  },
+
+  {
     title: "모닥불 마을",
     desc: "친구들과 도트 섬에 모여 사는 마을 게임이다. 무덤가의 지하무덤에 내려가면 갈 때마다 새로 짜이는 던전에서 친구 캐릭터의 그림자와 겨루고, 키운 능력치는 숲 사냥에도 이어진다.",
     tags: "pixel-art, village, dungeon, roguelike, rpg, friends, online, games",
