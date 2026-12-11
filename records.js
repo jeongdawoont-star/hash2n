@@ -37,7 +37,7 @@ export const RECORDS = [
     tags: "pixel-art, history, korean-history, quiz, roguelike, rpg, social-studies, grade5, games",
     category: "games",
     link: "./vibe-apps/history-rebirth/",
-    image: "img/history-rebirth.png",
+    image: "img-re/history-rebirth.avif",
   },
 
   {
@@ -46,7 +46,7 @@ export const RECORDS = [
     tags: "pixel-art, village, dungeon, roguelike, rpg, friends, online, games",
     category: "games",
     link: "https://modakbul-village.web.app/proto/f/",
-    image: "img/modakbul-village.png",
+    image: "img-re/modakbul-village.avif",
   },
 
   {
