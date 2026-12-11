@@ -42,7 +42,7 @@ export const RECORDS = [
 
   {
     title: "한국사에 환생했더니 무한 레벨업",
-    desc: "5학년 2학기 사회 역사를 선사 시대부터 광복과 6·25까지 아홉 시대로 걷는 도트 액션 게임이다. 깜깜이를 물리치며 퀴즈를 풀고 유물을 모으며, 쓰러지면 환생해 더 강해진다.",
+    desc: "5학년 2학기 사회 역사를 선사 시대부터 광복과 6·25까지 아홉 시대로 걷는 도트 액션 게임이다. 깜깜이를 물리치며 퀴즈를 풀고 유물을 모으며, 쓰러지면 환생해 더 강해진다. 4단 콤보와 필살기, 경험치를 거는 유물 슬롯이 있다.",
     tags: "pixel-art, history, korean-history, quiz, roguelike, rpg, social-studies, grade5, games",
     category: "games",
     link: "./vibe-apps/history-rebirth/",

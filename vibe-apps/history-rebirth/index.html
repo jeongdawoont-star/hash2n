@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#120f2a">
 <title>한국사에 환생했더니 무한 레벨업</title>
-<meta name="claude:search" content="초등 5학년 2학기 사회 한국사를 선사부터 광복·6·25까지 아홉 시대로 복습하는 도트 액션 RPG예요. 깜깜이를 물리치며 문제를 풀고 낱말을 모으고 유물을 복원하며 환생할수록 강해져요. 픽셀 그림의 탑다운 전투 화면이며, 자동 재생으로 플레이 흐름을 볼 수 있어요.">
+<meta name="claude:search" content="초등 5학년 2학기 사회 한국사를 선사부터 광복·6·25까지 아홉 시대로 복습하는 도트 액션 RPG예요. 깜깜이를 물리치며 문제를 풀고 낱말을 모으고 유물을 복원하며 환생할수록 강해져요. 픽셀 그림의 탑다운 전투 화면이며, 4단 콤보와 필살기, 유물 슬롯이 있어요.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -19,38 +19,49 @@ html,body{margin:0;height:100%;background:#120f2a;overflow:hidden;font-family:Ga
 .btn.on{transform:translateY(4px);box-shadow:0 1px 0 #2b2140}
 #bA{right:28px;bottom:34px;width:86px;height:86px;background:#ffd24a}
 #bB{right:128px;bottom:22px;width:60px;height:60px;background:#8fd4ff;font-size:13px}
+#bC{right:40px;bottom:136px;width:62px;height:62px;background:#b9a6e0;font-size:13px;opacity:.75}
+#bC.ready{background:#ffd24a;opacity:1;animation:ultpulse .5s infinite alternate}
+@keyframes ultpulse{to{box-shadow:0 5px 0 #2b2140,0 0 0 6px rgba(255,210,74,.6)}}
 body.playing.touch .btn{display:flex}
 #banner{position:fixed;left:50%;top:30%;transform:translate(-50%,0);width:min(92vw,640px);text-align:center;pointer-events:none;opacity:0}
 #banner b{display:block;font-size:min(6vw,34px);color:#fff6d0;text-shadow:0 3px 0 #2b2140,3px 0 0 #2b2140,-3px 0 0 #2b2140,0 -3px 0 #2b2140}
-#banner span{display:inline-block;max-width:100%;margin-top:6px;font-size:max(12px,min(3vw,15px));line-height:1.5;background:#2b2140;padding:4px 10px;border-radius:4px}
+#banner span{display:inline-block;max-width:min(100%,30em);margin-top:6px;font-size:max(12px,min(3vw,15px));line-height:1.5;background:#2b2140;padding:4px 10px;text-wrap:balance}
 #banner.show{animation:ban 2.2s ease-out forwards}
 @keyframes ban{0%{opacity:0;transform:translate(-50%,-14px) scale(1.5)}12%{opacity:1;transform:translate(-50%,0) scale(.94)}20%{transform:translate(-50%,0) scale(1.03)}26%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0}}
 /* 문제 창 */
 #modal,#screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10;background:rgba(18,15,42,.6)}
-#screen{z-index:20;background:#1d1838}
+#screen{z-index:20;background:#120f2a;overflow:hidden}
+#screen::before{content:'';position:absolute;inset:-12px;background:var(--bg) center/cover;filter:blur(2px) brightness(.42) saturate(.85)}
+#screen::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(18,15,42,0) 45%,rgba(18,15,42,.75) 100%)}
+#screen>*:not(.tart):not(.tlogo){position:relative;z-index:1}
+#screen.title::before,#screen.title::after{display:none}
+#screen.dark::before{filter:blur(2px) brightness(.3) saturate(.6) hue-rotate(20deg)}
 #screen.scr~#modal,body #modal.top{z-index:30}
-#screen.dark{background:radial-gradient(#3a2f6a,#120f2a)}
-.qbox,.panel{background:#fff6d0;color:#2b2140;border:4px solid #2b2140;border-radius:14px;box-shadow:0 8px 0 #2b2140;padding:16px 18px;width:min(92vw,620px);max-height:92vh;overflow:auto;text-align:center}
-.qbox.boss{background:#e9dcff;border-color:#3a2f52}
+
+.qbox,.panel{background:#fff6d0;color:#2b2140;border:0;border-radius:0;box-shadow:inset 0 -4px 0 #ead9a8,inset 0 4px 0 #fffbea,0 0 0 3px #2b2140,0 0 0 7px #c98f52,0 0 0 10px #2b2140,0 14px 0 10px rgba(10,8,24,.45);padding:18px 20px;width:min(86vw,620px);max-height:86vh;overflow:auto;text-align:center;margin:14px}
+.qbox.boss{background:#e9dcff;box-shadow:inset 0 -4px 0 #cdb9f0,inset 0 4px 0 #f6f0ff,0 0 0 3px #2b2140,0 0 0 7px #8f6cc4,0 0 0 10px #2b2140,0 14px 0 10px rgba(10,8,24,.45)}
 .qbox.boss .qtag{background:#3a2f52}
-.qtag{display:inline-block;background:#5b4680;color:#fff6d0;padding:3px 10px;border-radius:20px;font-size:12px}
+.qtag{display:inline-block;background:#5b4680;color:#fff6d0;padding:3px 10px;font-size:12px;box-shadow:0 0 0 2px #2b2140}
 .qt{margin-left:8px;background:#ffd24a;color:#2b2140;padding:0 7px;border-radius:10px}
 .qt.hurry{background:#ff5a7a;color:#fff;animation:pulse .5s infinite}
 @keyframes pulse{50%{transform:scale(1.25)}}
 .qh{font-size:20px;margin:10px 0 6px}
-.qb{font-size:17px;line-height:1.55;background:#fff;border:3px solid #2b2140;border-radius:10px;padding:10px;margin:6px 0 10px}
+.qb{font-size:17px;line-height:1.6;background:#fff;border:0;box-shadow:0 0 0 3px #2b2140,inset 0 3px 0 #efe6cc;padding:10px 12px;margin:8px 3px 12px}
 .qb u{text-decoration:none;border-bottom:3px solid #2b2140;display:inline-block;min-width:4em}
 .cho{font-size:26px;color:#c0392b;letter-spacing:6px}
 .qc{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .qc.small .qbtn{font-size:13px;line-height:1.45;text-align:left}
 .qc.ox .qbtn{font-size:40px;padding:12px}
-.qbtn,.obtn,.big,.card,.qnext{font:inherit;font-size:17px;color:#2b2140;background:#fff;border:3px solid #2b2140;border-radius:10px;padding:11px 10px;box-shadow:0 4px 0 #2b2140;cursor:pointer;transition:transform .06s}
-.qbtn:active,.obtn:active,.big:active,.card:active{transform:translateY(3px);box-shadow:0 1px 0 #2b2140}
+.qbtn,.obtn,.big,.card,.qnext,.bbtn,.tile{font:inherit;font-size:17px;color:#2b2140;background:#fff;border:0;border-radius:0;padding:11px 10px;cursor:pointer;transition:transform .06s,filter .1s;
+  box-shadow:inset -3px -3px 0 rgba(43,33,64,.2),inset 3px 3px 0 rgba(255,255,255,.75),0 0 0 3px #2b2140,0 5px 0 3px #2b2140;margin:3px}
+.qbtn:hover:not(:disabled),.obtn:hover:not(:disabled),.big:hover,.card:hover,.qnext:hover,.bbtn:hover,.tile:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}
+.qbtn:active,.obtn:active,.big:active,.card:active,.qnext:active,.bbtn:active,.tile:active{transform:translateY(4px);box-shadow:inset -3px -3px 0 rgba(43,33,64,.2),inset 3px 3px 0 rgba(255,255,255,.75),0 0 0 3px #2b2140,0 1px 0 3px #2b2140}
+.qbtn:focus-visible,.obtn:focus-visible,.big:focus-visible,.card:focus-visible,.qnext:focus-visible,.bbtn:focus-visible{outline:3px dashed #ffd24a;outline-offset:5px}
 .qbtn.right,.obtn.right{background:#8fd46a}
 .qbtn.wrong{background:#ff8a9e}
 .qw{margin-top:10px;font-size:15px;line-height:1.5;min-height:1em}
 .qw .g{color:#2e8b3a}.qw .r{color:#c0392b}
-.qnext{display:block;margin:10px auto 0;font-size:15px;background:#ffd24a}
+.qnext{display:block;margin:14px auto 3px;font-size:15px;background:#ffd24a;padding:9px 18px}
 .pop{animation:popin .32s cubic-bezier(.3,1.6,.5,1)}
 @keyframes popin{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
 .yay{animation:yay .4s}
@@ -65,33 +76,46 @@ body.playing.touch .btn{display:flex}
 .qbox.word{background:#fff1d6}
 .qbox.bet,.qbox.slotbox{background:#fff6d0}
 .bets{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:8px}
-.bbtn{font:inherit;font-size:22px;min-width:84px;padding:10px;background:#ffd24a;border:3px solid #2b2140;border-radius:10px;box-shadow:0 4px 0 #2b2140;color:#2b2140;line-height:1.1}
-.bbtn.safe{background:#fff;font-size:15px}.bbtn small{font-size:11px}
+.bbtn{font-size:22px;min-width:92px;padding:10px;background:#ffd24a;line-height:1.15}
+.bbtn small{display:block;font-size:11px;margin-top:3px}
+.bbtn.safe{background:#fff;font-size:15px}
+.bbtn.allin{background:#ff7a5a;color:#fff6d0;text-shadow:0 2px 0 #2b2140}
+.rule{font-size:11px;line-height:1.6;color:#5b4680;margin-top:10px}
+.hot{color:#e0602a}
 .slot{display:flex;gap:10px;justify-content:center;margin:12px 0 4px}
-.reel{width:92px;height:72px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#2b2140;color:#ffd24a;border:4px solid #5b4680;border-radius:10px;box-shadow:inset 0 6px 0 rgba(0,0,0,.35)}
-.reel.bet{color:#fff6d0;font-size:30px}
+.reel{width:96px;height:84px;display:flex;align-items:center;justify-content:center;background:#2b2140;border:4px solid #5b4680;box-shadow:inset 0 8px 0 rgba(0,0,0,.4),0 0 0 3px #2b2140}
+.reel img{max-width:64px;max-height:60px;image-rendering:pixelated;transform:scale(1.2)}
 .reel.stop{animation:yay .3s;border-color:#ffd24a}
+.reel.gold{background:#5a4510;border-color:#ffd24a}.reel.kk{background:#3a1636;border-color:#ff5a7a}
+.reel.tease{border-color:#ff5a7a;animation:tease .12s infinite}
+@keyframes tease{50%{transform:translateY(-3px) scale(1.04)}}
 .calc{font-size:26px;margin:4px 0}
 .jackpot{animation:jack .5s 3}
+.jackpot.mega{animation:mega .35s 8}
+@keyframes mega{0%{background:#ffe08a}33%{background:#ff9eb8}66%{background:#8fd4ff}100%{background:#fff6d0;transform:scale(1.05)}}
 @keyframes jack{50%{background:#ffe08a;transform:scale(1.04)}}
 .slots{display:flex;justify-content:center;gap:6px;margin:8px 0}
-.slots i{display:inline-flex;width:42px;height:42px;border:3px dashed #2b2140;border-radius:8px;align-items:center;justify-content:center;font-style:normal;font-size:24px;background:#fff}
+.slots i{display:inline-flex;width:42px;height:42px;border:3px dashed #2b2140;align-items:center;justify-content:center;font-style:normal;font-size:24px;background:#fff}
 .slots i.on{border-style:solid;background:#ffd24a;animation:yay .3s}
 .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.tile{font:inherit;font-size:24px;width:50px;height:50px;background:#fff6d0;border:3px solid #2b2140;border-radius:8px;box-shadow:0 4px 0 #2b2140;color:#2b2140}
+.tile{font-size:24px;width:50px;height:50px;padding:0;background:#fff6d0}
 .tile.used{opacity:.25}.tile.hint{animation:pulse .6s infinite;background:#fff}
 /* 고르기 카드 */
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .card{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:14px;padding:10px 8px}
 .card img{width:44px;height:44px;object-fit:contain;image-rendering:pixelated}
 .card b{font-size:16px}.card i{font-style:normal;color:#c0392b}
-.card span{font-size:13px}.card em{font-style:normal;font-size:12px;background:#fff1c2;border-radius:6px;padding:4px;line-height:1.4}
+.card span{font-size:13px}.card em{font-style:normal;font-size:12px;background:#fff1c2;padding:5px 6px;line-height:1.45}
+.card em b{display:block;font-size:12px;color:#5b4680}
 .card small{font-size:11px;color:#5b4680}
 .pick .card:hover{background:#fff1c2}
 /* 화면 */
 .scr.title{background:#120f2a;padding:0}
 .tart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:auto}
 .tbox{position:relative;text-align:center;margin-top:auto;margin-bottom:5vh}
+.tsave{display:inline-block;font-size:13px;color:#fff6d0;background:rgba(18,15,42,.82);padding:4px 12px;margin:10px 0 2px;box-shadow:0 0 0 2px #2b2140}
+.tbox .qnext{display:inline-block;margin-top:10px;background:#fff6d0}
+.where{display:block;font-size:12px;color:#5b4680;margin-top:6px}
 .tlogo{position:absolute;left:50%;top:3vh;transform:translateX(-50%);z-index:1;text-align:center;white-space:nowrap;font-size:min(5.1vw,6.9vh,54px);color:#fff6d0;line-height:1.08;pointer-events:none;animation:tfloat 3.2s ease-in-out infinite;
   text-shadow:0 .06em 0 #2b2140,.06em 0 0 #2b2140,-.06em 0 0 #2b2140,0 -.06em 0 #2b2140,.05em .05em 0 #2b2140,-.05em .05em 0 #2b2140,0 .14em 0 #1a1238,0 0 .5em rgba(140,110,255,.55)}
 .tlogo small{display:inline-block;font-size:.36em;padding:.25em .9em;margin-bottom:.35em;color:#2b2140;background:#ffd24a;border:2px solid #2b2140;border-radius:99px;text-shadow:none;box-shadow:0 3px 0 #2b2140;letter-spacing:.05em}
@@ -101,16 +125,16 @@ body.playing.touch .btn{display:flex}
 /* 기술 가방(왼쪽 아래) */
 #bag{position:fixed;left:8px;bottom:8px;z-index:8;display:none;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(360px,60vw)}
 body.playing #bag{display:flex}
-#bagb{font:inherit;font-size:12px;padding:5px 10px;border:2px solid #fff6d0;border-radius:14px;background:rgba(43,33,64,.85);color:#fff6d0;cursor:pointer}
+#bagb{font:inherit;font-size:12px;padding:5px 10px;border:0;box-shadow:0 0 0 2px #2b2140,inset 0 0 0 2px #fff6d0;background:rgba(43,33,64,.85);color:#fff6d0;cursor:pointer}
 #bagb b{color:#ffd24a}
-#bagp{display:none;flex-wrap:wrap;gap:4px;padding:6px;background:rgba(43,33,64,.85);border:2px solid #fff6d0;border-radius:10px}
+#bagp{display:none;flex-wrap:wrap;gap:4px;padding:6px;background:rgba(43,33,64,.85);box-shadow:0 0 0 2px #2b2140,inset 0 0 0 2px #fff6d0}
 #bag.open #bagp{display:flex}
 #bagp small{font-size:11px;color:#fff6d0}
 .bi{position:relative;width:36px;height:36px;padding:3px;border:2px solid #5b4680;border-radius:8px;background:#fff6d0;cursor:pointer}
 .bi:hover,.bi:focus-visible{border-color:#ffd24a;outline:none}
 .bi img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 .bi i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:10px;background:#ffd24a;color:#2b2140;border:1px solid #2b2140;border-radius:6px;padding:0 3px}
-#tip{display:none;width:min(260px,70vw);padding:8px 10px;background:#fff6d0;color:#2b2140;border:3px solid #2b2140;border-radius:10px;font-size:12px;line-height:1.45}
+#tip{display:none;width:min(260px,70vw);padding:8px 10px;background:#fff6d0;color:#2b2140;border:0;box-shadow:0 0 0 3px #2b2140;font-size:12px;line-height:1.45}
 #tip b{display:block;font-size:13px}#tip span{display:block;margin:2px 0}#tip em{display:block;font-style:normal;background:#fff1c2;border-radius:6px;padding:3px 5px;margin:3px 0}#tip small{color:#5b4680}
 .obtn.glow{background:#fff1c2;animation:hintglow .7s infinite alternate}
 @keyframes hintglow{from{box-shadow:0 4px 0 #2b2140,0 0 0 0 #ffd24a}to{box-shadow:0 4px 0 #2b2140,0 0 0 5px #ffd24a}}
@@ -122,17 +146,18 @@ body.playing #bag{display:flex}
 #abar button{font:inherit;font-size:12px;padding:3px 10px;border:2px solid #2b2140;border-radius:12px;background:#ffd24a;color:#2b2140;cursor:pointer}
 @keyframes ablink{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){#abar i{animation:none}}
-.hint{margin-top:10px;font-size:11px;background:rgba(18,15,42,.7);padding:4px 8px;border-radius:6px}
+.qh,.qb,.qw,.panel h2,.panel p,.card span,.card em,.tsave,.rule,.ord .obtn{text-wrap:balance}
+.hint{margin-top:14px;font-size:11px;line-height:1.7;background:rgba(18,15,42,.75);padding:5px 10px;box-shadow:0 0 0 2px rgba(255,246,208,.35)}
 .big{font-size:20px;padding:12px 30px;background:#ffd24a;margin-top:10px}
 .panel h2{margin:6px 0 8px;font-size:22px}.panel h3{font-size:15px;margin:12px 0 0}
 .panel p{line-height:1.6;font-size:15px}
-.panel input{font:inherit;font-size:22px;text-align:center;width:70%;padding:8px;border:3px solid #2b2140;border-radius:10px;user-select:text;-webkit-user-select:text}
+.panel input{font:inherit;font-size:22px;text-align:center;width:70%;padding:8px;border:0;box-shadow:0 0 0 3px #2b2140,inset 0 3px 0 #e6dcc0;user-select:text;-webkit-user-select:text}
 .looks{display:flex;gap:14px;justify-content:center;margin:12px 0}
-.lk{background:#fff;border:3px solid #2b2140;border-radius:12px;padding:6px 14px;opacity:.5}
+.lk{background:#fff;border:0;box-shadow:0 0 0 3px #2b2140;padding:6px 14px;opacity:.5;cursor:pointer}
 .lk.on{opacity:1;background:#ffe9a8;transform:scale(1.08)}
 .lk img{height:56px;image-rendering:pixelated}
 .err{color:#c0392b;min-height:1.2em;font-size:13px}
-.story .sic,.sic{font-size:44px}
+img.sic{display:block;height:88px;margin:0 auto 6px;image-rendering:pixelated}
 .story p{font-size:18px}
 .vs{display:flex;justify-content:center;align-items:center;gap:18px;margin:8px 0}
 .vs small{display:block;font-size:12px}.vs b{font-size:40px}.vs .up{color:#2e8b3a}.arr{font-size:28px}
@@ -163,9 +188,9 @@ body.playing #bag{display:flex}
 <body>
 <div id="wrap"><canvas id="cv"></canvas></div>
 <div id="hud"></div><div id="banner"></div>
-<div id="bag" class="ui"><div id="tip" role="tooltip"></div><div id="bagp"></div><button type="button" id="bagb">🎒 기술 <b id="bagn">0</b></button></div>
+<div id="bag" class="ui"><div id="tip" role="tooltip"></div><div id="bagp"></div><button type="button" id="bagb">기술 <b id="bagn">0</b></button></div>
 <div id="joy"><div id="joyk"></div></div>
-<button class="btn" id="bA">공격</button><button class="btn" id="bB">구르기</button>
+<button class="btn" id="bA">공격</button><button class="btn" id="bB">구르기</button><button class="btn" id="bC">필살</button>
 <div id="modal"></div><div id="screen"></div>
 <div id="abar" role="status"><i></i><span id="abtx">자동 재생 1.5배속</span><button type="button" id="astop">멈추기</button></div>
 <script>
@@ -312,9 +337,22 @@ function drawFX(layer) {
 }
 
 // ---- 입력: 키보드 + 터치(왼쪽 = 떠 있는 조이스틱, 오른쪽 = 버튼) ----
-const KEY = {}, IN = { mx: 0, my: 0, atk: 0, dodge: 0, atkHeld: 0 };
-addEventListener('keydown', e => { KEY[e.code] = 1; if (e.code === 'Space' || e.code === 'KeyJ') IN.atk = 1; if (e.code === 'ShiftLeft' || e.code === 'KeyK') IN.dodge = 1; unlockAudio(); });
+const KEY = {}, IN = { mx: 0, my: 0, atk: 0, dodge: 0, atkHeld: 0, ult: 0 };
+// 입력 칸에 코드를 칠 때(한글 'ㅇ' = D 키 등)는 게임 키로 받지 않음 — 안 그러면 D가 눌린 채로 남아 저절로 오른쪽으로 걸어감
+const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+function clearKeys() { for (const k in KEY) KEY[k] = 0; IN.atk = IN.dodge = IN.ult = 0; }
+addEventListener('keydown', e => {
+  if (typing(e) || e.repeat && KEY[e.code]) { if (!typing(e)) e.preventDefault(); return; }
+  KEY[e.code] = 1;
+  if (e.code === 'Space' || e.code === 'KeyJ') IN.atk = 1;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') IN.dodge = 1;
+  if (e.code === 'KeyL' || e.code === 'KeyI') IN.ult = 1;
+  if (e.code === 'Space' && document.body.classList.contains('playing')) e.preventDefault();   // 스페이스가 포커스된 버튼을 누르지 않게
+  unlockAudio();
+});
 addEventListener('keyup', e => { KEY[e.code] = 0; });
+addEventListener('blur', clearKeys);
+document.addEventListener('visibilitychange', clearKeys);
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const jb = document.getElementById('joy'), jk = document.getElementById('joyk');
 function touchStart(e) {
@@ -347,6 +385,7 @@ function bindBtn(id, on) {
 }
 bindBtn('bA', v => { if (v) IN.atk = 1; IN.atkHeld = v; });
 bindBtn('bB', v => { if (v) IN.dodge = 1; });
+bindBtn('bC', v => { if (v) IN.ult = 1; });
 function readMove() {
   let x = (KEY.ArrowRight || KEY.KeyD ? 1 : 0) - (KEY.ArrowLeft || KEY.KeyA ? 1 : 0);
   let y = (KEY.ArrowDown || KEY.KeyS ? 1 : 0) - (KEY.ArrowUp || KEY.KeyW ? 1 : 0);
@@ -411,7 +450,7 @@ function blank(code, look) {
 function card(id) { return S.cards[id] || (S.cards[id] = { b: 0, due: 0, r: 0, w: 0, dim: 0 }); }
 function loadCode(code) { try { const t = localStorage.getItem('hsr:' + code); return t ? JSON.parse(t) : null; } catch (_) { return null; } }
 function save() { if (!S) return; if (typeof G !== 'undefined' && G && G.frag != null) S.frag = G.frag;   // 기억 조각은 생이 바뀌어도 남음(유물 도감 재료)
-  try { localStorage.setItem('hsr:' + S.code, JSON.stringify(S)); } catch (_) { } saveRemote(S); }
+  try { localStorage.setItem('hsr:' + S.code, JSON.stringify(S)); if (!S.code.startsWith('자동재생')) localStorage.setItem('hsr:last', S.code); } catch (_) { } saveRemote(S); }   // 마지막 코드: 첫 화면 '이어하기'
 function saveRemote(_) { /* M2: Firebase(코드 해시를 열쇠로) */ }
 
 // ---- 영원한 성장(전생) ----
@@ -709,7 +748,7 @@ function newRun() {
   S.skills = S.skills || {}; S.eraClear = S.eraClear || {};
   const e0 = TEST && Q.get('era') ? +Q.get('era') : Math.min(9, (S.cp || 0) + 1);   // 마지막으로 지난 시간의 문 다음 시대부터
   S.relics = S.relics || {};
-  G = { era: e0, lv: 1, xp: 0, xpn: 500, sqT: 25 + R() * 10, frag: S.frag || 0, sk: { ...S.skills }, qn: RI(0, 1), qused: [], seq: [], ri: -1, combo: 0, comboT: 0, cds: {}, kills: 0, t: 0, iris: 0, irisDir: 0, pause: 0, chat: null };
+  G = { era: e0, lv: 1, xp: 0, xpn: 500, sqT: 25 + R() * 10, frag: S.frag || 0, sk: { ...S.skills }, qn: RI(0, 1), qused: [], seq: [], ri: -1, combo: 0, comboT: 0, cds: {}, kills: 0, ult: 30, ultT: 0, ultStrokes: [], hits: 0, hitT: 0, t: 0, iris: 0, irisDir: 0, pause: 0, chat: null };
   const maxH = 10 + 2 * perkN('heart') + 2 * Math.floor(pastLevel() / 12);
   P = { x: 60, y: 150, vx: 0, vy: 0, ang: 0, sq: 0, sqv: 0, lean: 0, hp: maxH, hpMax: maxH, atkT: 0, atkStage: 0, hitSet: null, dodgeT: 0, ifr: 0, hurtT: 0, step: 0, ghosts: [], look: S.look, bud: { x: 60, y: 140, h: 22, vh: 0, sq: 0, sqv: 0 } };
   if (perkN('gift')) for (let i = 0; i < perkN('gift'); i++) { const k = pick(Object.keys(SK).filter(k => !SK[k].pass && SK[k].era >= e0 - 1 && SK[k].era <= e0)); if (k) G.sk[k] = (G.sk[k] || 0) + 1; }   // 선물은 이번 생에만 +1(지금 시대 기술)
@@ -954,6 +993,94 @@ function hurtP(n, from) {
 
 // ---------- 주인공 ----------
 const SPEED = 118;
+// 콤보 4단: T 길이, a0~a1 맞는 때, dmg 배율, reach 거리, kb 밀치기, lunge 앞으로 내딛기
+const ATK = [
+  { T: .22, a0: .04, a1: .11, dmg: 1, reach: 28, kb: 150, lunge: 150 },
+  { T: .22, a0: .04, a1: .11, dmg: 1.15, reach: 30, kb: 170, lunge: 130 },
+  { T: .32, a0: .06, a1: .22, dmg: 1.35, reach: 30, kb: 210, lunge: 60, spin: 1, name: '회오리 베기' },
+  { T: .46, a0: .26, a1: .33, dmg: 2.3, reach: 44, kb: 330, lunge: 0, slam: 1, name: '기억 내려찍기' },
+];
+// 연타 수: 1.6초 안에 계속 맞히면 이어짐. 맞힐 때마다 필살기 게이지도 조금 참
+function chainHit() {
+  G.hits = G.hitT > 0 ? G.hits + 1 : 1; G.hitT = 1.6;
+  if (G.hits > (G.bestHits || 0)) G.bestHits = G.hits;
+  addUlt(1.6);
+}
+
+// ---------- 필살기 '일필휘지'(기억의 붓으로 화면을 한 번에 긋기) ----------
+// 시간이 지나면(약 22초) + 때릴 때마다 차오름. 레벨업 때 '필살기 강화'로 5단계까지
+const ULT_LV = () => Math.max(1, S.ult || 1);
+const ULT_INFO = [
+  '',
+  '화면의 깜깜이를 한 번에 베어요',
+  '더 세지고, 게이지가 더 빨리 차요',
+  '더 세지고, 쓸 때마다 하트 1개를 채워요',
+  '더 세지고, 맞은 깜깜이가 1.5초 멈춰요',
+  '더 세지고, X자로 두 번 그어요',
+];
+function addUlt(v) {
+  if (!G || G.ult >= 100) return;
+  G.ult = Math.min(100, G.ult + v * (1 + .2 * (ULT_LV() - 1)));
+  if (G.ult >= 100) {
+    ring(P.x, P.y - 12, 22, '#ffd24a', .5, 3); JINGLE.ok();
+    if (!S.ultTold) { S.ultTold = 1; save(); budSay('필살기가 꽉 찼어! L 키나 [필살] 버튼으로 일필휘지!', 4); }
+  }
+}
+function stepUlt(dt) {
+  addUlt(dt * 100 / 22 * (ENT.length ? 1 : .35));   // 싸울 때 더 빨리 참
+  if (G.hitT > 0) G.hitT -= dt;
+  const ready = G.ult >= 100;
+  if (ready !== G.ultShown) { G.ultShown = ready; document.getElementById('bC').classList.toggle('ready', ready); }
+  if (IN.ult) { IN.ult = 0; if (ready && !G.ultT) castUlt(); else if (!ready) txt(`필살기 ${Math.floor(G.ult)}%`, P.x, P.y - 44, '#c8d0e0'); }
+  if (G.ultT > 0) {
+    const was = G.ultT; G.ultT -= dt;
+    for (const s of G.ultStrokes) if (was > s.at && G.ultT <= s.at) ultHit(s);
+    if (G.ultT <= 0) G.ultT = 0;
+  }
+}
+function castUlt() {
+  const lv = ULT_LV();
+  G.ult = 0; G.ultT = 1.1; P.ifr = Math.max(P.ifr, 1.4);
+  const a = R() < .5 ? .35 : -.35;
+  G.ultStrokes = [{ at: .75, ang: a, done: 0 }]; if (lv >= 5) G.ultStrokes.push({ at: .45, ang: -a, done: 0 });
+  slowmo = .2; freeze(.08); punch(.06); shake(.2); sfx('slash', .5); JINGLE.lvl();
+  banner('일필휘지!', `기억의 붓 Lv${lv}`);
+  if (lv >= 3) { P.hp = Math.min(P.hpMax, P.hp + 2); txt('♥ +1', P.x, P.y - 40, '#ff8aa8', 1); }
+}
+function ultHit(s) {
+  const lv = ULT_LV(), dmg = 45 * atkMul() * (1 + .35 * (lv - 1)) * (G.ultStrokes.length > 1 ? .7 : 1);
+  s.done = 1; s.t = .35;
+  shake(.6); punch(.07); freeze(.12); sfx('boom', .9); sfx('crit', 1.2);
+  for (const e of ENT) {
+    if (e.st === 'spawn' || e.st === 'die') continue;
+    if (Math.abs(e.x - (cam.x + W / 2)) > W / 2 + 30 || Math.abs(e.y - (cam.y + H / 2)) > H / 2 + 30) continue;   // 화면 안만
+    burst(e.x, e.y - 10, ['#2b2140', '#ffd24a', '#fff6d0'], 10, 1.2);
+    hitE(e, dmg, { kb: 300, ang: Math.atan2(e.y - P.y, e.x - P.x) });
+    if (lv >= 4 && e.hp > 0) e.stun = Math.max(e.stun || 0, 1.5);
+    chainHit();
+  }
+  G.ult = 0;
+}
+// 화면 위에 먹 붓질(화면 좌표). 지나간 자리에 금빛이 남음
+function drawUlt() {
+  if (!G.ultT) return;
+  const k = 1 - G.ultT / 1.1;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(18,15,42,${Math.min(.55, k * 2) * Math.min(1, G.ultT * 3)})`; ctx.fillRect(0, 0, W, H);
+  for (const s of G.ultStrokes) {
+    const p = clamp((1.1 - G.ultT - (1.1 - s.at - .25)) / .25, 0, 1);   // 0→1: 붓이 지나감
+    if (p <= 0) continue;
+    const fade = s.done ? Math.max(0, G.ultT / s.at) : 1;
+    ctx.translate(W / 2, H / 2); ctx.rotate(s.ang);
+    const len = W * 1.3, x0 = -len / 2, x1 = x0 + len * ease.out(p);
+    ctx.globalAlpha = fade; ctx.fillStyle = '#2b2140'; ctx.fillRect(x0, -14, x1 - x0, 28);
+    ctx.fillStyle = '#ffd24a'; ctx.fillRect(x0, -9, x1 - x0, 18);
+    ctx.fillStyle = '#fff6d0'; ctx.fillRect(x0, -3, x1 - x0, 5);
+    for (let i = 0; i < 14; i++) { const xx = x0 + (i / 14) * (x1 - x0); ctx.fillStyle = i % 2 ? '#2b2140' : '#ffd24a'; ctx.fillRect(xx, (i % 3 - 1) * 14 - 2, 6, 3); }   // 먹 튐
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+}
 function stepPlayer(dt) {
   readMove();
   const sp = SPEED * (1 + .08 * perkN('speed')) * (G.slowT > 0 ? .5 : 1);
@@ -982,37 +1109,49 @@ function stepPlayer(dt) {
   if (spd > 30 && P.dodgeT <= 0) P.wph = (P.wph || 0) + dt * spd / 10; else P.wph = 0;   // 10px마다 걷기 칸 하나(발 디딤은 0·2칸)
   if (spd > 30 && P.dodgeT <= 0) { P.step += dt * spd / 20; if (P.step > 1) { P.step -= 1; P.sqv -= 3.2; if (R() < .6) dust(P.x, P.y, 1, Math.sign(P.vx)); sfx('step', .8 + R() * .4); } }
   P.lean = lerp(P.lean, clamp(P.vx / 900, -.14, .14), 1 - Math.exp(-12 * dt));
-  // 공격(3단 콤보, 자동 조준)
-  G.comboT -= dt;
-  if (IN.atk && P.atkT <= .06 && P.dodgeT <= 0) {
-    IN.atk = 0;
-    const tg = nearest(P, 78); if (tg) P.ang = Math.atan2(tg.y - P.y, tg.x - P.x);
-    G.combo = G.comboT > 0 ? (G.combo + 1) % 3 : 0; G.comboT = .45;
-    P.atkStage = G.combo; P.atkT = G.combo === 2 ? .34 : .24; P.hitSet = new Set(); P.sqv -= 6;   // 예비 동작: 납작
-    sfx('slash', G.combo === 2 ? .7 : 1 + G.combo * .12);
-  }
+  // 공격: 4단 콤보(가로 베기 → 올려 베기 → 회오리 베기 → 내려찍기), 자동 조준.
+  // 공격 중에 누른 것도 0.3초 기억해 두었다가 이어 감(연타하면 콤보가 끊기지 않게)
+  G.comboT -= dt; P.atkQ = (P.atkQ || 0) - dt;
+  if (IN.atk) P.atkQ = .3;
   IN.atk = 0;
+  if (P.atkQ > 0 && P.atkT <= .03 && P.dodgeT <= 0) {
+    P.atkQ = 0;
+    const tg = nearest(P, 78); if (tg) P.ang = Math.atan2(tg.y - P.y, tg.x - P.x);
+    G.combo = G.comboT > 0 ? (G.combo + 1) % 4 : 0;
+    const A = ATK[G.combo]; G.comboT = A.T + .4;
+    P.atkStage = G.combo; P.atkT = A.T; P.hitSet = new Set(); P.sqv -= 6; P.lunged = 0;   // 예비 동작: 납작
+    sfx('slash', [1, 1.15, .8, .6][G.combo]);
+    if (A.slam) { P.vx += Math.cos(P.ang) * 120; P.vy += Math.sin(P.ang) * 120; P.sqv -= 10; dust(P.x, P.y, 4); }   // 내려찍기: 앞으로 뛰어오름
+    if (A.name) txt(A.name, P.x, P.y - 50, A.slam ? '#ffd24a' : '#fff0b0');
+  }
   if (P.atkT > 0) {
-    const T = P.atkStage === 2 ? .34 : .24, el = T - P.atkT; P.atkT -= dt;
-    const act0 = .05, act1 = act0 + (P.atkStage === 2 ? .1 : .08);
-    if (el >= act0 && el < act1) {
-      if (!P.lunged) { P.lunged = 1; P.vx += Math.cos(P.ang) * 150; P.vy += Math.sin(P.ang) * 150; P.sqv += 11;
+    const A = ATK[P.atkStage], el = A.T - P.atkT; P.atkT -= dt;
+    if ((A.spin || A.slam) && (P.ghostT = (P.ghostT || 0) - dt) <= 0) { P.ghostT = .04; const f = heroFrame(), fl = Math.cos(P.ang) < 0; P.ghosts.push({ x: P.x, y: P.y, life: .18, flip: fl, n: f.n, rot: f.rot ? (fl ? -f.rot : f.rot) : 0, oy: f.oy, ctr: f.ctr }); }   // 큰 동작은 잔상
+    if (el >= A.a0 && el < A.a1) {
+      const tier = growTier(), big = 1 + .15 * tier, gold = tier >= 3 || P.atkStage >= 2;
+      if (!P.lunged) { P.lunged = 1; P.sqv += 11;
+        if (!A.slam) { P.vx += Math.cos(P.ang) * A.lunge; P.vy += Math.sin(P.ang) * A.lunge; }
         const fx = P.x + Math.cos(P.ang) * 14, fy = P.y - 10 + Math.sin(P.ang) * 8;
-        const tier = growTier(), big = 1 + .15 * tier;
-        arc(fx, fy, P.atkStage === 1 ? P.ang + 3.14 : P.ang, (P.atkStage === 2 ? 30 : 24) * big, P.atkStage === 2 || tier >= 3 ? '#ffd24a' : '#fff0b0', P.atkStage === 2 ? .2 : .14, P.atkStage === 2 || tier >= 2);
-        if (tier >= 1) burst(fx + Math.cos(P.ang) * 10, fy, tier >= 3 ? COL.gold : ['#fff6d0', ...COL.era], 3 + tier * 2, .6 + tier * .15);
-        if (P.atkStage === 2) { ring(P.x + Math.cos(P.ang) * 18, P.y + Math.sin(P.ang) * 10, 18 * big, '#ffe08a', .3, 3); dust(P.x + Math.cos(P.ang) * 18, P.y + Math.sin(P.ang) * 10, 6);
-          if (tier >= 2) { shoot('wave', P.ang, 280, .42 + .05 * tier, 8 * atkMul(), { pierce: 1, hit: new Set(), r: 10 + 2 * tier }); sfx('slash', .6); } }   // 성장 2단계부터 검기
+        if (A.spin) { for (let k = 0; k < 4; k++) arc(P.x, P.y - 8, P.ang + k * 1.57, 30 * big, k % 2 ? '#fff0b0' : '#ffd24a', .22, 1); ring(P.x, P.y, 26 * big, '#fff6d0', .25, 2); }
+        else if (A.slam) {   // 착지: 땅이 울리는 고리 + 먼지 + 흔들림
+          const sx = P.x + Math.cos(P.ang) * 10, sy = P.y + Math.sin(P.ang) * 6;
+          ring(sx, sy, 34 * big, '#ffd24a', .4, 4); ring(sx, sy, 20 * big, '#fff6d0', .3, 2); dust(sx, sy, 12); burst(sx, sy, ['#fff6d0', '#ffd24a', ...COL.era], 16, 1.3);
+          shake(.35); punch(.045); freeze(.06); sfx('boom', 1.3);
+          if (tier >= 2) { shoot('wave', P.ang, 280, .42 + .05 * tier, 8 * atkMul(), { pierce: 1, hit: new Set(), r: 10 + 2 * tier }); sfx('slash', .6); }   // 성장 2단계부터 검기
+        } else arc(fx, fy, P.atkStage === 1 ? P.ang + 3.14 : P.ang, 24 * big, gold ? '#ffd24a' : '#fff0b0', .14, tier >= 2);
+        if (tier >= 1 && !A.slam) burst(fx + Math.cos(P.ang) * 10, fy, tier >= 3 ? COL.gold : ['#fff6d0', ...COL.era], 3 + tier * 2, .6 + tier * .15);
       }
-      const reach = (P.atkStage === 2 ? 34 : 28) * (1 + .12 * (G.sk.fist || 0)) * (1 + .12 * growTier()), cx = P.x + Math.cos(P.ang) * 12, cy = P.y + Math.sin(P.ang) * 8;
+      const reach = A.reach * (1 + .12 * (G.sk.fist || 0)) * (1 + .12 * growTier());
+      const cx = P.x + Math.cos(P.ang) * (A.spin ? 0 : A.slam ? 10 : 12), cy = P.y + Math.sin(P.ang) * (A.spin ? 0 : 8);
       for (const e of ENT) {
         if (P.hitSet.has(e) || e.st === 'spawn' || e.st === 'die') continue;
         const dx = e.x - cx, dy = (e.y - cy) * 1.4, d = Math.hypot(dx, dy);
         const ad = Math.abs(((Math.atan2(dy, dx) - P.ang + 9.42) % 6.283) - 3.14);
-        if (d < reach + e.t.r && (P.atkStage === 2 ? d < reach + e.t.r : ad < 1.35 || d < 12)) {
+        if (d < reach + e.t.r && (A.spin || A.slam || ad < 1.35 || d < 12)) {
           P.hitSet.add(e);
-          hitE(e, 10 * atkMul() * (P.atkStage === 2 ? 1.6 : 1), { kb: (P.atkStage === 2 ? 260 : 150) * (1 + .2 * (G.sk.fist || 0)), ang: P.ang });
-          if (P.atkStage === 2) shake(.12);
+          hitE(e, 10 * atkMul() * A.dmg, { kb: A.kb * (1 + .2 * (G.sk.fist || 0)), ang: A.spin ? Math.atan2(e.y - P.y, e.x - P.x) : P.ang });
+          chainHit();
+          if (P.atkStage >= 2) shake(.12);
         }
       }
       for (let pi = RM.props.length - 1; pi >= 0; pi--) {   // 11. 돌·바위·기와 같은 소품도 맞으면 반응
@@ -1020,7 +1159,7 @@ function stepPlayer(dt) {
         if (P.hitSet.has(p) || p.q || /pr_(altar|chest|gate|cave)/.test(p.n) || ((RM.kind === 'altar' || RM.kind === 'gate') && pi < 2)) continue;
         if (Math.hypot(p.x - cx, (p.y - cy) * 1.4) < reach + p.r * .9) { P.hitSet.add(p); propHit(p, pi); }
       }
-    } else if (el >= act1) P.lunged = 0;
+    }
   } else P.lunged = 0;
   // 이동·충돌
   P.x += P.vx * dt; P.y += P.vy * dt; collide(P, 8);
@@ -1244,23 +1383,42 @@ function questDone(q, ok, p) {
 }
 // 한국어 줄바꿈: 띄어쓰기 단위로 감싸고, 한 낱말이 너무 길 때만 글자 단위로 자름.
 // sentences=1이면 문장 끝(. ! ? …) 뒤에서도 줄을 바꿈(말풍선용)
+// 의미 단위·비율 맞추기: ① 줄 수는 그대로 두고 줄 길이가 고르게 되는 가장 좁은 폭을 찾고(마지막 줄에 한 낱말만 남는 것 막기)
+// ② 쉼표·가운뎃점 뒤, '~고/~며/~서' 같은 이음말 뒤에서 끊는 것을 조금 더 좋아함
+function greedyWrap(words, maxW) {
+  const out = []; let line = '';
+  for (const w of words) {
+    const tt = line ? line + ' ' + w : w;
+    if (ctx.measureText(tt).width <= maxW) { line = tt; continue; }
+    if (line) out.push(line);
+    line = '';
+    if (ctx.measureText(w).width <= maxW) { line = w; continue; }
+    for (const ch of w) { if (line && ctx.measureText(line + ch).width > maxW) { out.push(line); line = ch; } else line += ch; }
+  }
+  if (line) out.push(line);
+  return out;
+}
+const SOFT_END = /([,·:]|[고며서면니다요지만때]|에서|으로|하여)$/;   // 여기서 끊으면 뜻이 잘 나뉨
+function wrapPara(para, maxW) {
+  const words = para.split(' ').filter(Boolean);
+  const base = greedyWrap(words, maxW); if (base.length < 2) return base;
+  let lo = maxW * .45, hi = maxW;                         // 줄 수가 늘지 않는 가장 좁은 폭
+  for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (greedyWrap(words, mid).length <= base.length) hi = mid; else lo = mid; }
+  let best = greedyWrap(words, hi), score = l => l.reduce((s, x, i) => s + (i < l.length - 1 && !SOFT_END.test(x) ? 1 : 0), 0);
+  for (let wd = hi + 4; wd <= Math.min(maxW, hi * 1.25); wd += 4) {   // 조금 넓혀서 더 자연스러운 끊김이 있으면 그쪽
+    const c = greedyWrap(words, wd); if (c.length === base.length && score(c) < score(best)) best = c;
+  }
+  return best;
+}
+const WRAPC = new Map();   // 매 프레임 다시 재지 않게 기억(글꼴이 늦게 오면 다시 잼)
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => WRAPC.clear());
 function wrapText(t, maxW, sentences = 0) {
-  const out = [];
+  const key = ctx.font + '|' + maxW + '|' + sentences + '|' + t; if (WRAPC.has(key)) return WRAPC.get(key);
   let paras = String(t).split('\n');
   if (sentences) paras = paras.flatMap(p => p.split(/(?<=[.!?…])\s+(?=\S)/));
-  for (const para of paras) {
-    let line = '';
-    for (const w of para.split(' ').filter(Boolean)) {
-      const tt = line ? line + ' ' + w : w;
-      if (ctx.measureText(tt).width <= maxW) { line = tt; continue; }
-      if (line) out.push(line);
-      line = '';
-      if (ctx.measureText(w).width <= maxW) { line = w; continue; }
-      for (const ch of w) { if (line && ctx.measureText(line + ch).width > maxW) { out.push(line); line = ch; } else line += ch; }
-    }
-    if (line) out.push(line);
-  }
-  return out.length ? out : [''];
+  let out = paras.flatMap(p => wrapPara(p, maxW)); if (!out.length) out = [''];
+  if (WRAPC.size > 300) WRAPC.clear(); WRAPC.set(key, out);
+  return out;
 }
 // 줄 수가 넘치면 마지막 줄 끝을 …로 줄임(말없이 잘리지 않게)
 function fitLines(lines, max, maxW) {
@@ -1271,23 +1429,26 @@ function fitLines(lines, max, maxW) {
 }
 function drawQuest(q) {
   if (q.done && q.doneT <= 0) { G.questBottom = 4; return; }   // 끝난 퀘스트는 잠깐 뒤 사라짐
+  // 오른쪽 위 구석에 작게. 펼치면 4줄까지, 접으면 제목(+찾아가기는 단서 1줄). 주인공이 창 밑에 오면 흐려져 가리지 않음
   ctx.font = '10px Galmuri11, monospace'; ctx.textAlign = 'left';
   const open = !q.done && (G.qPin || q.openT > 0), text = q.type === 'find' ? clue(q.c) : q.c.def;
   const head = q.type === 'find' ? '찾아가기' : '낱말 모으기';
-  const lines = open ? fitLines(wrapText(text, 256), 5, 256) : q.type === 'find' && !q.done ? fitLines(wrapText(text, 256), 1, 256) : [];
-  const w = 270, h = 13 + (lines.length ? 5 + lines.length * 12 : 2) + (q.type === 'word' && !q.done ? 20 : 0), x = W / 2 - w / 2 + 20, y = 4;
+  const w = 184, tw = w - 12;
+  const lines = open ? fitLines(wrapText(text, tw), 4, tw) : q.type === 'find' && !q.done ? fitLines(wrapText(text, tw), 1, tw) : [];
+  const h = 13 + (lines.length ? 5 + lines.length * 12 : 2) + (q.type === 'word' && !q.done ? 18 : 0), x = W - w - 6, y = 4;
   G.questBottom = y + h + 4; G.questBox = [x, y, w, h];
-  ctx.globalAlpha = q.done ? Math.min(.75, q.doneT) : open ? 1 : .9;
+  const px = sxp(P.x), py = syp(P.y - 20), under = px > x - 16 && px < x + w + 16 && py < y + h + 24;
+  ctx.globalAlpha = (q.done ? Math.min(.75, q.doneT) : open ? .96 : .85) * (under ? .3 : 1);
   ctx.fillStyle = '#2b2140'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = 'rgba(255,246,208,.94)'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = q.type === 'find' ? '#4f8fd8' : '#d08a2a'; ctx.fillRect(x, y, w, 13);
-  ctx.fillStyle = '#fff'; ctx.fillText((q.done ? '✔ ' : '') + head + (q.done ? ' 완료!' : q.type === 'find' ? ' — 이것이 있는 곳으로!' : ' — 깜깜이가 글자를 떨궈요'), x + 5, y + 10);
-  if (!q.done) { ctx.font = '8px Galmuri11, monospace'; const hint = open ? (G.qPin ? 'Q 접기' : '') : 'Q·터치 펼치기'; ctx.fillStyle = '#fff6d0'; ctx.fillText(hint, x + w - 5 - ctx.measureText(hint).width, y + 10); ctx.font = '10px Galmuri11, monospace'; }
+  ctx.fillStyle = '#fff'; ctx.fillText((q.done ? '✔ ' : '') + head + (q.done ? ' 완료!' : ''), x + 5, y + 10);
+  if (!q.done) { ctx.font = '8px Galmuri11, monospace'; const hint = open ? (G.qPin ? 'Q 접기' : '') : 'Q 펼치기'; ctx.fillStyle = '#fff6d0'; ctx.fillText(hint, x + w - 5 - ctx.measureText(hint).width, y + 10); ctx.font = '10px Galmuri11, monospace'; }
   ctx.fillStyle = '#2b2140'; lines.forEach((l, i) => ctx.fillText(l, x + 6, y + 25 + i * 12));
   if (q.type === 'word' && !q.done) {
-    const n = q.letters.length, ty = y + h - 18;
-    for (let i = 0; i < n; i++) { const tx = x + 6 + i * 16; ctx.fillStyle = '#2b2140'; ctx.fillRect(tx, ty, 14, 14); ctx.fillStyle = i < q.tiles.length ? '#ffd24a' : '#e6dcc0'; ctx.fillRect(tx + 1, ty + 1, 12, 12); }
-    ctx.fillStyle = '#5b4680'; ctx.fillText(`글자 ${q.tiles.length}/${q.total} (가짜 2개 섞임)`, x + 12 + n * 16, ty + 11);
-    q.tiles.forEach((ch, i) => { if (i < n) { ctx.fillStyle = '#2b2140'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 13 + i * 16, ty + 11); ctx.textAlign = 'left'; } });
+    const n = q.letters.length, ty = y + h - 16, sz = 13;
+    for (let i = 0; i < n; i++) { const tx = x + 6 + i * (sz + 2); ctx.fillStyle = '#2b2140'; ctx.fillRect(tx, ty, sz, sz); ctx.fillStyle = i < q.tiles.length ? '#ffd24a' : '#e6dcc0'; ctx.fillRect(tx + 1, ty + 1, sz - 2, sz - 2); }
+    ctx.font = '8px Galmuri11, monospace'; ctx.fillStyle = '#5b4680'; ctx.fillText(`${q.tiles.length}/${q.total} · 가짜 2개`, x + 10 + n * (sz + 2), ty + 10); ctx.font = '10px Galmuri11, monospace';
+    q.tiles.forEach((ch, i) => { if (i < n) { ctx.fillStyle = '#2b2140'; ctx.textAlign = 'center'; ctx.fillText(ch, x + 6 + sz / 2 + i * (sz + 2), ty + 10); ctx.textAlign = 'left'; } });
   }
   ctx.globalAlpha = 1;
 }
@@ -1364,29 +1525,57 @@ async function gate() {
 }
 
 
-// ---------- 깜짝 퀴즈 + 경험치 슬롯머신 ----------
-// 걸기(100 단위) → 슬롯(사칙연산 + 0~99) → 문제 → 맞히면 걸은 EXP가 슬롯 결과로, 틀리면 걸은 만큼 잃음
-const OPS = [['×', 45], ['+', 25], ['−', 15], ['÷', 15]];
-const fmt1 = n => n.toFixed(1);
-function rollSlot(bet) {   // 숫자는 0.0~9.9(가운데 소수점) → ×는 최대 9.9배
-  let r = R() * 100, op = '×'; for (const [o, w] of OPS) { if (r < w) { op = o; break; } r -= w; }
-  let n = (op === '×' ? Math.round(R() ** 1.4 * 99) : RI(0, 99)) / 10; if (op === '÷' && n < 1) n = 1 + n;
-  const raw = op === '+' ? bet + n : op === '−' ? Math.max(0, bet - n) : op === '×' ? bet * n : bet / n;
-  const val = Math.round(raw * 10) / 10;
-  return { op, n, val, pay: Math.max(Math.round(val), bet) };   // 맞혔는데 줄어들면 본전
+// ---------- 깜짝 퀴즈 + 유물 슬롯(도박) ----------
+// 걸기 → 릴 세 개(그 시대 유물·황금 정령·깜깜이) → 배수 결정 → 문제 → 맞히면 배수만큼, 틀리면 건 것 잃음
+// → 맞히면 '더블 업'(한 문제 더: 맞히면 ×2, 틀리면 이번 판을 모두 잃음)을 세 번까지
+// 결과를 먼저 정해 놓고 릴을 거기에 맞춰 멈춤(실제 슬롯처럼). 두 칸이 같으면 마지막 릴이 천천히 돌며 두근두근
+const SLOT_ODDS = [   // [결과, 확률%, 배수, 이름]
+  ['jack', 2, 30, '잭팟!!'], ['tri', 7, 10, '트리플!'], ['gpair', 6, 5, '황금 짝!'],
+  ['pair', 30, 3, '짝!'], ['none', 43, 1.5, '아쉬운 한 끗'], ['bust', 12, 0, '꽝! 깜깜이가 삼켰어요'],
+];
+const SLOT_RULE = '황금 3개 ×30 · 같은 유물 3개 ×10 · 황금 2개 ×5 · 같은 유물 2개 ×3 · 그 밖 ×1.5 · <span class="r">깜깜이 2개 꽝</span>';
+const GOLDURL = {};
+function slotSyms() {
+  const rel = eraFinds().map(f => f.n).filter(n => SPR[n]).slice(0, 4);
+  while (rel.length < 4) rel.push(['pr_rocks', 'pr_fire', 'pr_bush', 'pr_tree'][rel.length]);
+  const sp = IMG[ERAS[G.era].sp] ? ERAS[G.era].sp : 'sp_bitsal';
+  if (!GOLDURL[sp]) GOLDURL[sp] = GOLD[sp].toDataURL();
+  return { rel: rel.map(n => SPR[n]), gold: GOLDURL[sp], kk: SPR.kk_idle };
+}
+function rollSlot(bet) {
+  let r = R() * 100, o = SLOT_ODDS[SLOT_ODDS.length - 1];
+  for (const x of SLOT_ODDS) { if (r < x[1]) { o = x; break; } r -= x[1]; }
+  const [kind, , mult, name] = o, [a, b, c] = shuffle([0, 1, 2, 3]);   // 서로 다른 유물 셋
+  let reels;   // 'G' 황금, 'K' 깜깜이, 0~3 유물
+  if (kind === 'jack') reels = ['G', 'G', 'G'];
+  else if (kind === 'tri') reels = [a, a, a];
+  else if (kind === 'gpair') reels = R() < .6 ? ['G', 'G', pick([a, 'K'])] : shuffle(['G', 'G', a]);
+  else if (kind === 'pair') reels = R() < .5 ? [a, a, pick([b, 'G', 'K'])] : shuffle([a, a, pick([b, 'G'])]);
+  else if (kind === 'none') reels = R() < .35 ? ['G', a, b] : shuffle([a, b, pick([c, 'G', 'K'])]);   // 황금으로 시작해 놓고 빗나가기도
+  else reels = R() < .4 ? ['K', 'K', 'K'] : shuffle(['K', 'K', pick([a, 'G'])]);
+  return { kind, mult, name, reels, pay: Math.round(bet * mult) };
 }
 async function surpriseQuiz() {
   G.pause = 1; slowmo = .2; JINGLE.lvl(); shake(.1);
-  banner('깜짝 퀴즈!', '경험치를 걸어 볼까요?'); budSay('깜짝 퀴즈다! 걸어 볼래?', 2);
+  banner('깜짝 퀴즈!', '경험치를 걸고 슬롯을 돌려요'); budSay('깜짝 퀴즈다! 걸어 볼래?', 2);
   await wait(TEST ? 20 : 600);
   const c = pick(dueCards(6));
   const bet = await chooseBet();
   const sl = bet > 0 ? await slotMachine(bet) : null;
-  const ok = await ask(makeQ(c), { tag: bet ? `깜짝 퀴즈 · ${bet} EXP 걸음` : '깜짝 퀴즈', time: 15 + 3 * perkN('time') });
+  const tag = !bet ? '깜짝 퀴즈' : sl.kind === 'bust' ? '깜짝 퀴즈 · 꽝(맞히면 위로 경험치)' : `깜짝 퀴즈 · 맞히면 ${sl.pay} EXP`;
+  const ok = await ask(makeQ(c), { tag, time: 15 + 3 * perkN('time') });
   const g = grade(c, ok); save();
-  if (bet) {
-    if (ok) { const gain = sl.pay - bet; addEXP(gain); txt(`+${gain} EXP!`, P.x, P.y - 48, '#ffd24a', 1); burst(P.x, P.y - 20, COL.gold, Math.min(60, 10 + gain / 40), 1.5); ring(P.x, P.y, 30, '#ffd24a', .5, 3); if (gain >= 1000) { shake(.5); punch(.06); budSay('대박!!! 경험치가 쏟아져!', 3); } }
-    else { addEXP(-bet); txt(`-${bet} EXP`, P.x, P.y - 48, '#ff8a9e', 1); shake(.3); budSay('으앗, 경험치를 잃었어… 다음엔 맞히자!', 2.5); }
+  if (bet && sl.kind === 'bust') {   // 꽝: 건 것은 이미 잃음. 맞히면 위로 경험치만
+    addEXP(-bet + (ok ? betSafe() : 0)); txt(`-${bet} EXP`, P.x, P.y - 48, '#ff8a9e', 1); shake(.3);
+    budSay(ok ? '깜깜이한테 먹혔지만 문제는 맞혔어! 위로 경험치를 받자' : '으앗, 꽝에 오답까지… 다음 판을 노리자!', 3);
+  } else if (bet) {
+    if (ok) {
+      const pot = await doubleUp(bet, sl.pay);   // 더블 업까지 끝난 최종 금액(실패하면 0)
+      const gain = pot - bet; addEXP(gain);
+      if (gain > 0) { txt(`+${gain} EXP!`, P.x, P.y - 48, '#ffd24a', 1); burst(P.x, P.y - 20, COL.gold, Math.min(80, 10 + gain / 40), 1.6); ring(P.x, P.y, 30, '#ffd24a', .5, 3); }
+      else txt(`${gain} EXP`, P.x, P.y - 48, '#ff8a9e', 1);
+      if (gain >= G.xpn * .5) { shake(.6); punch(.07); for (let i = 0; i < 24; i++) drop('frag', P.x, P.y); budSay('대박!!! 경험치가 쏟아져!', 3); }
+    } else { addEXP(-bet); txt(`-${bet} EXP`, P.x, P.y - 48, '#ff8a9e', 1); shake(.3); budSay('으앗, 걸었던 경험치를 잃었어… 다음엔 맞히자!', 2.5); }
   } else if (ok) { const g = betSafe(); addEXP(g); txt(`+${g} EXP`, P.x, P.y - 48, '#c8f0a8', 1); }
   if (ok) txt(`${c.term} ★${g.after}`, P.x, P.y - 64, '#ffe08a');
   G.sqT = 25 + R() * 10; G.pause = 0; slowmo = 1;
@@ -1395,11 +1584,11 @@ const betSafe = () => Math.max(50, Math.round(G.xpn * .06 / 10) * 10);   // 안 
 function chooseBet() {
   return new Promise(done => {
     modalOpen = true;
-    const max = Math.floor(G.xp / 100) * 100, r100 = v => Math.max(100, Math.round(v / 100) * 100), opts = [...new Set([.1, .25, .5].map(f => r100(G.xpn * f)))].filter(v => v <= max);   // 경험치 통의 10·25·50%
-    if (max > 0 && !opts.includes(max)) opts.push(max);
-    MODAL.innerHTML = `<div class="qbox pop bet"><div class="qtag">깜짝 퀴즈</div><div class="qh">경험치를 걸어요!</div>
-      <div class="qb">내 경험치 <b>${G.xp}</b> / ${G.xpn} EXP · 맞히면 슬롯 결과만큼 불어나고, 틀리면 건 만큼 잃어요</div>
-      <div class="bets">${opts.map(v => `<button class="bbtn" data-v="${v}">${v === max && !opts.slice(0, -1).includes(v) && opts.length > 1 ? `다 걸기<br>` : ''}${v}<br><small>통의 ${Math.round(v / G.xpn * 100)}%</small></button>`).join('')}<button class="bbtn safe" data-v="0">안 걸고 풀기<br><small>맞히면 +${betSafe()}</small></button></div></div>`;
+    const max = Math.floor(G.xp / 100) * 100, r100 = v => Math.max(100, Math.round(v / 100) * 100), opts = [...new Set([.1, .25, .5].map(f => r100(G.xpn * f)))].filter(v => v < max);   // 경험치 통의 10·25·50%
+    MODAL.innerHTML = `<div class="qbox pop bet"><div class="qtag">깜짝 퀴즈</div><div class="qh">얼마를 걸까요?</div>
+      <div class="qb">내 경험치 <b>${G.xp}</b> / ${G.xpn}<br><small>맞히면 슬롯 배수만큼 불어나고, 틀리면 건 만큼 잃어요</small></div>
+      <div class="bets">${opts.map(v => `<button class="bbtn" data-v="${v}">${v}<small>통의 ${Math.round(v / G.xpn * 100)}%</small></button>`).join('')}${max > 0 ? `<button class="bbtn allin" data-v="${max}">올인 ${max}<small>전부 걸기</small></button>` : ''}<button class="bbtn safe" data-v="0">안 걸기<small>맞히면 +${betSafe()}</small></button></div>
+      <div class="rule">${SLOT_RULE}</div></div>`;
     MODAL.style.display = 'flex';
     const fin = v => { MODAL.style.display = 'none'; MODAL.innerHTML = ''; modalOpen = false; done(v); };
     MODAL.querySelectorAll('.bbtn').forEach(b => b.onclick = () => { JINGLE.pick(3); fin(+b.dataset.v); });
@@ -1409,32 +1598,64 @@ function chooseBet() {
 function slotMachine(bet) {
   return new Promise(done => {
     modalOpen = true;
-    const r = rollSlot(bet);
-    MODAL.innerHTML = `<div class="qbox pop slotbox"><div class="qtag">경험치 슬롯</div>
-      <div class="slot"><div class="reel bet">${bet}</div><div class="reel" id="ro">?</div><div class="reel" id="rn">?.?</div></div>
-      <div class="qw" id="sres">돌아가는 중…</div></div>`;
+    const r = rollSlot(bet), sy = slotSyms(), img = s => s === 'G' ? sy.gold : s === 'K' ? sy.kk : sy.rel[s];
+    const pool = ['G', 'K', 0, 1, 2, 3, 0, 1, 2, 3];
+    MODAL.innerHTML = `<div class="qbox pop slotbox"><div class="qtag">유물 슬롯 · ${bet} EXP 걸음</div>
+      <div class="slot">${[0, 1, 2].map(i => `<div class="reel" id="r${i}"><img alt=""></div>`).join('')}</div>
+      <div class="qw" id="sres">돌아가는 중…</div><div class="rule">${SLOT_RULE}</div></div>`;
     MODAL.style.display = 'flex';
-    const ro = document.getElementById('ro'), rn = document.getElementById('rn');
-    const ops = ['+', '−', '×', '÷']; let k = 0, t0 = performance.now(), so = 0, sn = 0;
-    const T1 = TEST ? 60 : 900, T2 = TEST ? 120 : 1700;
+    const els = [0, 1, 2].map(i => document.getElementById('r' + i)), stopped = [0, 0, 0];
+    const tease = r.reels[0] === r.reels[1] && r.reels[0] !== 'K';   // 두 칸이 같으면 세 번째 릴이 오래 돎
+    const at = TEST ? [40, 70, 100] : [800, 1350, tease ? 3200 : 1900];
+    if (tease && !TEST) setTimeout(() => { if (!stopped[2]) { els[2].classList.add('tease'); document.getElementById('sres').innerHTML = `<b class="hot">${r.reels[0] === 'G' ? '황금 둘! 잭팟까지 하나!' : '두근두근… 하나만 더!'}</b>`; } }, at[1] + 80);
+    let k = 0; const t0 = performance.now();
     const iv = setInterval(() => {
       const el = performance.now() - t0; k++;
-      if (!so) { ro.textContent = ops[k % 4]; if (k % 2) tone([NOTE(70 + (k % 5))], 'square', .025, .03); }
-      if (!sn) rn.textContent = fmt1(Math.floor(Math.random() * 100) / 10);
-      if (!so && el > T1) { so = 1; ro.textContent = r.op; ro.classList.add('stop'); tone([NOTE(64), NOTE(76)], 'square', .07, .05); }
-      if (!sn && el > T2) {
-        sn = 1; rn.textContent = fmt1(r.n); rn.classList.add('stop'); clearInterval(iv);
-        const big = r.pay >= bet * 5;
-        big ? JINGLE.clear() : tone([NOTE(67), NOTE(79)], 'triangle', .08, .07);
-        document.getElementById('sres').innerHTML = `<div class="calc">${bet} ${r.op} ${fmt1(r.n)} = <b>${r.val}</b></div>
-          맞히면 <b class="g">${r.pay} EXP</b>${r.val < bet ? ' (줄어드는 수가 나와 본전)' : ` (+${r.pay - bet})`} · 틀리면 <b class="r">−${bet}</b>
-          <button class="qnext" id="sgo">문제 풀기!</button>`;
-        if (big) MODAL.querySelector('.slotbox').classList.add('jackpot');
+      els.forEach((e, i) => {
+        if (stopped[i]) return;
+        if (el > at[i]) { stopped[i] = 1; e.firstChild.src = img(r.reels[i]); e.classList.remove('tease'); e.classList.add('stop', r.reels[i] === 'G' ? 'gold' : r.reels[i] === 'K' ? 'kk' : 'rl'); tone([NOTE(64 + i * 4), NOTE(76 + i * 4)], 'square', .07, .05); shake(.04); return; }
+        if (i === 2 && tease && k % 2) return;            // 마지막 릴은 느리게
+        e.firstChild.src = img(pool[(k + i * 3) % pool.length]);
+      });
+      if (k % 2) tone([NOTE(70 + (k % 5))], 'square', .02, .03);
+      if (stopped.every(Boolean)) {
+        clearInterval(iv);
+        const box = MODAL.querySelector('.slotbox');
+        if (r.kind === 'jack') { box.classList.add('jackpot', 'mega'); JINGLE.clear(); setTimeout(JINGLE.clear, 500); shake(.5); }
+        else if (r.mult >= 5) { box.classList.add('jackpot'); JINGLE.clear(); }
+        else if (r.kind === 'bust') { box.classList.add('nope'); JINGLE.no(); }
+        else tone([NOTE(67), NOTE(79)], 'triangle', .08, .07);
+        document.getElementById('sres').innerHTML = r.kind === 'bust'
+          ? `<div class="calc r">${r.name}</div>건 경험치 <b class="r">${bet}</b>을 잃어요 · 문제를 맞히면 위로 경험치 +${betSafe()}<button class="qnext" id="sgo">문제 풀기</button>`
+          : `<div class="calc"><b>${r.name}</b> ${bet} × ${r.mult} = <b class="g">${r.pay}</b></div>맞히면 <b class="g">+${r.pay - bet}</b> · 틀리면 <b class="r">−${bet}</b><button class="qnext" id="sgo">문제 풀기!</button>`;
         const go = () => { MODAL.style.display = 'none'; MODAL.innerHTML = ''; modalOpen = false; done(r); };
         document.getElementById('sgo').onclick = go; if (BOT && window.__auto) setTimeout(go, autoMs(1800));
       }
-    }, 55);
+    }, 70);
   });
+}
+// 더블 업: 맞힐 때마다 판돈 ×2, 틀리면 이번 판을 몽땅 잃음(건 것까지). 세 번까지
+async function doubleUp(bet, pot) {
+  for (let n = 1; n <= 3; n++) {
+    const go = await new Promise(done => {
+      modalOpen = true;
+      MODAL.innerHTML = `<div class="qbox pop bet du"><div class="qtag">더블 업 ${n}/3</div><div class="qh">한 판 더 걸어 볼까요?</div>
+        <div class="qb">지금 받으면 <b class="g">+${pot - bet}</b><br>한 문제 더 맞히면 <b class="hot">+${pot * 2 - bet}</b> · 틀리면 <b class="r">−${bet}</b></div>
+        <div class="bets"><button class="bbtn allin" data-v="1">더블 업!<small>×2에 도전</small></button><button class="bbtn safe" data-v="0">받기<small>+${pot - bet} EXP</small></button></div></div>`;
+      MODAL.style.display = 'flex';
+      const fin = v => { MODAL.style.display = 'none'; MODAL.innerHTML = ''; modalOpen = false; done(v); };
+      MODAL.querySelectorAll('.bbtn').forEach(b => b.onclick = () => { JINGLE.pick(n * 3); fin(+b.dataset.v); });
+      if (BOT && window.__auto) setTimeout(() => fin(n === 1 && R() < .5 ? 1 : 0), autoMs(1500));
+    });
+    if (!go) return pot;
+    const c = pick(dueCards(8));
+    const ok = await ask(makeQ(c), { tag: `더블 업 · 맞히면 ${pot * 2} EXP`, time: 12 + 3 * perkN('time') });
+    grade(c, ok); save();
+    if (!ok) { budSay('더블 업 실패! 이번 판은 깜깜이 차지야…', 2.5); return 0; }
+    pot *= 2; JINGLE.clear(); burst(P.x, P.y - 20, COL.gold, 20, 1.2);
+  }
+  budSay('더블 업 세 번 성공! 최고야!', 3);
+  return pot;
 }
 
 // ---------- 레벨업 고르기 ----------
@@ -1443,11 +1664,14 @@ async function levelUp() {
   const open = Object.keys(SK).filter(k => (S.skills[k] || 0) < 5 && SK[k].era <= G.era && SK[k].era >= G.era - 1 && skCard(k));   // 12. 지금·바로 앞 시대 기술만
   const fresh = open.filter(k => SK[k].era === G.era && !S.skills[k]);      // 이번 시대 새 기술을 하나는 꼭 보여 줌
   const keys = [...shuffle(fresh).slice(0, 1), ...shuffle(open.filter(k => !fresh.slice(0, 1).includes(k)))].slice(0, 3);
+  if (ULT_LV() < 5 && (keys.length < 3 || R() < .35)) { if (keys.length >= 3) keys.pop(); keys.push('ult'); }   // 필살기 강화도 가끔 섞임(5단계까지, 생이 바뀌어도 남음)
   if (!keys.length) { P.hpMax += 2; P.hp = P.hpMax; txt('기술 다 배움! 최대 하트 +1', P.x, P.y - 40, '#ff8aa8', 1); G.pause = 0; slowmo = 1; return; }
   const k = await choose(`레벨 ${G.lv}! 기술을 하나 골라요`, keys.map(k => {
+    if (k === 'ult') { const n = ULT_LV() + 1; return { html: `<img src="${GOLDURL.hero || (GOLDURL.hero = GOLD[heroPre() + '1'] ? GOLD[heroPre() + '1'].toDataURL() : SPR.sp_bitsal)}"><i class="new">필살기</i><b>일필휘지 <i>Lv${n}</i></b><span>${ULT_INFO[n]}</span><small>필살기는 L 키로 써요 · 생이 바뀌어도 남아요</small>`, v: k }; }
     const s = SK[k], c = skCard(k), st = card(c.id);
-    return { html: `<img src="${SPR[s.icon] || SPR.sp_bitsal}">${s.era === G.era && s.era > 1 && !S.skills[k] ? '<i class="new">새 기술</i>' : ''}<b>${s.n} <i>Lv${(S.skills[k] || 0) + 1}</i></b><span>${s.d}</span><em>📖 ${c.term}: ${c.def}</em><small>카드 ${st.b}등급${st.dim ? '(흐림)' : ''} → 위력 ×${cardPow(c.id).toFixed(2)}</small>`, v: k };
+    return { html: `<img src="${SPR[s.icon] || SPR.sp_bitsal}">${s.era === G.era && s.era > 1 && !S.skills[k] ? '<i class="new">새 기술</i>' : ''}<b>${s.n} <i>Lv${(S.skills[k] || 0) + 1}</i></b><span>${s.d}</span><em><b>${c.term}</b> ${c.def}</em><small>카드 ${st.b}등급${st.dim ? '(흐림)' : ''} → 위력 ×${cardPow(c.id).toFixed(2)}</small>`, v: k };
   }));
+  if (k === 'ult') { S.ult = ULT_LV() + 1; save(); G.ult = 100; banner(`일필휘지 Lv${S.ult}!`, ULT_INFO[S.ult]); G.pause = 0; slowmo = 1; return; }   // 강화하면 바로 한 번 쓸 수 있게 꽉 채워 줌
   G.sk[k] = (G.sk[k] || 0) + 1; S.skills[k] = (S.skills[k] || 0) + 1; save(); renderBag();
   if (k === 'mak' || k === 'calm') { P.hpMax += 2; P.hp += 2; }
   G.pause = 0; slowmo = 1;
@@ -1475,7 +1699,7 @@ function update(dt) {
   if (G.offerSkip && G.iris >= 1) { G.offerSkip = 0; busy = true; timeCheck().then(() => busy = false); return; }
   if (G.pendingLv) { G.pendingLv--; busy = true; levelUp().then(() => busy = false); return; }
   if (!RM.cleared && ENT.some(e => e.st !== 'spawn' && e.st !== 'die') && !G.dead) { G.sqT -= dt; if (G.sqT <= 0) { busy = true; surpriseQuiz().then(() => busy = false); return; } }
-  stepPlayer(dt); stepSkills(dt); stepEnemies(dt); stepShots(dt); stepPicks(dt); stepPurify(dt);
+  stepPlayer(dt); stepUlt(dt); stepSkills(dt); stepEnemies(dt); stepShots(dt); stepPicks(dt); stepPurify(dt);
   if (RM.quest) { if (RM.quest.openT > 0) RM.quest.openT -= dt; if (RM.quest.done && RM.quest.doneT > 0) RM.quest.doneT -= dt; }
   for (const p of RM.props) spring(p, dt, 280, 10);
   if (!busy) { busy = true; stepRoom(dt).then(() => busy = false); }
@@ -1531,26 +1755,35 @@ function render(dt) {
   // 16. 방 넘어갈 때: 원이 닫히고 열림. 경로를 moveTo로 끊어 모서리에서 원까지 그어지던 선을 없앰
   if (G.iris < 1) { const r = Math.max(0, ease.out(G.iris) * 340), cx = sxp(P.x), cy = syp(P.y - 12); ctx.fillStyle = '#120f2a'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.moveTo(cx + r, cy); ctx.arc(cx, cy, r, 0, 6.2832, true); ctx.closePath(); ctx.fill('evenodd');
     if (r > 2) { ctx.strokeStyle = ERAS[G.era].col[0]; ctx.globalAlpha = .7; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 1; } }
+  drawUlt();
   drawHUD();
   if (G.dead) { ctx.fillStyle = `rgba(18,15,42,${clamp(1 - G.dead / 1.6, 0, 1)})`; ctx.fillRect(0, 0, W, H); }
 }
 // 지금 동작에 맞는 그림 한 칸(정면 대기 / 옆 걷기 4 / 공격 4 / 맞기 2 / 구르기 2)
+// 콤보 단계별 몸짓: 0 가로 베기, 1 올려 베기(반대로 기울기), 2 회오리(한 바퀴 돌기), 3 내려찍기(뛰어올랐다 쾅)
+function comboPose(n0) {
+  const A = ATK[P.atkStage], el = A.T - P.atkT, u = clamp(el / A.T, 0, 1);
+  if (A.spin) { const k = clamp((el - A.a0 * .5) / (A.a1 - A.a0 * .5), 0, 1); return { n: n0('atk2'), rot: ease.out(k) * 6.283, ctr: 1, oy: -2 }; }
+  if (A.slam) {
+    if (el < A.a0) { const k = el / A.a0; return { n: n0(k < .35 ? 'atk0' : 'atk1'), oy: -Math.sin(k * Math.PI * .5) * 16, rot: -.35 * k }; }   // 뛰어올라 붓을 치켜듦
+    return { n: n0(el < A.a1 ? 'atk2' : 'atk3'), rot: el < A.a1 ? .3 : .1 };
+  }
+  const f = el < .04 ? 'atk0' : el < .075 ? 'atk1' : el < A.T - .06 ? 'atk2' : 'atk3';
+  return P.atkStage === 1 ? { n: n0(f), rot: u < .5 ? .22 : -.12 } : { n: n0(f), rot: u < .3 ? -.1 : 0 };
+}
 function heroFrame() {
   const L = heroPre();
   if (!IMG[L + 'walk0']) {   // 이 옷의 동작 그림이 아직 없음 → 정면 그림 + 손맛 움직임
     const n = `hero_${P.look}_${outfitNow()}`;
     if (P.dodgeT > 0) { const k = 1 - P.dodgeT / .26; return { n, rot: k * 6.283, oy: -3, ctr: 1, sc: .8 }; }
     if (P.hurtT > 0) return { n, rot: -.25 };
-    if (P.atkT > 0) { const T = P.atkStage === 2 ? .34 : .24, el = (T - P.atkT) / T; return { n, rot: el < .25 ? -.18 : el < .6 ? .32 : .12 }; }
+    if (P.atkT > 0) { const f = comboPose(() => n); if (!ATK[P.atkStage].spin && !ATK[P.atkStage].slam) { const el = (ATK[P.atkStage].T - P.atkT) / ATK[P.atkStage].T; f.rot = (P.atkStage === 1 ? -1 : 1) * (el < .25 ? -.18 : el < .6 ? .32 : .12); } return f; }
     if (Math.hypot(P.vx, P.vy) > 30) return { n, rot: Math.sin((P.wph || 0) * 1.57) * .09, oy: -Math.abs(Math.sin((P.wph || 0) * 1.57)) * 2 };
     return { n, idle: 1 };
   }
   if (P.dodgeT > 0) { const k = 1 - P.dodgeT / .26; return { n: L + (k < .2 || k > .85 ? 'roll0' : 'roll1'), rot: k > .2 && k < .85 ? (k - .2) / .65 * 6.283 : 0, oy: k > .2 && k < .85 ? -3 : 0, ctr: 1 }; }
   if (P.hurtT > 0) return { n: L + (P.hurtT > .13 ? 'hurt0' : 'hurt1') };
-  if (P.atkT > 0) {
-    const T = P.atkStage === 2 ? .34 : .24, el = T - P.atkT;
-    return { n: L + (el < .05 ? 'atk0' : el < .085 ? 'atk1' : el < T - .07 ? 'atk2' : 'atk3') };
-  }
+  if (P.atkT > 0) return comboPose(s => L + s);
   if (Math.hypot(P.vx, P.vy) > 30) return { n: L + 'walk' + (Math.floor(P.wph || 0) % 4) };
   return { n: L + '1', idle: 1 };
 }
@@ -1646,7 +1879,7 @@ function drawPortal() {
 }
 function drawPick(p) {
   const b = Math.sin(p.t * 8) * 1.5, x = sxp(p.x), y = syp(p.y - p.h - 6 + (p.h ? 0 : b));
-  if (p.k === 'heart') { heart(x - 4, y - 4, 2); return; }
+  if (p.k === 'heart') { bigHeart(x - 7, y - 10, 1, false); return; }
   if (p.k === 'word') {
     const s = 1 + Math.max(0, .5 - p.t) * .8; ctx.save(); ctx.translate(x, y - 4); ctx.scale(s, s);
     ctx.fillStyle = 'rgba(255,210,74,.35)'; ctx.fillRect(-10, -10, 20, 20); ctx.fillStyle = '#2b2140'; ctx.fillRect(-8, -8, 16, 16);
@@ -1673,9 +1906,10 @@ function bubble(t, x, y, who) {
   ctx.font = '10px Galmuri11, monospace';
   const maxW = 200, lines = fitLines(wrapText(t, maxW, 1), 6, maxW);
   const w = Math.ceil(Math.max(...lines.map(l => ctx.measureText(l).width))) + 12, h = lines.length * 12 + 5;
-  const top = (RM && RM.quest ? (G.questBottom || 64) : 4) + (who ? 11 : 0);
   const ax = sxp(x), tipY = syp(y);                       // 꼬리 끝(정령 머리 위)
   const bx = Math.round(clamp(ax - w / 2, 4, W - w - 4));
+  const qb = RM && RM.quest && !(RM.quest.done && RM.quest.doneT <= 0) && G.questBox, hitQ = qb && bx + w > qb[0] - 4;   // 퀘스트 창과 겹칠 때만 그 아래로
+  const top = (hitQ ? (G.questBottom || 64) : bx < 150 ? 96 : 4) + (who ? 11 : 0);   // 왼쪽 위는 하트·레벨·필살 자리
   let by = Math.round(tipY - h - 5); const tail = by >= top; if (!tail) by = top;
   ctx.fillStyle = '#2b2140'; ctx.fillRect(bx - 1, by - 1, w + 2, h + 2); ctx.fillStyle = '#fff6d0'; ctx.fillRect(bx, by, w, h);
   if (tail) {   // 도트 꼬리(아래로 3칸 좁아짐)
@@ -1691,15 +1925,17 @@ function bubble(t, x, y, who) {
   }
 }
 // 큰 하트 = 작은 하트 5칸. 왼쪽부터 채운 만큼 빨강, 꽉 찬 묶음은 금테
+// 하트는 네모 바탕 없이 하트 모양 그대로 테두리를 두름(예전엔 까만 네모 안에 하트가 들어 있었음)
+const HEART_PX = [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]];
+function heartOutline(x, y, s, col, grow = 1) { ctx.fillStyle = col; for (const [a, b] of HEART_PX) ctx.fillRect(x + a * s - grow, y + b * s - grow, s + grow * 2, s + grow * 2); }
 function bigHeart(x, y, f, full) {
-  const px = [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]];
-  ctx.fillStyle = full ? '#ffd24a' : '#2b2140'; ctx.fillRect(x - 2, y - 2, 18, 16); ctx.fillStyle = '#2b2140'; ctx.fillRect(x - 1, y - 1, 16, 14);
-  for (const [a, b] of px) { ctx.fillStyle = (a + .5) / 7 <= f + .001 ? (b === 1 && a < 3 ? '#ffb3c6' : '#ff5a7a') : '#5b4680'; ctx.fillRect(x + a * 2, y + b * 2, 2, 2); }
+  if (full) heartOutline(x, y, 2, '#ffd24a', 2);
+  heartOutline(x, y, 2, '#2b2140', 1);
+  for (const [a, b] of HEART_PX) { ctx.fillStyle = (a + .5) / 7 <= f + .001 ? (b === 1 && a < 3 ? '#ffb3c6' : '#ff5a7a') : '#5b4680'; ctx.fillRect(x + a * 2, y + b * 2, 2, 2); }
 }
 function heart(x, y, fill) {   // fill: 0 빈, 1 반, 2 꽉
-  const px = [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]];
-  ctx.fillStyle = '#2b2140'; ctx.fillRect(x - 1, y - 1, 9, 8);
-  for (const [a, b] of px) { ctx.fillStyle = fill === 2 || (fill === 1 && a < 3.5) ? (b === 1 && a < 3 ? '#ffb3c6' : '#ff5a7a') : '#5b4680'; ctx.fillRect(x + a, y + b, 1, 1); }
+  heartOutline(x, y, 1, '#2b2140', 1);
+  for (const [a, b] of HEART_PX) { ctx.fillStyle = fill === 2 || (fill === 1 && a < 3.5) ? (b === 1 && a < 3 ? '#ffb3c6' : '#ff5a7a') : '#5b4680'; ctx.fillRect(x + a, y + b, 1, 1); }
 }
 function drawHUD() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1710,8 +1946,20 @@ function drawHUD() {
   const tx = (t, x, y, c = '#fff') => { ctx.fillStyle = '#2b2140'; ctx.fillText(t, x + 1, y + 1); ctx.fillStyle = c; ctx.fillText(t, x, y); };
   tx(`Lv ${G.lv}`, 8, 30, '#ffe08a');
   ctx.fillStyle = '#2b2140'; ctx.fillRect(38, 24, 62, 6); ctx.fillStyle = '#8fd46a'; ctx.fillRect(39, 25, 60 * Math.min(1, G.xp / G.xpn), 4);
-  ctx.font = '8px Galmuri11, monospace'; tx(`EXP ${G.xp}/${G.xpn}`, 39, 40, '#c8f0a8'); ctx.font = '10px Galmuri11, monospace';
-  tx(`조각 ${G.frag}`, 8, 53, '#fff6d0');
+  ctx.font = '8px Galmuri11, monospace'; tx(`EXP ${G.xp}/${G.xpn}`, 39, 40, '#c8f0a8');
+  // 필살기 게이지: 꽉 차면 금빛으로 깜빡이며 누를 키를 알려 줌
+  const full = G.ult >= 100, blink = full && Math.sin(G.t * 10) > 0;
+  tx('필살', 8, 52, full ? '#ffd24a' : '#d8c8ff');
+  ctx.fillStyle = full ? (blink ? '#fff6d0' : '#ffd24a') : '#2b2140'; ctx.fillRect(38, 46, 62, 6); ctx.fillStyle = '#2b2140'; ctx.fillRect(39, 47, 60, 4);
+  ctx.fillStyle = full ? (blink ? '#fff6d0' : '#ffd24a') : '#c69cff'; ctx.fillRect(39, 47, 60 * Math.min(1, G.ult / 100), 4);
+  if (full) tx(document.body.classList.contains('touch') ? '필살 버튼!' : 'L 키!', 104, 52, blink ? '#fff6d0' : '#ffd24a');
+  ctx.font = '10px Galmuri11, monospace';
+  tx(`조각 ${G.frag}`, 8, 66, '#fff6d0');
+  if (G.hits >= 3 && G.hitT > 0) {   // 연타 수(많을수록 크고 노랗게)
+    const s = 1 + Math.min(.6, G.hits / 60) + Math.max(0, G.hitT - 1.45) * 2;
+    ctx.save(); ctx.translate(8, 86); ctx.scale(s, s); ctx.globalAlpha = Math.min(1, G.hitT * 2);
+    tx(`${G.hits} 연타!`, 0, 0, G.hits >= 30 ? '#ff8a5a' : G.hits >= 10 ? '#ffd24a' : '#fff6d0'); ctx.restore();
+  }
   tx(`${S.life}번째 생 · 전생 Lv ${pastLevel()}`, W - 8 - ctx.measureText(`${S.life}번째 생 · 전생 Lv ${pastLevel()}`).width, H - 8, '#d8c8ff');
   drawEraBar(tx);
   if (RM.quest) drawQuest(RM.quest);
@@ -1725,7 +1973,7 @@ function renderBag() {
   const tip = document.getElementById('tip');
   p.querySelectorAll('.bi').forEach(b => {
     const show = () => { const k = b.dataset.k, s = SK[k], c = skCard(k), old = s.era <= G.era - 1;
-      tip.innerHTML = `<b>${s.n} Lv${G.sk[k]}</b><span>${s.d}</span>${c ? `<em>📖 ${c.term}: ${c.def}</em>` : ''}<small>${ERA_NAME[s.era]} 기술${old ? ' · 다음 시대로 가면 기억 조각이 돼요' : ''}</small>`; tip.style.display = 'block'; };
+      tip.innerHTML = `<b>${s.n} Lv${G.sk[k]}</b><span>${s.d}</span>${c ? `<em><b>${c.term}</b> ${c.def}</em>` : ''}<small>${ERA_NAME[s.era]} 기술${old ? ' · 다음 시대로 가면 기억 조각이 돼요' : ''}</small>`; tip.style.display = 'block'; };
     const hide = () => { tip.style.display = 'none'; };
     b.onmouseenter = show; b.onfocus = show; b.onclick = show; b.onmouseleave = hide; b.onblur = hide;
   });
@@ -1751,7 +1999,7 @@ async function rebirth() {
   S.perks.push(k); save();
   startRun();
 }
-function startRun() { state = 'game'; newRun(); }
+function startRun() { state = 'game'; clearKeys(); newRun(); }
 
 // ---------- 2~9시대 기술 ----------
 function shoot(k, a, sp, life, dmg, o = {}) { SHOT.push({ k, x: P.x, y: P.y - 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, dmg, p: 1, r: o.r || 5, spin: 0, ...o }); }
@@ -1888,20 +2136,26 @@ function relicBook(shop) {
 
 // ===== screens.js — 타이틀·코드·프롤로그·성장·환생·클리어, 메인 루프 =====
 const SCR = document.getElementById('screen');
+SCR.style.setProperty('--bg', `url(${TITLE_IMG})`);   // 화면 바탕: 남색 대신 타이틀 그림을 흐리고 어둡게
 function showScr(html, cls = '') { SCR.className = 'scr ' + cls; SCR.innerHTML = html; SCR.style.display = 'flex'; }
 function hideScr() { SCR.style.display = 'none'; SCR.innerHTML = ''; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+function lastSave() { try { const c = localStorage.getItem('hsr:last'); return c ? loadCode(c) : null; } catch (_) { return null; } }
+const whereNow = s => s.cp ? `${s.cp + 1}시대 ${ERA_NAME[s.cp + 1]}부터` : '1시대 선사 시대부터';
 function screenTitle() {
   state = 'title';
+  const old = lastSave();
   showScr(`<img class="tart" src="${TITLE_IMG}"><div class="tlogo"><small>5학년 2학기 사회</small><span>한국사에 환생했더니</span><b>무한 레벨업</b></div><div class="tbox">
-    <button class="big" id="go">시작하기</button> <button class="qnext autobtn" id="auto">▶ 자동 재생 보기 (1.5배속)</button><div class="hint">태블릿은 가로로 · 키보드: 이동 WASD, 공격 J/스페이스, 구르기 K/시프트</div></div>`, 'title');
+    ${old ? `<button class="big" id="cont">이어하기</button><div class="tsave">${esc(old.code)} · ${old.life}번째 생 · ${whereNow(old)}</div>
+    <button class="qnext" id="go">새로 시작하기 · 다른 코드</button>` : `<button class="big" id="go">시작하기</button>`}
+    <div class="hint">이동 WASD · 공격 J(연타하면 4단 콤보) · 구르기 K · 필살기 L<br>태블릿은 가로로 들어요</div></div>`, 'title');
   document.getElementById('go').onclick = () => { unlockAudio(); JINGLE.ok(); screenCode(); };
-  document.getElementById('auto').onclick = () => { location.hash = 'autoplay'; location.reload(); };
+  if (old) document.getElementById('cont').onclick = () => { unlockAudio(); JINGLE.ok(); S = old; screenGrowth(); };
 }
 function screenCode() {
-  showScr(`<div class="panel pop"><h2>나만의 이어하기 코드</h2>
-    <p>이름 대신 쓸 낱말 + 숫자 네 자리<br><small>예: 고인돌1234 · 다음에 이 코드로 이어서 해요</small></p>
+  showScr(`<div class="panel pop"><h2>내 기록 코드</h2>
+    <p>낱말 + 숫자 네 자리로 만들어요<br><small>예: 고인돌1234 · 전에 쓴 코드를 넣으면 그 기록에서 이어서 해요</small></p>
     <input id="code" maxlength="12" placeholder="낱말1234" autocomplete="off">
     <div class="looks"><button data-l="m" class="lk on"><img src="${SPR.hero_m_1}"></button><button data-l="f" class="lk"><img src="${SPR.hero_f_1}"></button></div>
     <div class="err" id="err"></div><button class="big" id="ok">들어가기</button></div>`);
@@ -1917,16 +2171,17 @@ function screenCode() {
   };
   document.getElementById('ok').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
 }
+// 이야기 그림: 이모지 대신 게임 도트 그림(주인공·정령·깜깜이)
 const PRO = [
-  ['📖', '기말 시험 전날 밤, 사회책을 펴 놓고 공부하던 나는…'],
-  ['💤', '꾸벅꾸벅 졸다가 의자째 뒤로 쿵! 쓰러지고 말았다.'],
-  ['✨', '눈을 떠 보니 처음 보는 들판. 손에는 돌도끼, 어깨엔 빗살무늬 토기 정령 \'빗살이\'가 앉아 있다.'],
-  ['🌑', '"큰일이야! 깜깜이들이 역사의 기억을 삼키고 있어. 기억을 되찾아 줘!"'],
+  [() => `hero_${S.look}_1`, '기말 시험 전날 밤,\n사회책을 펴 놓고 공부하던 나는…'],
+  [() => `hero_${S.look}_hurt0`, '꾸벅꾸벅 졸다가\n의자째 뒤로 쿵! 쓰러지고 말았다.'],
+  [() => 'sp_bitsal', '눈을 떠 보니 처음 보는 들판.\n손에는 돌도끼, 어깨엔 빗살무늬 토기 정령 \'빗살이\'가 앉아 있다.'],
+  [() => 'kk_big', '"큰일이야! 깜깜이들이 역사의 기억을 삼키고 있어.\n기억을 되찾아 줘!"'],
 ];
 function screenPrologue(i = 0) {
   if (i >= PRO.length) return startRun0();
   const [ic, t] = PRO[i];
-  showScr(`<div class="panel story pop"><div class="sic">${ic}</div><p>${t}</p><button class="big" id="nx">${i === PRO.length - 1 ? '모험 시작!' : '다음'}</button></div>`);
+  showScr(`<div class="panel story pop"><img class="sic" src="${SPR[ic()] || SPR.sp_bitsal}" alt=""><p>${esc(t).replace(/\n/g, '<br>')}</p><button class="big" id="nx">${i === PRO.length - 1 ? '모험 시작!' : '다음'}</button></div>`);
   document.getElementById('nx').onclick = () => { JINGLE.pick(i * 2); screenPrologue(i + 1); };
   if (BOT) setTimeout(() => { if (SCR.querySelector('#nx')) screenPrologue(i + 1); }, TEST ? 20 : autoMs(2600));
 }
@@ -1947,7 +2202,7 @@ function screenGrowth() {
     <div class="vs"><div><small>지난번의 나</small><b>${prev ? prev.lv : '-'}</b></div><div class="arr">→</div><div><small>지금의 나</small><b class="up">${now.lv}</b></div></div>
     <p>${prev ? (d > 0 ? `전생 레벨이 <b class="g">+${d}</b> 자랐어요!` : '오늘도 이어서 기억을 키워 봐요') : '첫 기록이에요'} · ${S.life}번째 생 · 클리어 ${S.clears}번</p>
     ${bars(now)}<small>카드 등급(별)이 높을수록 기술이 세져요</small>${eraStrip()}<small>시대 기억이 클수록 그 시대에서 더 세져요 · 가장 멀리 간 시대: ${S.best ? ERA_NAME[S.best] : '아직 없음'}</small>
-    <button class="big" id="ok">다시 태어나기</button> <button class="qnext" id="book">유물 도감 ${relicCount()}/${relics().length}</button></div>`);
+    <button class="big" id="ok">${S.cp ? '이어하기' : '모험 시작'}</button><small class="where">${whereNow(S)}</small> <button class="qnext" id="book">유물 도감 ${relicCount()}/${relics().length}</button></div>`);
   document.getElementById('book').onclick = () => relicBook(0);
   document.getElementById('ok').onclick = () => { S.prev = now; save(); startRun0(); };
 }
@@ -1956,7 +2211,7 @@ function startRun0() { hideScr(); S.prev = S.prev || snapshot(); save(); documen
 function screenRebirth(before, after, dimN, keys) {
   document.body.classList.remove('playing');
   return new Promise(done => {
-    showScr(`<div class="panel pop reb"><div class="sic">🌀</div><h2>${S.life}번째 생으로 환생!</h2>
+    showScr(`<div class="panel pop reb"><img class="sic" src="${SPR.kk_pure || SPR.sp_bitsal}" alt=""><h2>${S.life}번째 생으로 환생!</h2>
       <p>쓰러졌지만 기억은 남았어요.<br>${S.cp ? `<b>${ERA_NAME[Math.min(9, S.cp + 1)]}</b>의 시간의 문 앞에서 다시 시작해요.<br>` : ''}전생 레벨 <b>${before.lv}</b> → <b class="up">${after.lv}</b>${dimN ? ` · <span class="r">흐려진 기억 ${dimN}개</span>(제단에서 다시 맞히면 돌아와요)` : ''}</p>
       ${bars(after)}${eraStrip()}${Object.keys(S.skills || {}).length ? `<p class="keep">배운 기술 ${Object.keys(S.skills).length}개는 그대로 남아요: ${Object.entries(S.skills).map(([k, v]) => SK[k].n + ' ' + v).join(' · ')}</p>` : ''}<h3>전생의 선물을 하나 골라요 (영원히 남아요)</h3>
       <div class="cards">${keys.map(k => `<button class="card" data-k="${k}"><b>${PERKS[k].n}</b><span>${PERKS[k].d}</span><small>가진 수 ${perkN(k)}</small></button>`).join('')}</div></div>`, 'dark');
@@ -1968,7 +2223,7 @@ function screenRebirth(before, after, dimN, keys) {
 function showEnding(miss) {
   state = 'over'; document.body.classList.remove('playing');
   const now = snapshot(), all = CARDS.filter(c => card(c.id).b >= 5).length;
-  showScr(`<div class="panel pop"><div class="sic">🌅</div><h2>모든 시대의 기억이 이어졌어요!</h2>
+  showScr(`<div class="panel pop"><img class="sic" src="${SPR.pr_gate}" alt=""><h2>모든 시대의 기억이 이어졌어요!</h2>
     <div class="tline">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((e, i) => `<span style="background:${ERAS[e].col[0]};animation-delay:${i * .12}s">${ERA_NAME[e]}</span>`).join('')}</div>
     <p>깜깜이들이 삼킨 역사를 모두 되찾았어요. 의자에서 일어난 나는… 왠지 사회책이 다 기억나는 것 같다!</p>
     <p>유물 도감 <b>${relicCount()}/${relics().length}</b> · <b>완전 기억 모드</b>가 열렸어요: 카드 ${CARDS.length}개를 모두 5등급(전설)으로! 지금 전설 카드 ${all}개</p>
@@ -2030,6 +2285,7 @@ function startAutoplay() {
       const boss = live.find(e => e.t.boss);
       if (boss && boss.st === 'slam' && !boss.jumping && Math.hypot(boss.x - P.x, boss.y - P.y) < 70) { go(P.x - (boss.x - P.x), P.y - (boss.y - P.y)); IN.dodge = 1; return; }
       if (P.hp <= 3 && bd < 40 && R() < .15) IN.dodge = 1;
+      if (G.ult >= 100 && (live.length >= 3 || boss)) IN.ult = 1;   // 필살기는 여럿이 있을 때
       if (bd > 26 + t.t.r) go(t.x, t.y); else { stop(); IN.atk = 1; }
       return;
     }
@@ -2056,6 +2312,7 @@ function startAutoplay() {
 }
 function stopAutoplay() {
   if (!AP) return;
+  if (location.hash === '#autoplay') history.replaceState(null, '', location.pathname + location.search);   // 새로 고침하면 다시 자동 재생되지 않게
   clearInterval(AP.pilot); clearInterval(AP.label); update = AP.base; AP = null;
   window.__auto = 0;                          // 이제부터 문제 창은 직접 풀어요
   ['KeyD', 'KeyA', 'KeyS', 'KeyW'].forEach(k => { KEY[k] = 0; });
