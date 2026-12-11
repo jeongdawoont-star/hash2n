@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "모닥불 마을",
+    desc: "친구들과 도트 섬에 모여 사는 마을 게임이다. 무덤가의 지하무덤에 내려가면 갈 때마다 새로 짜이는 던전에서 친구 캐릭터의 그림자와 겨루고, 키운 능력치는 숲 사냥에도 이어진다.",
+    tags: "pixel-art, village, dungeon, roguelike, rpg, friends, online, games",
+    category: "games",
+    link: "https://modakbul-village.web.app/proto/f/",
+    image: "img/modakbul-village.png",
+  },
+
+  {
     title: "신키우기",
     desc: "세계 신화 속 신 38명이 시대를 거슬러 싸우는 3D 배틀 게임이다. 스토리 모드에서 그림자에 갇힌 신을 하나씩 깨우고 마을을 돌보며, 배틀 모드에서는 컴퓨터나 친구들과 온라인으로 겨룬다.",
     tags: "threejs, 3d, mythology, gods, story, battle, online, games",
