@@ -37,7 +37,7 @@ export const RECORDS = [
     tags: "godot, puzzle, lemmings-like, pixel-art, 3d, strategy, touch, games",
     category: "games",
     link: "./vibe-apps/maou-sanbou/",
-    image: "img/maou-sanbou.png",
+    image: "img-re/maou-sanbou.avif",
   },
 
   {
