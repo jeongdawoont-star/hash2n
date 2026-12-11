@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>간식짝찾기</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; font-family: "Malgun Gothic", sans-serif; background: linear-gradient(180deg, #fdf2f8, #ede9fe); color: #4c1d95; }
+  #wrap { max-width: 520px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .top { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 12px 16px; border-radius: 14px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
+  .ver { text-align: center; font-size: 12px; color: #7c3aed; opacity: 0.85; margin-top: -4px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card { aspect-ratio: 1 / 1; border-radius: 14px; border: 2px solid #c4b5fd; font-weight: 800; cursor: pointer; padding: 2px;
+    background: linear-gradient(145deg, #ddd6fe, #c4b5fd); color: #6d28d9; box-shadow: 0 4px 0 #a78bfa; transition: transform 0.15s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit; }
+  .card .back { font-size: 20px; letter-spacing: -0.5px; text-shadow: 0 1px 0 #fff; }
+  .card .emo { font-size: 34px; line-height: 1; }
+  .card .name { font-size: 11px; color: #6b7280; font-weight: 700; white-space: nowrap; }
+  .card.open { background: #fff; color: #111; border: 2px solid #f472b6; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+  .card.matched { background: #dcfce7; border: 2px solid #22c55e; transform: scale(0.94); }
+  .btn { padding: 12px 24px; font-size: 16px; font-weight: 800; border: none; border-radius: 12px; background: #8b5cf6; color: #fff; cursor: pointer; }
+  #msg { text-align: center; font-weight: 800; font-size: 17px; color: #be185d; min-height: 26px; }
+  /* v2: 콤보 반짝임 + 간식 천재 */
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(250,204,21,0.45) 60%, rgba(236,72,153,0.25)); z-index: 50; }
+  #flash.on { animation: flashAnim 0.5s ease-out; }
+  @keyframes flashAnim { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+  #genius { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0); pointer-events: none; z-index: 60;
+    font-size: 54px; font-weight: 900; color: #f59e0b; white-space: nowrap; text-shadow: 0 4px 0 #7c3aed, 0 0 18px #fff; }
+  #genius.on { animation: geniusAnim 1.3s ease-out forwards; }
+  @keyframes geniusAnim { 0% { transform: translate(-50%, -50%) scale(0) rotate(-10deg); opacity: 0; }
+    25% { transform: translate(-50%, -50%) scale(1.25) rotate(4deg); opacity: 1; }
+    45% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+    100% { transform: translate(-50%, -70%) scale(1); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<div id="genius">간식 천재!</div>
+<div id="wrap">
+  <div class="top">
+    <span>🍡 간식짝찾기</span>
+    <span>⏱ <span id="timer">0</span>초 · 최고 <span id="best">-</span></span>
+  </div>
+  <div class="ver">v2 업데이트: ⭐5-1 보라 뒷면, 연속 콤보 반짝이, 딩동댕 소리가 생겼어요!</div>
+  <div id="msg">우리 반 최애 간식 8쌍을 찾아 보세요! (05번 도윤 예시)</div>
+  <div class="grid" id="grid"></div>
+  <button class="btn" id="resetBtn">다시 시작 (시도: <span id="tries">0</span>회)</button>
+</div>
+<script>
+// 기획서 간식 8종 (이모지 + 이름)
+const PAIRS = [
+  { emo: '🌶️', name: '떡볶이' }, { emo: '🍡', name: '탕후루' },
+  { emo: '🍦', name: '아이스크림' }, { emo: '🍜', name: '라면' },
+  { emo: '🍕', name: '피자' }, { emo: '🍩', name: '도넛' },
+  { emo: '🍰', name: '딸기케이크' }, { emo: '🍔', name: '햄버거' }
+];
+const BACK_HTML = '<span class="back">⭐5-1</span>';
+const gridEl = document.getElementById('grid'), triesEl = document.getElementById('tries'), timerEl = document.getElementById('timer'), bestEl = document.getElementById('best'), msgEl = document.getElementById('msg');
+const flashEl = document.getElementById('flash'), geniusEl = document.getElementById('genius');
+const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
+function beep(f, d = 0.08, delay = 0, type = 'sine', vol = 0.12) {
+  try {
+    if (!actx) actx = new AudioCtx();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + delay;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+// v2: 딩동댕 (도-미-솔 차임)
+function playDingDongDaeng() {
+  beep(523, 0.25, 0, 'triangle', 0.18);
+  beep(659, 0.25, 0.16, 'triangle', 0.18);
+  beep(784, 0.45, 0.32, 'triangle', 0.2);
+  beep(1568, 0.3, 0.32, 'sine', 0.05);
+}
+// v2: 연속 정답 반짝임
+function flashScreen() {
+  flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
+}
+// v2: 3콤보 이상 "간식 천재!"
+function showGenius(c) {
+  geniusEl.textContent = `간식 천재! ${c}콤보`;
+  geniusEl.classList.remove('on'); void geniusEl.offsetWidth; geniusEl.classList.add('on');
+}
+function faceHTML(item) { return `<span class="emo">${item.emo}</span><span class="name">${item.name}</span>`; }
+
+let bestSec = Number(localStorage.getItem('best_snack05') || 0);
+if (bestSec > 0) bestEl.textContent = bestSec + '초';
+
+let deck = [], opened = [], matched = 0, tries = 0, sec = 0, combo = 0, lock = false, tid = null;
+function init() {
+  clearInterval(tid);
+  deck = [...PAIRS, ...PAIRS].sort(() => Math.random() - 0.5);
+  opened = []; matched = 0; tries = 0; sec = 0; combo = 0; lock = false;
+  triesEl.textContent = 0; timerEl.textContent = 0;
+  msgEl.textContent = '같은 간식 카드 2장을 찾아 보세요!';
+  gridEl.innerHTML = '';
+  deck.forEach((item, i) => {
+    const btn = document.createElement('button'); btn.className = 'card'; btn.dataset.idx = i; btn.innerHTML = BACK_HTML;
+    btn.setAttribute('aria-label', '뒤집힌 카드');
+    btn.onclick = () => flip(btn, i, item);
+    gridEl.appendChild(btn);
+  });
+  tid = setInterval(() => { sec++; timerEl.textContent = sec; }, 1000);
+}
+function flip(btn, idx, item) {
+  if (lock || btn.classList.contains('open') || btn.classList.contains('matched')) return;
+  btn.classList.add('open'); btn.innerHTML = faceHTML(item); btn.setAttribute('aria-label', item.name); beep(520, 0.05);
+  opened.push({ btn, idx, sym: item.name });
+  if (opened.length === 2) {
+    tries++; triesEl.textContent = tries;
+    const [a, b] = opened;
+    if (a.sym === b.sym) {
+      a.btn.classList.add('matched'); b.btn.classList.add('matched');
+      opened = []; matched++; combo++;
+      playDingDongDaeng();
+      if (combo >= 2) flashScreen();
+      if (combo >= 3) showGenius(combo);
+      msgEl.textContent = combo >= 2 ? `🔥 ${combo}연속 콤보! 대단해요!` : '정답! 간식 짝을 찾았어요!';
+      if (matched === PAIRS.length) {
+        clearInterval(tid);
+        if (bestSec === 0 || sec < bestSec) { bestSec = sec; localStorage.setItem('best_snack05', bestSec); bestEl.textContent = bestSec + '초'; }
+        msgEl.textContent = `🎉 클리어! ${sec}초 (${tries}번 시도)`; beep(980, 0.3, 0.8);
+      }
+    } else {
+      combo = 0; lock = true;
+      setTimeout(() => {
+        a.btn.classList.remove('open'); a.btn.innerHTML = BACK_HTML; a.btn.setAttribute('aria-label', '뒤집힌 카드');
+        b.btn.classList.remove('open'); b.btn.innerHTML = BACK_HTML; b.btn.setAttribute('aria-label', '뒤집힌 카드');
+        opened = []; lock = false;
+      }, 600);
+    }
+  }
+}
+document.getElementById('resetBtn').onclick = init;
+init();
+</script>
+</body>
+</html>

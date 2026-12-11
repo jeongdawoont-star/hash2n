@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>급식실대탈출</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: "Malgun Gothic", sans-serif; background: #0284c7; color: #fff; }
+  #wrap { position: relative; width: 100%; max-width: 720px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
+  #hud { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #0369a1; font-weight: 800; font-size: 16px; }
+  #game { flex: 1; width: 100%; display: block; }
+  .overlay { position: absolute; inset: 0; background: rgba(12,74,110,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 10; }
+  .overlay.hidden { display: none; }
+  h1 { margin: 0 0 10px; font-size: 30px; }
+  p { margin: 6px 0; color: #e0f2fe; line-height: 1.5; }
+  #hud { padding-right: 64px; }
+  #soundBtn { position: absolute; top: 4px; right: 8px; z-index: 20; width: 44px; height: 36px; font-size: 20px; border: none; border-radius: 10px; background: rgba(255,255,255,0.2); color: #fff; cursor: pointer; touch-action: manipulation; }
+  #soundBtn.off { background: rgba(15,23,42,0.45); }
+  .btn { margin-top: 18px; padding: 14px 36px; font-size: 20px; font-weight: 800; border: none; border-radius: 14px; background: #fde047; color: #1e293b; cursor: pointer; box-shadow: 0 4px 0 #ca8a04; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div>🍱 <span id="score">0</span>/200 <span id="combo" style="color:#fde047;font-size:13px;"></span></div>
+    <div id="lives">❤️❤️❤️</div>
+    <div>최고 <span id="best">0</span></div>
+  </div>
+  <button id="soundBtn" aria-label="소리 켜기/끄기">🔊</button>
+  <canvas id="game"></canvas>
+  <div class="overlay" id="startScreen">
+    <h1>🍱 급식실대탈출</h1>
+    <p>4교시 종이 땡! 대걸레(🧹)를 2단 점프로 뛰어넘고<br>포도 젤리(🍇)와 급식 식판(🍱)을 먹어 200점을 달성해요!</p>
+    <p style="font-size:13px; color:#bae6fd;">02번 서윤 (예시 게임) · 화면 터치 또는 스페이스바</p>
+    <p style="font-size:12px; color:#7dd3fc;">v3 업데이트: 아이템을 먹으면 별가루가 반짝여요! 오른쪽 위 🔊 버튼(또는 M키)으로 소리를 켜고 끌 수 있어요.</p>
+    <button class="btn" id="startBtn">급식실로 출발!</button>
+  </div>
+  <div class="overlay hidden" id="endScreen">
+    <h1 id="endTitle">게임 끝!</h1>
+    <p id="endMsg"></p>
+    <button class="btn" id="retryBtn">다시 달리기</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), bestEl = document.getElementById('best'), comboEl = document.getElementById('combo');
+const startScreen = document.getElementById('startScreen'), endScreen = document.getElementById('endScreen');
+const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
+// v3: 소리 켜기/끄기
+let soundOn = localStorage.getItem('sound_lunch02') !== 'off';
+const soundBtn = document.getElementById('soundBtn');
+function refreshSoundBtn() { soundBtn.textContent = soundOn ? '🔊' : '🔇'; soundBtn.classList.toggle('off', !soundOn); }
+function toggleSound() { soundOn = !soundOn; localStorage.setItem('sound_lunch02', soundOn ? 'on' : 'off'); refreshSoundBtn(); if (soundOn) beep(660, 0.08); }
+refreshSoundBtn();
+soundBtn.addEventListener('pointerdown', e => e.stopPropagation());
+soundBtn.addEventListener('click', e => { e.preventDefault(); toggleSound(); soundBtn.blur(); });
+
+// v3: 반짝이는 별가루
+let sparkles = [];
+function addSparkles(x, y, gold) {
+  const colors = gold ? ['#fde047', '#facc15', '#fff7ae', '#ffffff'] : ['#e9d5ff', '#c084fc', '#f0abfc', '#ffffff'];
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180;
+    sparkles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0.6 + Math.random() * 0.5, max: 1.1, size: 3 + Math.random() * 5, rot: Math.random() * 6, c: colors[i % colors.length] });
+  }
+}
+function drawStar(x, y, r, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.35 : r, a = rot + i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function updateDrawSparkles(dt) {
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const p = sparkles[i];
+    p.life -= dt; if (p.life <= 0) { sparkles.splice(i, 1); continue; }
+    p.vy += 220 * dt; p.vx *= 0.97; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 6;
+    const twinkle = 0.6 + 0.4 * Math.sin(p.life * 30);
+    ctx.globalAlpha = Math.min(1, p.life / 0.4) * twinkle; ctx.fillStyle = p.c;
+    drawStar(p.x, p.y, p.size, p.rot);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function beep(f, d = 0.08, t = 'sine') { if (!soundOn) return; try { if (!actx) actx = new AudioCtx(); const o = actx.createOscillator(), g = actx.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(0.14, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
+
+// v2: 점프 효과음 "뿅!" — 음이 위로 휙 올라가는 소리 (2단 점프는 더 높게)
+function playJumpSound(level) {
+  if (!soundOn) return;
+  try {
+    if (!actx) actx = new AudioCtx();
+    if (actx.state === 'suspended') actx.resume();
+    const now = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    const base = level >= 2 ? 700 : 420, top = level >= 2 ? 1600 : 950;
+    o.type = 'square';
+    o.frequency.setValueAtTime(base, now);
+    o.frequency.exponentialRampToValueAtTime(top, now + 0.12);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.12, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o.connect(g); g.connect(actx.destination); o.start(now); o.stop(now + 0.2);
+  } catch {}
+}
+
+// v2: 점수 구역 — 0~69 복도, 70~139 계단, 140~ 급식실
+const ZONES = [
+  { min: 0,   name: '🏫 1층 복도',            wall: '#e0f2fe', deco: '#bae6fd', floor: '#d97706', line: '#fbbf24' },
+  { min: 70,  name: '🪜 계단 오르는 중!',      wall: '#fef3c7', deco: '#fcd34d', floor: '#78716c', line: '#a8a29e' },
+  { min: 140, name: '🍱 급식실 도착 직전!',    wall: '#fee2e2', deco: '#fca5a5', floor: '#64748b', line: '#e2e8f0' }
+];
+function getZone(tot) { let z = ZONES[0]; for (const zz of ZONES) if (tot >= zz.min) z = zz; return z; }
+let zoneName = '', zoneFlashT = 0;
+function drawBackground(z) {
+  ctx.fillStyle = z.wall; ctx.fillRect(0, 0, W, groundY);
+  const scroll = (dist * 40) % 120;
+  if (z.min === 0) {
+    // 복도 창문
+    ctx.fillStyle = z.deco;
+    for (let x = 20 - scroll; x < W + 120; x += 120) ctx.fillRect(x, 30, 75, 70);
+  } else if (z.min === 70) {
+    // 계단 모양
+    ctx.fillStyle = z.deco;
+    for (let x = -scroll; x < W + 120; x += 120) {
+      for (let k = 0; k < 4; k++) ctx.fillRect(x + k * 24, groundY - 20 - k * 20, 96 - k * 24, 20 + k * 20);
+    }
+    ctx.fillStyle = '#92400e'; ctx.fillRect(0, 60, W, 6);
+  } else {
+    // 급식실: 배식대와 체크 무늬 벽
+    ctx.fillStyle = z.deco;
+    for (let x = -scroll; x < W + 120; x += 60) ctx.fillRect(x, 20, 30, 30);
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, groundY - 70, W, 18);
+    ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let x = 40 - scroll; x < W + 120; x += 120) ctx.fillText('🍚', x, groundY - 84);
+  }
+  ctx.fillStyle = z.floor; ctx.fillRect(0, groundY, W, H - groundY);
+  ctx.fillStyle = z.line; ctx.fillRect(0, groundY, W, 5);
+}
+function drawZoneLabel(z) {
+  ctx.font = 'bold 18px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(z.name).width + 28, sc = zoneFlashT > 0 ? 1 + zoneFlashT * 0.3 : 1;
+  ctx.save(); ctx.translate(W / 2, 22); ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(15,23,42,0.6)'; ctx.fillRect(-tw / 2, -15, tw, 30);
+  ctx.fillStyle = '#fff'; ctx.fillText(z.name, 0, 1);
+  ctx.restore();
+}
+
+let W = 600, H = 400, groundY = 320;
+function resize() { W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W; canvas.height = H; groundY = H - 72; }
+window.addEventListener('resize', resize); resize();
+
+let best = Number(localStorage.getItem('best_lunch02') || 0); bestEl.textContent = best;
+let running = false, score = 0, dist = 0, lives = 3, combo = 0, objs = [], spawnT = 0, lastT = 0;
+let player = { x: 85, y: 0, vy: 0, r: 24, jumps: 0 };
+
+function updateHud() {
+  const tot = Math.floor(score + dist);
+  scoreEl.textContent = tot;
+  livesEl.textContent = '❤️'.repeat(Math.max(0, lives));
+  comboEl.textContent = combo >= 2 ? `🔥${combo}콤보!` : '';
+  if (tot > best) { best = tot; localStorage.setItem('best_lunch02', best); bestEl.textContent = best; }
+  return tot;
+}
+function jump() {
+  if (!running) return;
+  if (player.jumps < 2) { player.vy = -550; player.jumps++; playJumpSound(player.jumps); }
+}
+function startGame() {
+  resize(); score = 0; dist = 0; lives = 3; combo = 0; objs = []; spawnT = 0;
+  player = { x: Math.min(90, W * 0.2), y: groundY - 24, vy: 0, r: 24, jumps: 0 };
+  zoneName = ''; zoneFlashT = 0; updateHud(); startScreen.classList.add('hidden'); endScreen.classList.add('hidden');
+  running = true; lastT = performance.now(); requestAnimationFrame(loop);
+}
+function finishGame(won) {
+  running = false; const tot = updateHud();
+  document.getElementById('endTitle').textContent = won ? '🎉 1등으로 급식 받기 성공!' : '🧹 복도에서 넘어졌어요!';
+  document.getElementById('endMsg').textContent = `최종 점수: ${tot}점 (최고 기록: ${best}점)`;
+  endScreen.classList.remove('hidden');
+  beep(won ? 880 : 180, 0.3, won ? 'triangle' : 'sawtooth');
+}
+function loop(now) {
+  if (!running) return;
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  dist += dt * 7;
+  player.vy += 1420 * dt; player.y += player.vy * dt;
+  if (player.y >= groundY - player.r) { player.y = groundY - player.r; player.vy = 0; player.jumps = 0; }
+
+  const spd = 290 + Math.min(220, dist * 1.1);
+  spawnT += dt;
+  if (spawnT >= 1.05) {
+    spawnT = 0;
+    const r = Math.random();
+    const type = r < 0.14 ? 'tray' : (r < 0.5 ? 'jelly' : 'mop');
+    objs.push({ type, x: W + 30, y: type === 'mop' ? groundY - 22 : groundY - 82 - Math.random() * 55, r: 20 });
+  }
+  for (let i = objs.length - 1; i >= 0; i--) {
+    const o = objs[i]; o.x -= spd * dt;
+    if (Math.hypot(o.x - player.x, o.y - player.y) < o.r + player.r - 8) {
+      objs.splice(i, 1);
+      if (o.type === 'jelly') { combo++; score += 15 + combo * 2; beep(720, 0.08); addSparkles(o.x, o.y, false); }
+      else if (o.type === 'tray') { combo++; score += 30; beep(920, 0.12, 'triangle'); addSparkles(o.x, o.y, true); }
+      else { combo = 0; lives--; beep(190, 0.16, 'sawtooth'); if (lives <= 0) { finishGame(false); return; } }
+      continue;
+    }
+    if (o.x < -40) objs.splice(i, 1);
+  }
+  const tot = updateHud();
+  if (tot >= 200) { finishGame(true); return; }
+
+  const zone = getZone(tot);
+  if (zone.name !== zoneName) { if (zoneName) { zoneFlashT = 1; beep(660, 0.1, 'triangle'); } zoneName = zone.name; }
+  if (zoneFlashT > 0) zoneFlashT = Math.max(0, zoneFlashT - dt * 1.5);
+  drawBackground(zone);
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const o of objs) {
+    ctx.font = '34px sans-serif';
+    ctx.fillText(o.type === 'jelly' ? '🍇' : (o.type === 'tray' ? '🍱' : '🧹'), o.x, o.y);
+  }
+  ctx.font = '42px sans-serif'; ctx.fillText('🏃', player.x, player.y);
+  updateDrawSparkles(dt);
+  drawZoneLabel(zone);
+  requestAnimationFrame(loop);
+}
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+window.addEventListener('keydown', e => { if (e.code === 'KeyM') { toggleSound(); return; } if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } });
+document.getElementById('startBtn').onclick = startGame; document.getElementById('retryBtn').onclick = startGame;
+</script>
+</body>
+</html>

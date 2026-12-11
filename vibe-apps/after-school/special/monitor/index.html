@@ -62,6 +62,111 @@
   #big { position: fixed; inset: 0; background: rgba(0, 0, 0, .88); display: flex; align-items: center; justify-content: center; z-index: 5; cursor: zoom-out; }
   #big img { width: min(86vmin, 640px); border-radius: 18px; background: #fff; }
   #keybox { max-width: 420px; margin: 60px auto; text-align: center; }
+  /* ── 인증서 출력 창 ── */
+  #cert { position: fixed; inset: 0; z-index: 6; background: #0b1120; display: flex; flex-direction: column; }
+  #cert .ch { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; background: #111827; border-bottom: 1px solid #1f2937; }
+  #cert h2 { margin: 0 10px 0 0; font-size: 19px; } #cert h2 span { color: #fbbf24; }
+  #cert label { font-size: 13px; color: #94a3b8; display: flex; align-items: center; gap: 6px; }
+  #cert label input { font-size: 14px; padding: 6px 8px; }
+  #cert .gold { background: #ca8a04; border-color: #eab308; color: #111; font-weight: 900; margin-left: auto; }
+  #cert .gold:disabled { opacity: .45; }
+  #cert button { cursor: pointer; }
+  #cert .cb { flex: 1; display: flex; min-height: 0; }
+  #cert .cl { width: 520px; flex: none; overflow: auto; padding: 14px 16px; border-right: 1px solid #1f2937; }
+  #cert .ctool { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  #cert .ctool button { font-size: 13px; padding: 5px 10px; }
+  .cr { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #111827; border: 1px solid #1f2937; margin-bottom: 6px; cursor: pointer; }
+  .cr.sel { border-color: #eab308; box-shadow: 0 0 0 1px #eab308 inset; }
+  .cr.no-live { opacity: .5; }
+  .cr input[type=checkbox] { width: 20px; height: 20px; accent-color: #eab308; flex: none; }
+  .cr .n { flex: none; width: 30px; height: 30px; border-radius: 9px; background: #1e293b; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+  .cr .f { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .cr .f input { padding: 3px 6px; font-size: 14px; border-radius: 7px; background: transparent; border: 1px solid transparent; width: 100%; }
+  .cr .f input:hover, .cr .f input:focus { border-color: #334155; background: #0f172a; }
+  .cr .f .nmi { font-weight: 900; font-size: 15px; color: #fff; } .cr .f .tti { color: #7dd3fc; font-size: 13px; }
+  .cr .f input.ed { border-color: #a16207; }
+  .cr .x { flex: none; font-size: 12px; padding: 5px 8px; background: #3f1d1d; border-color: #7f1d1d; color: #fecaca; }
+  .cr .bk { flex: none; font-size: 12px; padding: 5px 8px; background: #14532d; border-color: #166534; color: #bbf7d0; }
+  .cr .tag { font-size: 11px; color: #fbbf24; flex: none; }
+  #cOffWrap h3 { font-size: 14px; margin: 16px 0 8px; color: #cbd5e1; }
+  #cert .cv { flex: 1; min-width: 0; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+  #cvBox { position: relative; width: 100%; aspect-ratio: 297 / 210; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); background: #fff; }
+  #cvIn { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #print { display: none; }
+  @media print {
+    @page { size: A4 landscape; margin: 0; }
+    html, body { background: #fff !important; margin: 0; }
+    body > *:not(#print) { display: none !important; }
+    #print { display: block !important; }
+  }
+
+  /* ── 인증서 한 장 (A4 가로) : 클래스 이름은 cz- 로 시작 ── */
+  @font-face { font-family: CzBlack; src: local('Paperlogy 9 Black'), local('Paperlogy-9Black'), url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-9Black.woff2') format('woff2'); }
+  @font-face { font-family: CzBold; src: local('Paperlogy 7 Bold'), local('Paperlogy-7Bold'), url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-7Bold.woff2') format('woff2'); }
+  @font-face { font-family: CzText; src: local('Paperlogy 4 Regular'), local('Paperlogy-4Regular'), url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-4Regular.woff2') format('woff2'); }
+  @font-face { font-family: CzGame; src: local('Gmarket Sans TTF Bold'), local('GmarketSansTTFBold'), url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff'); }
+  @font-face { font-family: CzGameM; src: local('Gmarket Sans TTF Medium'), local('GmarketSansTTFMedium'), url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff'); }
+  .cz-page { width: 297mm; height: 210mm; display: flex; overflow: hidden; position: relative; background: #fbf8f1; break-after: page; page-break-after: always;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; font-family: CzText, 'Malgun Gothic', sans-serif; color: #121735; }
+  .cz-page:last-child { break-after: auto; page-break-after: auto; }
+  .cz-page * { box-sizing: border-box; font-family: inherit; }
+  .cz-left { width: 114mm; height: 100%; position: relative; color: #fff; padding: 10mm 11mm 9mm; display: flex; flex-direction: column; align-items: center;
+    background: radial-gradient(60mm 50mm at 15% 8%, rgba(126,87,255,.55), transparent 70%), radial-gradient(70mm 60mm at 100% 100%, rgba(0,190,255,.35), transparent 70%),
+      radial-gradient(50mm 40mm at 0% 75%, rgba(255,70,160,.28), transparent 70%), linear-gradient(160deg, #151a45 0%, #0b0f2b 55%, #070a1e 100%); }
+  .cz-left::before { content: ""; position: absolute; inset: 0; opacity: .18;
+    background-image: linear-gradient(rgba(255,255,255,.35) .15mm, transparent .15mm), linear-gradient(90deg, rgba(255,255,255,.35) .15mm, transparent .15mm);
+    background-size: 6mm 6mm; -webkit-mask-image: linear-gradient(180deg, #000, transparent 45%, transparent 70%, #000); mask-image: linear-gradient(180deg, #000, transparent 45%, transparent 70%, #000); }
+  .cz-left::after { content: ""; position: absolute; inset: 4mm; border: .35mm solid rgba(232,190,100,.55); border-radius: 2mm; pointer-events: none; }
+  .cz-px { position: absolute; width: 1.3mm; height: 1.3mm; background: #ffe9a8; box-shadow: 0 0 2mm #ffd36b; }
+  .cz-left > *:not(.cz-px) { position: relative; z-index: 1; }
+  .cz-kick { width: 100%; display: flex; justify-content: space-between; font-family: CzBold; font-size: 2.3mm; letter-spacing: .5mm; color: #c9c3ff; }
+  .cz-kick b { color: #ffd77a; font-weight: normal; }
+  .cz-h1 { white-space: nowrap; margin-top: 6mm; font-family: CzBlack; font-size: 12.4mm; line-height: 1; letter-spacing: -.2mm; color: #ffd66e; text-shadow: 0 .55mm 0 #9c6a17, 0 0 7mm rgba(255,196,80,.45); font-weight: 900; }
+  .cz-h2 { margin-top: 2.4mm; font-family: CzBold; font-size: 2.5mm; letter-spacing: 1.25mm; color: #9fd8ff; }
+  .cz-qw { margin-top: 6.5mm; position: relative; padding: 4mm; background: #fff; border-radius: 3.2mm;
+    box-shadow: 0 0 0 1mm rgba(255,215,120,.25), 0 3mm 9mm rgba(0,0,0,.55), 0 0 14mm rgba(120,170,255,.35); }
+  .cz-qw .cz-q { width: 58mm; height: 58mm; }
+  .cz-page svg.cz-qr { width: 100%; height: 100%; display: block; }
+  .cz-cn { position: absolute; width: 7mm; height: 7mm; border: 1mm solid #ffcf5c; }
+  .cz-c1 { left: -3mm; top: -3mm; border-right: 0; border-bottom: 0; border-radius: 2mm 0 0 0; }
+  .cz-c2 { right: -3mm; top: -3mm; border-left: 0; border-bottom: 0; border-radius: 0 2mm 0 0; }
+  .cz-c3 { left: -3mm; bottom: -3mm; border-right: 0; border-top: 0; border-radius: 0 0 0 2mm; }
+  .cz-c4 { right: -3mm; bottom: -3mm; border-left: 0; border-top: 0; border-radius: 0 0 2mm 0; }
+  .cz-scan { margin-top: 4.6mm; font-family: CzBold; font-size: 2.4mm; letter-spacing: .8mm; color: #0b0f2b; background: #ffd36b; padding: 1.1mm 3.4mm; border-radius: 5mm; }
+  .cz-game { margin-top: 5mm; font-family: CzGame; color: #fff; text-align: center; line-height: 1.15; text-shadow: 0 .6mm 2mm rgba(0,0,0,.5); font-weight: 700; }
+  .cz-game .cz-lab { display: block; font-family: CzBold; font-size: 2.3mm; letter-spacing: .7mm; color: #9fd8ff; margin-bottom: 1.6mm; }
+  .cz-who { margin-top: 4.4mm; display: flex; align-items: baseline; gap: 2.4mm; padding: 1.8mm 5mm; border-top: .3mm solid rgba(255,215,120,.5); border-bottom: .3mm solid rgba(255,215,120,.5); }
+  .cz-who .cz-no { font-family: CzBold; font-size: 3mm; color: #ffd36b; }
+  .cz-who .cz-nm { font-family: CzBlack; font-size: 8.6mm; color: #fff; letter-spacing: .6mm; font-weight: 900; }
+  .cz-who .cz-tag { font-family: CzBold; font-size: 2.6mm; color: #c9c3ff; }
+  .cz-say { margin-top: 4mm; font-size: 2.75mm; line-height: 1.65; color: #d9dcf5; text-align: center; word-break: keep-all; }
+  .cz-say b, .cz-valid b { color: #ffe08f; font-family: CzBold; font-weight: normal; }
+  .cz-valid { margin-top: 3mm; font-size: 2.5mm; color: #c9c3ff; padding: .9mm 3.2mm; border: .25mm solid rgba(255,215,120,.45); border-radius: 5mm; background: rgba(255,255,255,.04); }
+  .cz-valid b { color: #ffd36b; }
+  .cz-foot { margin-top: auto; width: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
+  .cz-sign { font-size: 2.5mm; color: #c9c3ff; line-height: 1.7; }
+  .cz-sign .cz-d { font-family: CzBold; color: #fff; font-size: 3mm; }
+  .cz-sign .cz-t { font-family: CzBold; color: #fff; font-size: 3.2mm; }
+  .cz-seal { width: 24mm; height: 24mm; filter: drop-shadow(0 1mm 2mm rgba(0,0,0,.5)); }
+  .cz-right { flex: 1; height: 100%; position: relative; padding: 10mm 10mm 8mm; background: radial-gradient(#e9e0cc .3mm, transparent .35mm) 0 0 / 5mm 5mm, #fbf8f1; }
+  .cz-right::after { content: ""; position: absolute; inset: 4mm; border: .3mm solid #d9c79c; border-radius: 2mm; pointer-events: none; }
+  .cz-rh { display: flex; align-items: flex-end; justify-content: space-between; height: 14mm; border-bottom: .5mm solid #121735; padding-bottom: 2.2mm; }
+  .cz-rh .cz-t1 { font-family: CzBold; font-size: 2.3mm; letter-spacing: 1mm; color: #b0862e; }
+  .cz-rh .cz-t2 { font-family: CzBlack; font-size: 6.6mm; color: #121735; letter-spacing: -.1mm; margin-top: .6mm; font-weight: 900; }
+  .cz-rh .cz-cnt { font-family: CzBlack; font-size: 3mm; color: #fff; background: #121735; border-radius: 5mm; padding: 1.2mm 3.6mm; font-weight: 900; }
+  .cz-rh .cz-cnt i { font-style: normal; color: #ffd36b; }
+  .cz-grid { display: flex; align-items: center; justify-content: center; height: 160mm; margin-top: 3mm; }
+  .cz-gin { display: flex; flex-wrap: wrap; justify-content: center; gap: 4mm; }
+  .cz-empty { font-family: CzBold; font-size: 4mm; color: #b0862e; }
+  .cz-fc { background: #fff; border-radius: 2.6mm; padding: 2.6mm; display: flex; flex-direction: column; align-items: center;
+    border: .25mm solid #e6dcc4; box-shadow: 0 .8mm 0 #e9dfc6, 0 1.6mm 4mm rgba(18,23,53,.08); overflow: hidden; }
+  .cz-ft { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.6mm; height: 4mm; }
+  .cz-fn { font-family: CzBlack; font-size: 2.4mm; color: #fff; background: #121735; border-radius: 1mm; padding: .5mm 1.5mm; font-weight: 900; }
+  .cz-fp { font-family: CzBold; font-size: 1.9mm; letter-spacing: .3mm; color: #b0862e; }
+  .cz-fti { margin-top: 1.8mm; font-family: CzGame; color: #121735; text-align: center; line-height: 1.2; max-width: 100%; word-break: keep-all; font-weight: 700; }
+  .cz-fb { margin-top: .6mm; color: #6b6f86; font-family: CzGameM; white-space: nowrap; }
+  .cz-fb b { color: #121735; font-weight: 700; font-family: CzGame; }
+
   @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } .nc .nm { font-size: 16px; } .nc .no { width: 32px; height: 32px; font-size: 14px; } .chips, .st .ago { display: none; } }
 </style>
 </head>
@@ -80,13 +185,39 @@
   <span class="pill">완성 <b id="nDone">0</b></span>
   <span class="pill" id="pc">제작 PC 확인 중</span>
   <span class="muted" id="upd"></span>
-  <a href="../submit/" target="_blank" style="margin-left:auto">제출 페이지 ↗</a>
+  <button id="certBtn" style="margin-left:auto;background:#a16207;border-color:#ca8a04;color:#fff;font-weight:800">🏅 인증서 출력</button>
+  <a href="../submit/" target="_blank">제출 페이지 ↗</a>
 </header>
 <main id="main" class="hide">
   <div class="grid" id="rows"></div>
   <p class="muted" id="empty">아직 제출한 학생이 없어요. 학생이 제출하는 순간 여기에 나타나요.</p>
 </main>
 <div id="big" class="hide"><img alt=""></div>
+
+<!-- 🏅 인증서 출력: 누구를 인쇄할지 고르고, 명단에서 빼고/되살리고, 미리 보고, 인쇄(또는 PDF로 저장) -->
+<div id="cert" class="hide">
+  <div class="ch">
+    <h2>🏅 게임 개발 인증서 <span id="cCo"></span></h2>
+    <label>지도교사 <input id="oTeacher"></label>
+    <label>유효 기한 <input id="oValid" style="width:120px"></label>
+    <label>날짜 <input id="oDate" style="width:120px"></label>
+    <label>학교 <input id="oSchool" placeholder="(빈칸이면 생략)" style="width:140px"></label>
+    <button id="cPrint" class="gold">🖨 선택한 <b id="cN">0</b>명 인쇄</button>
+    <button id="cClose">닫기 ✕</button>
+  </div>
+  <div class="cb">
+    <div class="cl">
+      <div class="ctool"><button id="cAll">전체 선택</button><button id="cNone">전체 해제</button>
+        <span class="muted">이름·제목을 눌러 고칠 수 있어요 · 고친 내용은 이 기기에 저장돼요</span></div>
+      <div id="cList"></div>
+      <div id="cOffWrap"><h3>명단에서 뺀 학생 <span class="muted">(인증서도, 친구 칸에도 안 나와요)</span></h3><div id="cOff"></div></div>
+    </div>
+    <div class="cv"><div class="muted" id="cvCap">미리보기</div><div id="cvBox"><div id="cvIn"></div></div>
+      <p class="muted">인쇄 창에서 <b>용지 A4 · 가로 · 여백 없음</b>으로 두고, PDF가 필요하면 대상에서 <b>「PDF로 저장」</b>을 고르세요.</p></div>
+  </div>
+</div>
+<div id="print"></div>
+<script src="qrcode.min.js"></script>
 <script>
 const API = '/api/afterschool';
 const $ = s => document.querySelector(s);
@@ -193,7 +324,178 @@ function draw(b) {
   $('#nCard').textContent = list.reduce((n, [, s]) => n + (s.cards || 0), 0);
   $('#nWork').textContent = list.filter(([, s]) => isWork(s.stage)).length;
   $('#nDone').textContent = list.filter(([, s]) => s.live).length;
+  if (!$('#cert').classList.contains('hide')) certRefresh();
 }
+
+/* ================= 🏅 인증서 출력 =================
+   명단 = 현황판의 완성 학생(s.live). 이 기기(localStorage)에 반별로 기억:
+   pick(인쇄할지), off(명단에서 뺌 → 인증서도·친구 칸에도 안 나옴), edit(이름·제목 고친 것) */
+const COPT_KEY = 'afterschool_cert_opt';
+const today = () => { const d = new Date(); return `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, '0')}. ${String(d.getDate()).padStart(2, '0')}.`; };
+let copt = Object.assign({ teacher: '정다운 · 조현준', valid: '2026. 12. 31.', date: '', school: '' }, JSON.parse(localStorage.getItem(COPT_KEY) || '{}'));
+const cstKey = () => 'afterschool_cert_' + cohortSel.value;
+let cst = null, cPrev = null, cSig = '';
+const cLoad = () => { cst = Object.assign({ pick: {}, off: {}, edit: {} }, JSON.parse(localStorage.getItem(cstKey()) || '{}')); };
+const cSave = () => localStorage.setItem(cstKey(), JSON.stringify(cst));
+
+function certStudents() {        // [{k, id, name, title, url, live}] 번호순
+  return Object.entries((board && board.students) || {}).sort(([a], [c]) => a.localeCompare(c)).map(([k, s]) => {
+    const e = cst.edit[k] || {};
+    return { k, id: k.slice(1), name: e.name || s.name || '', title: e.title || s.title || '', url: s.url || '', live: !!(s.live && s.url),
+             orig: { name: s.name || '', title: s.title || '' } };
+  });
+}
+const picked = (st) => st.live && !cst.off[st.k] && cst.pick[st.k] !== false;
+
+function qrSvg(url, color, level) {
+  const q = qrcode(0, level || 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg class="cz-qr" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path fill="${color}" d="${d}"/></svg>`;
+}
+function planGrid(n) {           // 오른쪽 친구 칸: 인원수에 맞춰 칸 수·QR 크기 자동 (mm)
+  const W = 165, H = 158, GAP = 4, PAD = 2.6, TXT = 13;
+  let best = null;
+  for (let cols = 1; cols <= Math.max(n, 1); cols++) {
+    const rows = Math.ceil(n / cols), cw = (W - GAP * (cols - 1)) / cols, ch = (H - GAP * (rows - 1)) / rows;
+    const qr = Math.min(cw - PAD * 2, ch - TXT - PAD * 2 - 4), score = qr - (cols * rows - n) * 0.6;
+    if (!best || score > best.score) best = { score, cols, qr };
+  }
+  const qr = Math.max(14, Math.min(best.qr, 46));
+  const cardW = Math.min((W - GAP * (best.cols - 1)) / best.cols, qr + PAD * 2 + 10);
+  return { qr, cardW, title: Math.max(3, Math.min(4.6, qr * 0.12)), rowW: cardW * best.cols + GAP * (best.cols - 1) + 0.5 };
+}
+const fitSize = (t, base, room) => t.length <= room ? base : base * room / t.length;
+const SPARK = [[8, 24], [104, 30], [101, 64], [8, 70], [104, 104], [7, 122], [103, 140], [8, 158], [6, 44], [104, 84]];
+function seal(uid, year) {
+  return `<svg class="cz-seal" viewBox="0 0 200 200"><defs>
+<linearGradient id="g${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e2b14a"/><stop offset="1" stop-color="#a8741c"/></linearGradient>
+<path id="r${uid}" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"/></defs>
+<g fill="none" stroke="url(#g${uid})"><circle cx="100" cy="100" r="95" stroke-width="4"/><circle cx="100" cy="100" r="86" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="100" cy="100" r="56" stroke-width="2.5"/></g>
+<text font-family="CzBold, sans-serif" font-size="14" letter-spacing="2.2" fill="url(#g${uid})"><textPath href="#r${uid}">VIBE CODING ★ GAME CREATOR ★</textPath></text>
+<g transform="translate(100 96)" fill="url(#g${uid})"><rect x="-30" y="-15" width="60" height="30" rx="15"/>
+<g fill="#0c1030"><rect x="-21" y="-3" width="14" height="5" rx="1.5"/><rect x="-16.5" y="-7.5" width="5" height="14" rx="1.5"/><circle cx="13" cy="-4" r="3.6"/><circle cx="20" cy="3" r="3.6"/></g></g>
+<text x="100" y="135" text-anchor="middle" font-family="CzBlack, sans-serif" font-size="15" font-weight="900" fill="url(#g${uid})">${year}</text></svg>`;
+}
+function certPage(me, all, uid) {
+  const friends = all.filter(f => f.k !== me.k), g = planGrid(friends.length);
+  const year = /^\d{4}/.test(copt.date) ? copt.date.slice(0, 4) : String(new Date().getFullYear());
+  const cid = cohortSel.value.replace(/\D/g, '') || cohortSel.value;
+  const room = Math.max(6, Math.floor(g.cardW / (g.title * 0.98)));
+  const cards = friends.map(f => `<div class="cz-fc" style="width:${g.cardW.toFixed(1)}mm">
+    <div class="cz-ft"><span class="cz-fn">${esc(f.id)}</span><span class="cz-fp">PLAY ▶</span></div>
+    <div style="width:${g.qr.toFixed(1)}mm;height:${g.qr.toFixed(1)}mm">${qrSvg(f.url, '#121735')}</div>
+    <div class="cz-fti" style="font-size:${fitSize(f.title, g.title, f.title.length > room ? room * 2 : room).toFixed(2)}mm">${esc(f.title)}</div>
+    <div class="cz-fb" style="font-size:${(g.title * 0.72).toFixed(2)}mm">제작 · <b>${esc(f.name)}</b></div></div>`).join('');
+  const sp = SPARK.filter((_, i) => (i + +me.id) % 3 !== 2)
+    .map(([x, y], i) => `<i class="cz-px" style="left:${x}mm;top:${y}mm;opacity:${(0.35 + ((i * 7 + +me.id) % 5) / 8).toFixed(2)}"></i>`).join('');
+  return `<section class="cz-page"><div class="cz-left">${sp}
+  <div class="cz-kick"><span>SPECIAL AFTER-SCHOOL · <b>VIBE CODING</b></span><span>No. ${year}-${esc(cid)}-${esc(me.id)}</span></div>
+  <div class="cz-h1">게임 개발 인증서</div><div class="cz-h2">CERTIFICATE OF GAME CREATION</div>
+  <div class="cz-qw"><i class="cz-cn cz-c1"></i><i class="cz-cn cz-c2"></i><i class="cz-cn cz-c3"></i><i class="cz-cn cz-c4"></i>
+    <div class="cz-q">${qrSvg(me.url, '#0b0f2b', 'Q')}</div></div>
+  <div class="cz-scan">SCAN TO PLAY ▶</div>
+  <div class="cz-game" style="font-size:${fitSize(me.title, 9.2, 9).toFixed(2)}mm"><span class="cz-lab">GAME TITLE</span>「${esc(me.title)}」</div>
+  <div class="cz-who"><span class="cz-no">${esc(me.id)}번</span><span class="cz-nm">${esc(me.name)}</span><span class="cz-tag">게임 개발자</span></div>
+  <div class="cz-say">위 학생은 ${year}학년도 ${copt.school ? esc(copt.school) + ' ' : ''}특별방과후학교<br><b>「웹게임 제작 바이브코딩」</b>에서 자기만의 게임을<br>기획하고 완성하였기에 이 인증서를 드립니다.</div>
+  ${copt.valid ? `<div class="cz-valid">⏳ 이 앱은 <b>${esc(copt.valid)}</b>까지 유효합니다.</div>` : ''}
+  <div class="cz-foot"><div class="cz-sign"><div class="cz-d">${esc(copt.date || today())}</div>지도교사 <span class="cz-t">${copt.teacher ? esc(copt.teacher) : '&nbsp;'.repeat(14)}</span> (인)</div>${seal(uid, year)}</div>
+ </div><div class="cz-right">
+  <div class="cz-rh"><div><div class="cz-t1">FRIENDS' ARCADE · ${esc(cohortSel.value)}</div><div class="cz-t2">함께 만든 친구들의 게임</div></div>
+    <div class="cz-cnt"><i>${friends.length}</i> GAMES</div></div>
+  <div class="cz-grid">${friends.length ? `<div class="cz-gin" style="width:${g.rowW.toFixed(1)}mm">${cards}</div>` : '<div class="cz-empty">친구들의 게임이 완성되면 여기에 모여요</div>'}</div>
+ </div></section>`;
+}
+
+function certRefresh(force) {
+  const all = certStudents();
+  const sig = JSON.stringify(all.map(s => [s.k, s.orig.name, s.orig.title, s.url, s.live])) + JSON.stringify(cst.off);   // 고친 이름은 빼서, 타자 치는 중에 목록이 다시 그려지지 않게
+  if (force || sig !== cSig) {
+    cSig = sig;
+    const row = (s) => {
+      const nameEd = cst.edit[s.k] && cst.edit[s.k].name, titleEd = cst.edit[s.k] && cst.edit[s.k].title;
+      return `<div class="cr${s.live ? '' : ' no-live'}${cPrev === s.k ? ' sel' : ''}" data-k="${s.k}">
+      <input type="checkbox" data-a="pick" ${picked(s) ? 'checked' : ''} ${s.live ? '' : 'disabled'} title="인쇄할 학생">
+      <span class="n">${esc(+s.id)}</span>
+      <span class="f"><input class="nmi${nameEd ? ' ed' : ''}" data-a="name" value="${esc(s.name)}" placeholder="${esc(s.orig.name)}" title="이름 고치기 (비우면 원래대로)">
+        <input class="tti${titleEd ? ' ed' : ''}" data-a="title" value="${esc(s.title)}" placeholder="${s.live ? esc(s.orig.title) : '아직 완성 전'}" ${s.live ? '' : 'disabled'} title="게임 제목 고치기 (비우면 원래대로)"></span>
+      ${s.live ? '' : '<span class="tag">완성 전</span>'}
+      <button class="x" data-a="off" title="이 학생을 인증서 명단에서 빼요">빼기</button></div>`;
+    };
+    $('#cList').innerHTML = all.filter(s => !cst.off[s.k]).map(row).join('') || '<p class="muted">현황판에 학생이 아직 없어요.</p>';
+    const off = all.filter(s => cst.off[s.k]);
+    $('#cOffWrap').classList.toggle('hide', !off.length);
+    $('#cOff').innerHTML = off.map(s => `<div class="cr" data-k="${s.k}"><span class="n">${esc(+s.id)}</span>
+      <span class="f"><span class="nmi" style="padding:3px 6px">${esc(s.name)}</span><span class="tti" style="padding:0 6px;color:#94a3b8;font-size:13px">${esc(s.title || '—')}</span></span>
+      <button class="bk" data-a="back">되살리기</button></div>`).join('');
+  }
+  certCount(); certPreview();
+}
+function certCount() {
+  const n = certStudents().filter(picked).length;
+  $('#cN').textContent = n; $('#cPrint').disabled = !n;
+}
+function certPreview() {
+  const all = certStudents(), group = all.filter(s => s.live && !cst.off[s.k]);
+  let me = group.find(s => s.k === cPrev) || group.find(picked) || group[0];
+  document.querySelectorAll('#cList .cr').forEach(el => el.classList.toggle('sel', !!me && el.dataset.k === me.k));
+  if (!me) { $('#cvIn').innerHTML = ''; $('#cvCap').textContent = '완성된 게임이 생기면 여기에 미리보기가 나와요'; return; }
+  $('#cvCap').textContent = `미리보기 · ${+me.id}번 ${me.name}${picked(me) ? '' : ' (인쇄 안 함)'}`;
+  $('#cvIn').innerHTML = certPage(me, group, 'pv');
+  certScale();
+}
+function certScale() {
+  const box = $('#cvBox'), pg = $('#cvIn .cz-page');
+  if (pg) $('#cvIn').style.transform = `scale(${box.clientWidth / pg.offsetWidth})`;
+}
+window.addEventListener('resize', certScale);
+
+$('#certBtn').onclick = () => {
+  cLoad(); cSig = ''; cPrev = null;
+  $('#cCo').textContent = cohortSel.value;
+  $('#oTeacher').value = copt.teacher; $('#oValid').value = copt.valid; $('#oDate').value = copt.date || today(); $('#oSchool').value = copt.school;
+  $('#cert').classList.remove('hide'); certRefresh(true);
+};
+$('#cClose').onclick = () => $('#cert').classList.add('hide');
+[['#oTeacher', 'teacher'], ['#oValid', 'valid'], ['#oDate', 'date'], ['#oSchool', 'school']].forEach(([sel, f]) => {
+  $(sel).oninput = () => { copt[f] = $(sel).value.trim(); localStorage.setItem(COPT_KEY, JSON.stringify(copt)); certPreview(); };
+});
+$('#cAll').onclick = () => { certStudents().forEach(s => { if (s.live) delete cst.pick[s.k]; }); cSave(); certRefresh(true); };
+$('#cNone').onclick = () => { certStudents().forEach(s => { cst.pick[s.k] = false; }); cSave(); certRefresh(true); };
+$('#cert').addEventListener('click', e => {
+  const r = e.target.closest('.cr'); if (!r) return;
+  const k = r.dataset.k, a = e.target.dataset.a;
+  if (a === 'off') {
+    const s = certStudents().find(x => x.k === k);
+    if (!confirm(`${+k.slice(1)}번 ${s ? s.name : ''} 학생을 인증서 명단에서 뺄까요?\n친구들 인증서의 친구 칸에서도 빠져요. 아래 「되살리기」로 다시 넣을 수 있어요.`)) return;
+    cst.off[k] = 1; if (cPrev === k) cPrev = null; cSave(); return certRefresh(true);
+  }
+  if (a === 'back') { delete cst.off[k]; cSave(); return certRefresh(true); }
+  if (a === 'pick') { if (e.target.checked) delete cst.pick[k]; else cst.pick[k] = false; cSave(); cPrev = k; certCount(); return certPreview(); }
+  if (r.closest('#cList')) { cPrev = k; certPreview(); }
+});
+$('#cert').addEventListener('input', e => {
+  const a = e.target.dataset.a; if (a !== 'name' && a !== 'title') return;
+  const k = e.target.closest('.cr').dataset.k, s = certStudents().find(x => x.k === k), v = e.target.value.trim();
+  const ed = cst.edit[k] = cst.edit[k] || {};
+  if (v && v !== s.orig[a]) ed[a] = v; else delete ed[a];
+  if (!Object.keys(ed).length) delete cst.edit[k];
+  e.target.classList.toggle('ed', !!ed[a]);
+  cSave(); cPrev = k; certPreview();
+});
+$('#cert').addEventListener('change', e => {      // 비운 칸은 원래 이름·제목으로 되돌려 보여 줌
+  const a = e.target.dataset.a; if ((a === 'name' || a === 'title') && !e.target.value.trim()) certRefresh(true);
+});
+$('#cPrint').onclick = async () => {
+  const group = certStudents().filter(s => s.live && !cst.off[s.k]), who = group.filter(picked);
+  if (!who.length) return;
+  $('#print').innerHTML = who.map((s, i) => certPage(s, group, 'p' + i)).join('');
+  try { await Promise.all(['CzBlack', 'CzBold', 'CzText', 'CzGame', 'CzGameM'].map(f => document.fonts.load('10px ' + f, '가A'))); await document.fonts.ready; } catch (e) {}
+  setTimeout(() => window.print(), 150);
+};
+window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cert').classList.contains('hide') && !e.target.closest('input')) $('#cert').classList.add('hide'); });
+cohortSel.addEventListener('change', () => { if (!$('#cert').classList.contains('hide')) $('#cert').classList.add('hide'); });
 document.addEventListener('click', e => {
   const box = e.target.closest('.qrbox');
   if (box) { $('#big img').src = box.querySelector('img').src; $('#big').classList.remove('hide'); }   // 크게: 이름·제목이 들어간 QR 카드 그대로
