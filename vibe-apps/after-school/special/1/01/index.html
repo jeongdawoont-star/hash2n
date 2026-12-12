@@ -41,6 +41,7 @@
    - v8: 넉백 없앰(베어도 적이 뒤로 안 밀려요, 부딪힌 적은 붙어서 깨물어요) · 새 보스 「결정 해골 마왕」(순간이동 지팡이 내려치기·결정 구슬·해골 부르기, 첫 보스로 등장) · 새 적 「결정 해골」(뼈다귀를 던지고, 쓰러져도 한 번 다시 일어나요)
    - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
    - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
+   - v13: 검사 / 궁수 고르기(대장간 · C 키) · 새 무기 「활」(검과 같은 강화 단계, 15가지 모양) · 궁수 화살은 뒤 적까지 꿰뚫고 치명타면 3갈래
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -167,6 +168,13 @@ const SWORD = ['...kk...', '..kLLk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kL
 // v4: 50강부터 넓은 칼날 + 보석 박힌 큰 검 (o = 보석 색, y = 날개 손잡이 색)
 const SWORD2 = ['...kk...', '..kLLk..', '.kLLBBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '.kLooBk.', '.kLooBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '..kLBk..',
   'kyykkyyk', 'kyyooyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kook..', '...kk...'];
+// v13: 궁수의 활 (검과 같은 강화 단계 색을 써요 · 50강부터 보석 박힌 큰 활) / 화살
+const BOW = ['kk.......', 'kLk......', 'kdBk.....', '.d.kBk...', '.d..kBk..', '.d...kBk.', '.d...kLBk', '.d....kBk', '.d....kBk', '.d....kyk',
+  '.d....kyk', '.d....kyk', '.d....kBk', '.d....kBk', '.d...kLBk', '.d...kBk.', '.d..kBk..', '.d.kBk...', 'kdBk.....', 'kLk......', 'kk.......'];
+const BOW2 = ['kko......', 'kLok.....', 'kdBBk....', '.d.kBBk..', '.d..kLBk.', '.d...kLBk', '.d...kLBk', '.d....kBk', '.d....kok', '.d...kyyk',
+  '.d...kook', '.d...kyyk', '.d....kok', '.d....kBk', '.d...kLBk', '.d...kLBk', '.d..kLBk.', '.d.kBBk..', 'kdBBk....', 'kLok.....', 'kko......'];
+const ARROW = ['kk.......kk..', 'kBkk.....kLk.', '.kBnnnnnnkLLk', 'kBkk.....kLk.', 'kk.......kk..'];
+const BOW_NAMES = ['낡은 활', '강철 활', '푸른 활', '보랏빛 마궁', '불꽃 활', '전설의 황금 활', '얼음 수정 활', '번개 활', '숲의 정령 활', '용의 활', '어둠의 마궁', '별빛 활', '무지개 활', '우주 활', '신의 활'];
 const HAMMER = ['kkkkkkkk', 'kgllllgk', 'kddddddk', 'kkkkkkkk', '...kk...', '...nk...', '...nk...', '...nk...', '...nk...', '...nk...', '...kk...'];
 const ICON = {
   gem: ['..kkkk..', '.kCCcck.', 'kCCcccck', 'kkkkkkkk', '.kcccbk.', '..kcbk..', '...kk...'],
@@ -258,7 +266,18 @@ const swordPal = (lv, fire) => { const t = TIERS[tierOf(lv)]; const p = palWith(
   if (fire) { p.B = '#f97316'; p.L = '#fde047'; } return p; };
 const swordMap = (lv) => TIERS[tierOf(lv)].big ? SWORD2 : SWORD;
 const swordKey = (lv, fire) => 'sword' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' : '') : tierOf(lv));
-const icon = (k, x, y, s) => spr('ic_' + k, ICON[k], PAL, x, y, s, { ay: 0.5 });
+// v13: 검사 / 궁수 — 주 무기(검 또는 활)는 같은 강화 단계(G.lv)를 써요
+const isArcher = () => !!G && G.cls === 'archer';
+const wpnWord = () => isArcher() ? '활' : '검';
+const wpnName = (lv) => isArcher() ? BOW_NAMES[tierOf(lv)] : TIERS[tierOf(lv)].name;
+const bowKey = (lv, fire) => 'bow' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' : '') : tierOf(lv));
+const bowMap = (lv) => TIERS[tierOf(lv)].big ? BOW2 : BOW;
+// 대장간·HUD에서 주 무기 그리기 (검은 rot 그대로, 활은 세워서)
+function drawWeapon(lv, x, y, s, rot) {
+  if (isArcher()) spr(bowKey(lv), bowMap(lv), swordPal(lv), x, y, s * 0.95, { ay: 0.5, rot: rot === Math.PI / 2 ? 0 : rot * 0.5 });
+  else spr(swordKey(lv), swordMap(lv), swordPal(lv), x, y, s, { ay: 0.5, rot });
+}
+const icon = (k, x, y, s) =>spr('ic_' + k, ICON[k], PAL, x, y, s, { ay: 0.5 });
 
 /* ---------------- 그리기 도우미 ---------------- */
 function tx(s, x, y, size, col = '#111', align = 'center', o = {}) {
@@ -344,6 +363,7 @@ function newGame() {
     scene: 'forge', stage: 1, lv: SAVE.clears > 0 ? 1 : 0, minerals: START_GEMS,
     items: { potion: 1, shield: 0, luck: 0, bomb: 0, fire: 0 },
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
+    cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     sk: { wave: 1 }, skEq: 'wave', skSel: 'wave', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
@@ -385,6 +405,18 @@ function doEnhance() {
   if (G.minerals < cost) { noGem(L.ax, L.fy - 60); return; }
   G.minerals -= cost; G.anim = { type: 'enh', t: 0, hits: 0 }; G.didEnh = true; J.sfx.click();
 }
+/* v13: 직업 고르기 (검사 ↔ 궁수) */
+function setCls(c) {
+  if (G.anim || G.settings || G.skp || G.cls === c) return;
+  G.cls = c; G.didCls = true; SAVE.cls = c; saveAll();
+  const L = forgeL(), x = L.ax, y = L.fy - 62 * L.u, t = TIERS[tierOf(G.lv)];
+  if (c === 'archer') { J.sfx.tone(1400, 0.12, 'triangle', 0.05, 500); J.sfx.noise(0.08, 0.04, 4000); J.sfx.chord([659, 880, 1319], 0.05, 0.3, 'square', 0.05, 0.1); }
+  else { J.sfx.noise(0.06, 0.05, 5000); J.sfx.tone(1800, 0.08, 'square', 0.05, 900); J.sfx.chord([523, 784, 1047], 0.05, 0.3, 'square', 0.05, 0.1); }
+  J.flash('gold', 0.4); J.punch(1.05); shk(0.2);
+  burst(x, y, { n: 24, color: ['#fff', '#facc15', t.B, t.L], speed: 260, shape: 'star', size: 5, life: 0.7 });
+  J.pop(x, L.fy - 130 * L.u, c === 'archer' ? '🏹 궁수가 되었어요!' : '⚔ 검사가 되었어요!', { size: 22, color: c === 'archer' ? '#15803d' : '#1d4ed8', life: 1.2 });
+  J.pop(x, L.fy - 100 * L.u, c === 'archer' ? '화살이 적을 꿰뚫어요' : '옆 적까지 넓게 베요', { size: 14, color: '#475569', life: 1.4 });
+}
 /* v9: 갑옷·반지 강화 */
 function selectGear(g) {
   if (G.anim || G.settings || G.gear === g) return;
@@ -392,7 +424,7 @@ function selectGear(g) {
   J.sfx.tone(g === 'armor' ? 520 : g === 'ring' ? 1320 : 880, 0.08, 'square', 0.05, g === 'ring' ? 1760 : 1040);
   J.sfx.tone(g === 'armor' ? 260 : 1760, 0.06, 'triangle', 0.03, 0, 0.06);
   burst(L.ax, L.fy - 62 * L.u, { n: 14, color: ['#fff', '#facc15', g === 'sword' ? TIERS[tierOf(G.lv)].B : gearTier(g, gearLv(g)).B], speed: 180, shape: 'star', size: 4, life: 0.5 });
-  J.pop(L.ax, L.fy - 120 * L.u, g === 'sword' ? '검을 올렸어요' : GEARS[g].name + '을 올렸어요', { size: 17, color: '#2563eb', life: 0.8 });
+  J.pop(L.ax, L.fy - 120 * L.u, g === 'sword' ? wpnWord() + '을 올렸어요' : GEARS[g].name + '을 올렸어요', { size: 17, color: '#2563eb', life: 0.8 });
 }
 function doGearEnhance(g) {
   const L = forgeL(), D = GEARS[g], lv = gearLv(g);
@@ -444,11 +476,11 @@ function resolveEnhance() {
     J.pop(x, y - 40, `따란! +${G.lv} 성공!`, { size: 30, color: '#f59e0b', life: 1.3 });
     J.addScore(10 * G.lv, x, y - 4, { noCombo: true });
     if (G.lv >= MAX_LV) {          // v4: 100강 달성!
-      banner('100강! 신의 검 완성!', '최강의 대장장이가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.6);
+      banner('100강! ' + wpnName(G.lv) + ' 완성!','최강의 대장장이가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.6);
       J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.07); J.sfx.chord([1047, 1568, 2093], 0.08, 1.2, 'triangle', 0.05, 0.45);
       for (let i = 0; i < 6; i++) burst(x + J.rand(-80, 80), y + J.rand(-60, 30), { n: 24, color: ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#fff'], speed: 380, shape: 'star', size: 7, life: 1.1 });
       J.addScore(5000, x, y - 30, { noCombo: true });
-    } else if (tierOf(G.lv) > oldT) { banner(TIERS[tierOf(G.lv)].name + ' 완성!', '검 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B); J.confetti(); }
+    } else if (tierOf(G.lv) > oldT) { banner(wpnName(G.lv) + ' 완성!', wpnWord() + ' 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B); J.confetti(); }
     if (G.lv % 10 === 0 && G.lv < MAX_LV) {          // v4: 🔒 안전 단계
       J.pop(x, y - 80, `🔒 +${G.lv} 안전 단계!`, { size: 22, color: '#2563eb', life: 1.6 });
       J.sfx.chord([784, 988, 1175], 0.06, 0.35, 'triangle', 0.05, 0.3);
@@ -515,7 +547,7 @@ function spawnBoss() {
 /* ---------------- 전투 ---------------- */
 function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
-  G.skx = []; G.auras = []; G.cut = null; G.blades = [];          // v10 · v12
+  G.skx = []; G.auras = []; G.cut = null; G.blades = []; G.arrows = [];          // v10 · v12 · v13
   if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
   const w = { slime: 0, zombie: 1, wolf: 1.5, spider: 1.6, skeleton: 1.7, bat: 1.8, bigslime: 2, golem: 2.6, knight: 2.8, bigzombie: 3, bigwolf: 3.5 };
@@ -562,6 +594,7 @@ function slash(target, kind) {
   let cx, cy;
   if (kind === 'boss') { const b = target, bb = bossBox(b); cx = bb.x + bb.w / 2; cy = bb.y + bb.h / 2; }
   else { const bx = monBox(target); cx = target.x; cy = bx.y + bx.h / 2; }
+  if (isArcher()) { shootArrows(target, kind, dmg, crit, cx, cy); return; }          // v13: 궁수는 활을 쏴요
   G.slashes.push({ x: cx, y: cy, a: J.rand(-0.6, 0.6), t: 0, big: crit, fire: G.fireT > 0, from: { x: L.px + 20, y: L.gy - 50 * L.u } });
   G.auras.push({ x0: L.px + 30, y0: L.gy - 50 * L.u, x1: cx, y1: cy, t: 0, big: crit });          // v10: 검기가 날아가요
   launchBlade(cx, cy, crit);          // v12: 큰 검기가 화면 끝까지 날아가요
@@ -573,6 +606,57 @@ function slash(target, kind) {
   if (kind === 'boss') { hitBoss(target, dmg); return; }
   hitMon(target, dmg, cx, cy);
   if (G.splash) for (const o of G.mons.slice()) if (o !== target && Math.abs(o.x - target.x) < 90 * G.splash) hitMon(o, Math.ceil(dmg / 2), o.x, monBox(o).y + 20);
+}
+/* v13: 궁수 — 화살이 날아가 적을 꿰뚫고 뒤 적까지 맞혀요 · 치명타면 3갈래 화살 */
+const bowStart = () => { const L = battleL(); return { x: L.px + 34 * L.u, y: L.gy - 50 * L.u }; };
+function fireArrow(tx0, ty0, big) {
+  const p = bowStart(), ang = Math.max(-1.2, Math.min(1.2, Math.atan2(ty0 - p.y, tx0 - p.x) || 0)), t = TIERS[tierOf(G.lv)];
+  G.arrows.push({ x: p.x, y: p.y, ang, sp: big ? 1900 : 1600, t: 0, col: G.fireT > 0 ? '#f97316' : t.B, big, trail: [] });
+  if (G.arrows.length > 14) G.arrows.shift();
+}
+function shootArrows(target, kind, dmg, crit, cx, cy) {
+  const p = bowStart(), fire = G.fireT > 0;
+  G.slashes.push({ x: cx, y: cy, a: 0, t: 0, big: crit, fire, arrow: true, from: p });
+  fireArrow(cx, cy, crit);
+  J.sfx.tone(crit ? 1500 : 1100, 0.07, 'triangle', 0.045, 300); J.sfx.noise(0.09, 0.03, 6000);          // 팅~ 슈욱
+  J.hitstop(crit ? 0.07 : 0.03); J.sfx.hit();
+  J.pop(cx + J.rand(-10, 10), cy - 34, (crit ? '치명타! ' : '') + dmg, { color: crit ? '#f59e0b' : '#15803d', size: crit ? 28 : 20, life: 0.6 });
+  burst(cx, cy, { n: crit ? 14 : 8, color: [fire ? '#f97316' : TIERS[tierOf(G.lv)].B, '#fff', '#111'], speed: 200, shape: 'star', size: 4, life: 0.4 });
+  if (crit) shk(0.35);
+  if (kind === 'boss') { hitBoss(target, dmg); if (crit) for (const a of [-0.18, 0.18]) fireArrow(cx, cy + a * 400, false); return; }
+  const ty = target.y;
+  hitMon(target, dmg, cx, cy);
+  // 꿰뚫기: 같은 줄 뒤쪽 적 하나에게 절반 피해
+  const back = G.mons.filter((o) => o !== target && o.x > target.x && Math.abs(o.y - ty) < 20 * U()).sort((a, b) => a.x - b.x)[0];
+  if (back) { const bb = monBox(back), by = bb.y + bb.h / 2; hitMon(back, Math.ceil(dmg / 2), back.x, by);
+    J.pop(back.x, bb.y - 14, '관통!', { size: 16, color: '#15803d', life: 0.6 }); J.sfx.tone(1700, 0.05, 'square', 0.03, 2200, 0.04);
+    burst(back.x, by, { n: 8, color: ['#bbf7d0', '#fff', '#111'], speed: 160, size: 4, life: 0.35 }); }
+  if (crit) {          // 3갈래 화살: 다른 적 2마리에게 절반 피해
+    const others = G.mons.filter((o) => o !== target && o !== back).sort((a, b) => a.x - b.x).slice(0, 2);
+    others.forEach((o) => { const ob = monBox(o), oy = ob.y + ob.h / 2; fireArrow(o.x, oy, false); hitMon(o, Math.ceil(dmg / 2), o.x, oy); });
+    if (!others.length) for (const a of [-0.18, 0.18]) fireArrow(cx, cy + a * 400, false);
+    J.pop(p.x + 40, p.y - 50, '3갈래 화살!', { size: 18, color: '#f59e0b', life: 0.8 });
+  }
+}
+function updArrows(dt) {
+  for (let i = G.arrows.length - 1; i >= 0; i--) {
+    const a = G.arrows[i]; a.t += dt;
+    a.trail.unshift({ x: a.x, y: a.y }); if (a.trail.length > 5) a.trail.pop();
+    a.x += Math.cos(a.ang) * a.sp * dt; a.y += Math.sin(a.ang) * a.sp * dt;
+    if (SET.hq && Math.random() < 0.4) burst(a.x, a.y, { n: 2, color: [a.col, '#fff'], speed: 30, size: 2, life: 0.25, gravity: 0 });
+    if (a.t > 1 || a.x > J.W + 60 || a.y < -60 || a.y > J.H + 60) G.arrows.splice(i, 1);
+  }
+}
+function drawArrows(ctx) {
+  const u = U();
+  for (const a of G.arrows) {
+    ctx.save(); ctx.lineCap = 'round';
+    for (let j = 0; j < a.trail.length; j++) { const p = a.trail[j]; ctx.globalAlpha = 0.35 * (1 - j / a.trail.length); ctx.strokeStyle = a.col; ctx.lineWidth = (a.big ? 6 : 4) * (1 - j / a.trail.length);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - Math.cos(a.ang) * 30 * u, p.y - Math.sin(a.ang) * 30 * u); ctx.stroke(); }
+    ctx.restore();
+    if (a.big) J.glow(a.x, a.y, 26 * u, a.col + '88');
+    spr('arrow' + a.col, ARROW, palWith({ B: a.col, L: '#f8fafc' }), a.x, a.y, (a.big ? 3.4 : 2.8) * u, { ay: 0.5, rot: a.ang });
+  }
 }
 function hitMon(m, dmg, cx, cy, pierce) {
   if (!G.mons.includes(m)) return;
@@ -908,6 +992,13 @@ function drawStick(ctx, x, fy, s, armA, toolKind, walk, lv, fire) {
     if (fire) J.glow(hx + Math.cos(armA) * 10 * s, hy + Math.sin(armA) * 10 * s, 14 * s, 'rgba(249,115,22,.5)');
     tool(swordKey(lv, fire), swordMap(lv),swordPal(lv, fire), hx, hy, s * 0.8, armA + Math.PI / 2, 4, 16.5);
   }
+  else if (toolKind === 'bow') {          // v13: 궁수 — 활을 앞으로 들고, 쏘기 전엔 화살을 걸어 둬요
+    const bs = s * 0.8, pull = G && G.swing > 0 ? G.swing / 0.16 : 0;
+    if (fire) J.glow(hx + 4 * s, hy, 14 * s, 'rgba(249,115,22,.5)');
+    tool(bowKey(lv, fire), bowMap(lv), swordPal(lv, fire), hx, hy, bs, armA + 0.15, 6.5, 10.5);
+    if (pull < 0.5) { const ax = hx - (4 + (1 - pull * 2) * 2) * bs; spr('arrowN' + tierOf(lv) + (fire ? 'F' : ''), ARROW, palWith({ B: fire ? '#f97316' : TIERS[tierOf(lv)].B, L: '#f8fafc' }), ax + 6.5 * bs, hy, bs, { ay: 0.5, rot: armA + 0.15 }); }
+    else { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.globalAlpha = pull; ctx.beginPath(); ctx.moveTo(hx, hy - 9 * bs); ctx.lineTo(hx + 18 * bs * pull, hy); ctx.lineTo(hx, hy + 9 * bs); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
 }
 function drawForgeScene(ctx, L, o) {
   const W = J.W, H = J.H, u = L.u, fy = L.fy;
@@ -948,7 +1039,7 @@ function drawForgeScene(ctx, L, o) {
       ctx.fillStyle = lv >= 100 ? `hsl(${(J.t * 120 + i * 60) % 360},90%,60%)` : (t.o || t.L); ctx.fillRect(L.ax + ox - 3, sy2 + oy - 3, 6, 6); }
   }
   if (lv >= MAX_LV) J.glow(L.ax, sy2, 120 * u, `hsla(${(J.t * 90) % 360},90%,65%,.45)`);
-  spr(swordKey(lv), swordMap(lv), swordPal(lv), L.ax, sy2, 3.2 * u, { ay: 0.5, rot: Math.PI / 2 });
+  drawWeapon(lv, L.ax, sy2, 3.2 * u, Math.PI / 2);          // v13: 궁수면 활
   if (lv >= 8 && SET.hq && Math.random() < (lv >= 50 ? 0.45 : 0.2)) J.sparkle(L.ax + J.rand(-30, 30) * u, sy2 + J.rand(-8, 8), t.L);
   tx('+' + lv, L.ax, sy2 - 38 * u, 30 * u, '#fff', 'center', { stroke: '#111', sw: 6 });
   // 대장장이 졸라맨
@@ -969,8 +1060,8 @@ function drawHud(ctx) {
   tx(`${Math.ceil(G.hp)}/${G.maxHp}`, 48 + bw + 8, y + 16, 12, '#111', 'left');
   icon('gem', W - 90, y + 16, 2.4); tx('' + G.minerals, W - 74, y + 16, 16, '#0e7490', 'left');
   const t = TIERS[tierOf(G.lv)];
-  spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), 26, y + 40, 1, { ay: 0.5, rot: Math.PI / 2 });
-  tx(`+${G.lv} ${t.name}`, 42, y + 39, 13, '#111', 'left');
+  drawWeapon(G.lv, 26, y + 40, 1, Math.PI / 2);
+  tx(`+${G.lv} ${wpnName(G.lv)}`, 42, y + 39, 13, '#111', 'left'); void t;
   tx(`${G.stage}단계`, W - 20, y + 39, 13, '#475569', 'right');
   if (G.scene === 'battle' && !G.boss) {          // 보스까지 남은 시간
     const left = Math.max(0, G.nextBoss - G.battleT), mm = Math.floor(left / 60), ss = Math.floor(left % 60);
@@ -996,10 +1087,19 @@ function drawForge(ctx) {
     GEAR_KEYS.forEach((g, i) => { const x = x0 + i * (tw + 8), sel = g === gear, lv = gearLv(g);
       if (sel) J.glow(x + tw / 2, ty + th / 2, tw * 0.6, 'rgba(96,165,250,.35)');
       btn(x, ty, tw, th, '', sel ? '#bfdbfe' : '#fff', () => selectGear(g), { off: !!a && !sel });
-      if (g === 'sword') spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x + 18, ty + th / 2, 1.1, { ay: 0.5, rot: 0.785 });
+      if (g === 'sword') drawWeapon(G.lv, x + 18, ty + th / 2, 1.1, 0.785);
       else drawGear(g, lv, x + 18, ty + th / 2, 2);
-      tx((g === 'sword' ? '검' : GEARS[g].name) + ' +' + lv, x + tw / 2 + 12, ty + th / 2, 14, sel ? '#1d4ed8' : '#111');
+      tx((g === 'sword' ? wpnWord() : GEARS[g].name) + ' +' + lv, x + tw / 2 + 12, ty + th / 2, 14, sel ? '#1d4ed8' : '#111');
       tx('' + (i + 1), x + tw - 7, ty + 8, 10, '#94a3b8'); }); }
+  // v13: 직업 고르기 (검사 · 궁수) — C 키로도 바꿔요
+  { const cw = Math.min(104, (W - 48) / 2), ch2 = 34, cy2 = 186, cx0 = W / 2 - cw - 4;
+    [['sword', '검사', '#bfdbfe'], ['archer', '궁수', '#bbf7d0']].forEach(([c, name, fill], i) => {
+      const x = cx0 + i * (cw + 8), sel = G.cls === c;
+      if (sel) J.glow(x + cw / 2, cy2 + ch2 / 2, cw * 0.55, c === 'archer' ? 'rgba(34,197,94,.35)' : 'rgba(96,165,250,.35)');
+      btn(x, cy2, cw, ch2, '', sel ? fill : '#fff', () => setCls(c), { off: !!a && !sel });
+      if (c === 'sword') spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x + 16, cy2 + ch2 / 2, 0.9, { ay: 0.5, rot: 0.785 });
+      else spr(bowKey(G.lv), bowMap(G.lv), swordPal(G.lv), x + 16, cy2 + ch2 / 2, 1.1, { ay: 0.5 });
+      tx(name, x + cw / 2 + 10, cy2 + ch2 / 2, 15, sel ? (c === 'archer' ? '#15803d' : '#1d4ed8') : '#64748b'); }); }
   // 행운·보호 표시
   if (G.items.luck > 0) { icon('luck', L.ax - 50 * u, L.fy - 100 * u + Math.sin(J.t * 3) * 3, 2.4 * u); }
   if (G.items.shield > 0) { icon('shield', L.ax + 50 * u, L.fy - 100 * u + Math.cos(J.t * 3) * 3, 2.4 * u); }
@@ -1011,8 +1111,8 @@ function drawForge(ctx) {
     else tx(`${D.name} 성공 확률 ${gch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 30강`, W / 2, L.info, 16, gch >= 70 ? '#15803d' : gch >= 45 ? '#b45309' : '#dc2626');
     tx(`${gearTier(gear, glv).name}: ${gearEffect(gear)}`, W / 2, L.info + 22, 13, gear === 'armor' ? '#1d4ed8' : '#7c3aed');
   } else if (G.lv >= MAX_LV) {
-    tx('👑 100강 최강 검이에요!', W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
-    tx('이제 몬스터를 마음껏 베어요', W / 2, L.info + 22, 13, '#475569');
+    tx(`👑 100강 최강 ${wpnWord()}이에요!`, W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
+    tx(isArcher() ? '이제 몬스터를 마음껏 쏴요' : '이제 몬스터를 마음껏 베어요', W / 2, L.info + 22, 13, '#475569');
   } else {
     tx(`성공 확률 ${ch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 100강`, W / 2, L.info, 17, ch >= 70 ? '#15803d' : ch >= 45 ? '#b45309' : '#dc2626');
     tx(G.lv >= 10 && G.lv % 10 === 0 ? `🔒 안전 단계! 실패해도 +${G.lv} 그대로예요`
@@ -1030,14 +1130,17 @@ function drawForge(ctx) {
   btn(W * 0.05, L.r2, W * 0.42, L.bh, '⚔ 출격', '#111', sortie, { col: '#fff', sub: STAGES[G.stage].boss ? '보스에게!' : `${G.stage}단계로`, off: busy, size: 22 });
   btn(W * 0.79, L.r2, W * 0.16, L.bh, '⚙', '#fff', () => { G.settings = true; J.sfx.click(); }, { size: 24, off: busy });
   btn(W * 0.5, L.r2, W * 0.26, L.bh, '📜 필살기', '#ddd6fe', openSkills, { sub: '뽑기·강화', off: busy, size: 16 });          // v10
-  tx('1·2·3 장비 · 스페이스 강화 · F 뽑기 · K 필살기 · 엔터 출격', W / 2, L.r2 + L.bh + 18, 11, '#64748b');
+  tx('1·2·3 장비 · C 직업 · 스페이스 강화 · F 뽑기 · K 필살기 · 엔터 출격', W / 2, L.r2 + L.bh + 18, 11, '#64748b');
   // 튜토리얼 손가락
   if (!G.settings && !busy) {
-    if (!G.didEnh && G.minerals >= cost) hand(W * 0.33, L.r1 + L.bh * 0.6, '검을 강화해 봐요!');
+    if (!G.didEnh && G.minerals >= cost) hand(W * 0.33, L.r1 + L.bh * 0.6, wpnWord() + '을 강화해 봐요!');
     else if (!G.didBattle && (G.didEnh || G.minerals < cost)) hand(W * 0.26, L.r2 + L.bh * 0.6, '광물을 모으러 출격!');
     else if (G.didBattle && !G.didGear && G.stage >= 2 && G.minerals >= gearCost(0)) {          // v9: 장비 칸 아래에서 손가락이 위를 가리켜요
       const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '갑옷·반지도 강화해 봐요!', w = msg.length * 15 + 24;
-      J.sprite('👆', W / 2, 206 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 232, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 247, 14, '#fff'); }
+      J.sprite('👆', W / 2, 246 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 272, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 287, 14, '#fff'); }
+    else if (G.didBattle && !G.didCls) {          // v13: 직업 고르기 안내
+      const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '궁수로도 바꿀 수 있어요!', w = msg.length * 15 + 24;
+      J.sprite('👆', W / 2 + 56, 246 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 272, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 287, 14, '#fff'); }
     else if (G.didBattle && !G.didSk && G.minerals >= SK_GACHA) hand(W * 0.63, L.r2 + L.bh * 0.6, '새 필살기를 뽑아 봐요!');          // v10
   }
 }
@@ -1134,11 +1237,13 @@ function drawBattle(ctx) {
     tx(`👑 ${b.name || '결정화 대왕'} Lv.${b.n}  ${Math.ceil(b.hp)}/${b.max}`, W / 2, by + 13, 13, '#111', 'center', { stroke: '#fff', sw: 3 });
   }
   // 플레이어
-  const sw = G.swing > 0 ? J.lerp(0.9, -1.9, G.swing / 0.16) : -0.9 + Math.sin(J.t * 3) * 0.1;
+  const arch = isArcher();
+  const sw = arch ? -0.15 + (G.swing > 0 ? -0.12 * G.swing / 0.16 : Math.sin(J.t * 3) * 0.04)
+    : G.swing > 0 ? J.lerp(0.9, -1.9, G.swing / 0.16) : -0.9 + Math.sin(J.t * 3) * 0.1;
   const blink = G.inv > 0 && Math.floor(J.t * 20) % 2;
-  if (!blink) drawStick(ctx, L.px, L.gy, 4 * u, sw, 'sword', false, G.lv, G.fireT > 0);
-  drawAuras(ctx);          // v10: 검기 모션
-  drawBlades(ctx);          // v12: 날아가는 큰 검기
+  if (!blink) drawStick(ctx, L.px - (arch && G.swing > 0 ? 4 * u * G.swing / 0.16 : 0), L.gy, 4 * u, sw, arch ? 'bow' : 'sword', false, G.lv, G.fireT > 0);
+  if (arch) drawArrows(ctx);          // v13: 날아가는 화살
+  else { drawAuras(ctx); drawBlades(ctx); }          // v10: 검기 모션 · v12: 날아가는 큰 검기
   if (G.fireT > 0 && SET.hq && Math.random() < 0.4) burst(L.px + J.rand(-10, 30), L.gy - J.rand(20, 70) * u, { n: 2, color: ['#f97316', '#facc15'], speed: 40, gravity: -160, size: 4, life: 0.5 });
   // 결정 가시
   for (const sh of G.shards) {
@@ -1169,6 +1274,12 @@ function drawBattle(ctx) {
   // 베기 자국
   for (const s of G.slashes) {
     const k = s.t / 0.22, col = s.fire ? '#f97316' : TIERS[tierOf(G.lv)].B;
+    if (s.arrow) {          // v13: 화살이 꽂힌 자리 — 과녁 고리가 퍼져요
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); const R = (s.big ? 30 : 20) * (0.5 + k);
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 6 * (1 - k) + 2; ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, 7); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 3.5 * (1 - k) + 1; ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, R * 0.5, 0, 7); ctx.stroke();
+      ctx.restore(); continue; }
     ctx.globalAlpha = Math.max(0, 1 - k);
     ctx.strokeStyle = 'rgba(17,17,17,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s.from.x, s.from.y); ctx.lineTo(J.lerp(s.from.x, s.x, Math.min(1, k * 3)), J.lerp(s.from.y, s.y, Math.min(1, k * 3))); ctx.stroke();
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
@@ -1307,6 +1418,7 @@ function updForge(dt) {
   else if (J.pressed('f') || J.pressed('F')) doGacha();
   else if (J.pressed('Enter') || J.pressed('s') || J.pressed('S')) sortie();
   else if (J.pressed('k') || J.pressed('K')) openSkills();
+  else if (J.pressed('c') || J.pressed('C')) setCls(G.cls === 'archer' ? 'sword' : 'archer');          // v13
   else GEAR_KEYS.forEach((g, i) => { if (J.pressed('' + (i + 1))) selectGear(g); });          // v9: 1 검 · 2 갑옷 · 3 반지
 }
 function updBattle(dt) {
@@ -1774,6 +1886,7 @@ function updSkills(dt) {
   if (G.cut) { G.cut.t += dt; if (G.cut.t > 0.8) G.cut = null; }
   for (let i = G.auras.length - 1; i >= 0; i--) { G.auras[i].t += dt; if (G.auras[i].t > 0.3) G.auras.splice(i, 1); }
   updBlades(dt);          // v12
+  if (G.arrows) updArrows(dt);          // v13
   for (let i = G.skx.length - 1; i >= 0; i--) {
     const f = G.skx[i];
     if (f.delay > 0) { f.delay -= dt; if (f.delay <= 0 && f.note) { J.sfx.tone(f.note, 0.18, 'square', 0.05, f.note * 1.5); burst(battleL().px + 30, battleL().gy - 50 * U(), { n: 8, color: [f.col, '#fff'], speed: 200, shape: 'star', size: 4, life: 0.4 }); } continue; }
@@ -1971,8 +2084,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v12 업데이트: 검을 휘두르면 커다란 검기가 쭉 날아가요!',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v13 업데이트: 검사와 궁수 중에 골라요! 새 무기 활이 생겼어요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
@@ -2002,6 +2115,7 @@ J.start({
     if (best) { slash(best, 'mon'); return; }
     if (G.boss && G.boss.st !== 'dying' && G.boss.st !== 'enter') { const b = bossBox(G.boss); if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) { slash(G.boss, 'boss'); return; } }
     G.swing = 0.16; J.sfx.tone(500, 0.06, 'triangle', 0.03, 250);   // 헛스윙
+    if (isArcher()) { fireArrow(x, y, false); J.sfx.noise(0.08, 0.025, 6000); return; }          // v13: 헛방도 화살이 날아가요
     launchBlade(x, y, false);          // v12: 헛스윙도 검기가 날아가요
     G.slashes.push({ x, y, a: J.rand(-0.6, 0.6), t: 0.08, big: false, fire: false, from: { x, y } });
   },
