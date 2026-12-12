@@ -15,6 +15,7 @@
           PIN 을 정해 두면 PIN 이 맞아야 받는다. 한 시간에 HOUR_CAP 건이 넘으면 잠깐 막는다(도배 방지). */
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { checkAnswers } from './_safe_words.js';   // 🧒 12세 미만 고운 말 검사 (원본: 학습지/제출페이지/safe_words.js)
 
 const SUBS = 'afterschool_submissions';
 const PHOTOS = 'afterschool_photos';
@@ -150,6 +151,8 @@ export default async function handler(req, res) {
       const gate = await gateNow();                      // 🔒 수업 시간(제작 PC 켜짐·선생님이 열어 둠)에만 받음
       if (!gate.open) return res.status(403).json({ ok: false, code: 'closed', error: '지금은 제출 시간이 아니에요. 수업 시간에 다시 내 주세요' });
       if (gate.pin && clean(b.pin, 12) !== gate.pin) return res.status(403).json({ ok: false, code: 'pin', error: '수업 비밀번호가 맞지 않아요. 칠판의 숫자를 확인해 주세요' });
+      const bad = checkAnswers({ '이름': name, ...answers }).find((i) => i.level === 'block');
+      if (bad) return res.status(400).json({ ok: false, code: 'unsafe', error: `「${bad.word}」 같은 말은 쓸 수 없어요(${bad.why}). ${bad.hint}` });
       if (!(await rateOk())) return res.status(429).json({ ok: false, code: 'busy', error: '제출이 너무 많이 몰렸어요. 잠시 뒤에 다시 내 주세요' });
       const num = await assignNum(cohort, name, kind, answers['고칠 게임']);
       try {
