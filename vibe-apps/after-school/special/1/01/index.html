@@ -40,7 +40,7 @@
    - v11: 보스가 1분마다 와요(5분 → 1분) · 보스 체력 증가는 완만하게 · 3·2·1 경고음과 빨간 번쩍임
    - v8: 넉백 없앰(베어도 적이 뒤로 안 밀려요, 부딪힌 적은 붙어서 깨물어요) · 새 보스 「결정 해골 마왕」(순간이동 지팡이 내려치기·결정 구슬·해골 부르기, 첫 보스로 등장) · 새 적 「결정 해골」(뼈다귀를 던지고, 쓰러져도 한 번 다시 일어나요)
    - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
-   - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
+   - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·예수님 강림) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
    - v13: 검사 / 궁수 고르기(대장간 · C 키) · 새 무기 「활」(검과 같은 강화 단계, 15가지 모양) · 궁수 화살은 뒤 적까지 꿰뚫고 치명타면 3갈래
    - v14: 🏪 상점에서 뽑기권 5종(아이템·광물·필살기·강화·황금)을 사서 찢어요 · 💀 강화할 때 0.01% 확률로 0강의 저주!
    - v16: 새 필살기 「화살 폭풍」(영웅) — 하늘로 쏜 화살이 14발 화살비로 쏟아지고 거대 화살이 꿰뚫어요 · 처음부터 장착
@@ -48,6 +48,7 @@
    - v18: 검·활 따로따로 강화(G.lvS·G.lvB) · 화살은 같은 줄 적을 모두 관통 · 검기는 처음 닿은 적에서 부서져요 · 새 아이템 「얼음 결정」(4초 꽁꽁)·「무적 별」(6초 무적) · 폭탄 공격력 크게(30+강화×8)
    - v19: 화살이 날아가며 닿는 적을 모두 꿰뚫어요(줄이 달라도) · 대장간·화면에 검/활 단계 따로 표시 · 새 아이템 「번개 구슬」(6)·「광물 자석」(7) · 폭탄 더 세게(60+강화×14, 충격파) · 활 필살기 3개 추가(부채 화살·저격 화살·번개 사슬 화살)
    - v20: 활 필살기 3개 더(얼음 화살 — 9발·꽁꽁 / 유도 화살 — 10발이 적을 쫓아감·처음부터 / 불사조 화살 — 불새가 꿰뚫으며 맞는 곳마다 폭발)
+   - v23: 「예수님 강림」 뒤 8초 동안 천국 맵(금빛 하늘·빛의 문·빛 계단·구름 바닥·작은 천사) — 적 0.6배 속도 · 1초마다 HP 2% 회복
    - v22: 부채 화살이 기본 — 처음부터 Q 필살기로 장착 · 활 기본 공격도 양옆 하늘색 화살 2발이 퍼짐(관통·40% 피해)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
@@ -611,6 +612,7 @@ function spawnBoss() {
 /* ---------------- 전투 ---------------- */
 function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
+  G.heavenT = 0; G.heavenTick = 0;          // v23: 천국 맵
   G.skx = []; G.auras = []; G.cut = null; G.blades = []; G.arrows = [];          // v10 · v12 · v13
   if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
@@ -1054,6 +1056,47 @@ function drawBattleBg(ctx, st) {
   // 떠다니는 결정 가루
   if (SET.hq) for (let i = 0; i < 14; i++) { const x = (i * 97 + J.t * 18) % W, y = (H * 0.2 + i * 53 + Math.sin(J.t + i) * 20) % (gt - 20);
     ctx.fillStyle = i % 2 ? '#a5f3fc' : '#c4b5fd'; ctx.fillRect(x, y, 4, 4); }
+  if (G.heavenT > 0) drawHeaven(ctx, L, gt);          // v23
+}
+// v23: 예수님 강림 뒤 8초 동안 펼쳐지는 「천국 맵」 (금빛 하늘 · 빛의 문 · 구름 바닥 · 빛 계단)
+function drawHeaven(ctx, L, gt) {
+  const W = J.W, u = L.u, T = G.heavenT, a = Math.min(1, (8 - T) / 0.5, T / 0.8);
+  ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createLinearGradient(0, 0, 0, gt); g.addColorStop(0, '#fde68a'); g.addColorStop(0.55, '#fef9c3'); g.addColorStop(1, '#ffffff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, gt);
+  // 빙글빙글 빛줄기
+  const cx = W * 0.55, cy = gt - 150 * u;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(J.t * 0.15); ctx.fillStyle = 'rgba(253,224,71,.28)';
+  for (let i = 0; i < 16; i++) { ctx.rotate(Math.PI / 8); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26 * u, -W); ctx.lineTo(26 * u, -W); ctx.fill(); }
+  ctx.restore();
+  // 빛의 문 (도트 기둥 + 아치)
+  const gw = 120 * u, gh = 170 * u, gx = cx - gw / 2, gy0 = gt - gh;
+  J.glow(cx, gy0 + gh * 0.4, 150 * u, 'rgba(255,255,255,.8)');
+  ctx.fillStyle = '#111'; ctx.fillRect(gx - 4, gy0 - 4, 24 * u + 8, gh + 4); ctx.fillRect(gx + gw - 24 * u - 4, gy0 - 4, 24 * u + 8, gh + 4);
+  ctx.fillStyle = '#facc15'; ctx.fillRect(gx, gy0, 24 * u, gh); ctx.fillRect(gx + gw - 24 * u, gy0, 24 * u, gh);
+  ctx.fillStyle = '#fef08a'; for (let j = 0; j < 6; j++) { ctx.fillRect(gx + 4 * u, gy0 + 10 * u + j * 27 * u, 6 * u, 14 * u); ctx.fillRect(gx + gw - 20 * u, gy0 + 10 * u + j * 27 * u, 6 * u, 14 * u); }
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 8 * u; ctx.beginPath(); ctx.arc(cx, gy0, gw / 2 - 12 * u, Math.PI, 0); ctx.stroke();
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5 * u; ctx.beginPath(); ctx.arc(cx, gy0, gw / 2 - 12 * u, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(gx + 24 * u, gy0, gw - 48 * u, gh);
+  // 빛 계단
+  for (let s = 0; s < 4; s++) { const sw = gw - 48 * u + s * 30 * u; ctx.fillStyle = s % 2 ? '#fef3c7' : '#ffffff'; ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2;
+    ctx.fillRect(cx - sw / 2, gt - (4 - s) * 8 * u, sw, 8 * u); ctx.strokeRect(cx - sw / 2, gt - (4 - s) * 8 * u, sw, 8 * u); }
+  // 구름 바닥 (땅 위에 뭉게뭉게)
+  for (let i = 0; i < W / (60 * u) + 2; i++) { const x = i * 60 * u - ((G.bgOff * 0.5) % (60 * u)), r = (22 + hN(i, 7) * 6) * u;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, gt + 4 * u, r, Math.PI, 0); ctx.fill(); ctx.stroke(); }
+  // 날개 달린 작은 천사 빛 (도트)
+  for (let i = 0; i < 4; i++) { const x = (i * W / 4 + J.t * 25) % W, y = gt * (0.25 + 0.12 * (i % 2)) + Math.sin(J.t * 2 + i) * 10 * u, f = Math.floor(J.t * 6 + i) % 2;
+    ctx.fillStyle = '#facc15'; ctx.fillRect(x - 5 * u, y - 12 * u, 10 * u, 3 * u);          // 후광
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+    const wy = f ? -6 : -2; ctx.fillRect(x - 15 * u, y + wy * u, 9 * u, 6 * u); ctx.strokeRect(x - 15 * u, y + wy * u, 9 * u, 6 * u);
+    ctx.fillRect(x + 6 * u, y + wy * u, 9 * u, 6 * u); ctx.strokeRect(x + 6 * u, y + wy * u, 9 * u, 6 * u);
+    ctx.fillStyle = '#fef9c3'; ctx.fillRect(x - 5 * u, y - 6 * u, 10 * u, 14 * u); ctx.strokeRect(x - 5 * u, y - 6 * u, 10 * u, 14 * u); }
+  // 반짝이 가루
+  for (let i = 0; i < 18; i++) { const x = (i * 73 + J.t * 30) % W, y = gt - ((i * 41 + J.t * 40) % gt); ctx.fillStyle = i % 3 ? '#fde047' : '#ffffff'; ctx.fillRect(x, y, 4, 4); }
+  // 남은 시간
+  ctx.globalAlpha = a; ctx.fillStyle = '#ca8a04'; ctx.font = 'bold ' + Math.round(16 * Math.max(1, u)) + 'px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('✝ 천국 맵 ' + Math.ceil(T) + '초 · 적이 느려지고 HP가 차요', W / 2, 30 + 40 * u);
+  ctx.restore();
 }
 function pxCloud(ctx, x, y, s) {
   ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 2;
@@ -1605,6 +1648,13 @@ function updBattle(dt) {
       J.sfx.chord([523, 784], 0.04, 0.18, 'triangle', 0.05); J.pop(J.W - 41, J.H - 110, '충전 시작!', { size: 14, color: '#2563eb' }); J.sparkle(J.W - 41, J.H - 58, '#60a5fa'); } }
   G.battleT += dt; G.stageT += dt; G.bgOff += dt * 30; G.inv -= dt; G.swing -= dt; G.fireT = Math.max(0, G.fireT - dt);
   if (G.starT > 0) { G.starT = Math.max(0, G.starT - dt); if (G.starT === 0) { J.sfx.tone(880, 0.2, 'triangle', 0.04, 440); J.pop(battleL().px + 20, battleL().gy - 100 * U(), '무적 끝!', { size: 16, color: '#64748b' }); } }          // v18
+  if (G.heavenT > 0) {          // v23: 천국 맵 — 8초 동안 HP가 조금씩 차요
+    G.heavenT = Math.max(0, G.heavenT - dt); G.heavenTick += dt;
+    if (G.heavenTick >= 1) { G.heavenTick -= 1; const h = Math.max(1, Math.round(G.maxHp * 0.02)), Lh = battleL();
+      if (G.hp < G.maxHp) { G.hp = Math.min(G.maxHp, G.hp + h); J.pop(Lh.px + J.rand(-10, 30), Lh.gy - 90 * Lh.u, '+' + h, { size: 16, color: '#16a34a' }); }
+      J.sfx.chord([1047, 1568], 0.04, 0.25, 'sine', 0.025); burst(Lh.px, Lh.gy - 40 * Lh.u, { n: 8, color: ['#fef08a', '#fff', '#4ade80'], speed: 90, gravity: -140, shape: 'star', size: 4, life: 0.7 }); }
+    if (G.heavenT === 0) { const Lh = battleL(); J.sfx.chord([784, 659, 523], 0.08, 0.5, 'triangle', 0.04); J.pop(Lh.px + 30, Lh.gy - 120 * Lh.u, '천국이 닫혀요', { size: 18, color: '#ca8a04' }); }
+  }
   if (G.iceFx > 0) G.iceFx -= dt;
   if (G.bombFx > 0) G.bombFx -= dt; if (G.boltFx) { G.boltFx.t += dt; if (G.boltFx.t > 0.5) G.boltFx = null; }          // v19
   if (G.magT > 0) { G.magT = Math.max(0, G.magT - dt); if (G.magT === 0) { J.sfx.tone(700, 0.2, 'triangle', 0.04, 350); J.pop(battleL().px + 20, battleL().gy - 100 * U(), '자석 끝!', { size: 16, color: '#64748b' }); } }
@@ -1618,7 +1668,7 @@ function updBattle(dt) {
     m.frz = (m.frz || 0) - dt; m.stun = (m.stun || 0) - dt;          // v10: 얼음 검기 · 대지 가르기
     if (m.stun > 0) { m.hop = Math.max(0, Math.sin((1 - m.stun / 0.9) * Math.PI)) * 50 * L.u; continue; }
     if (m.frz > 0) continue;
-    const sp = m.sp * speedUp;
+    const sp = m.sp * speedUp * (G.heavenT > 0 ? 0.6 : 1);          // v23: 천국에서는 적이 느려져요
     if (m.type === 'slime' || m.type === 'mini') { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 5)) * 16 * L.u; }
     else if (m.type === 'bigslime') { const ph = m.t % 1.2; if (ph < 0.6) { m.x -= sp * 2 * dt; m.hop = Math.sin(ph / 0.6 * Math.PI) * 60 * L.u; } else { m.hop = 0; } if (ph < 0.6 && (m.t - dt) % 1.2 >= 0.6) J.sfx.tone(200, 0.08, 'triangle', 0.03, 400); }
     else if (m.type === 'golem') { m.x -= sp * dt; m.hop = 0;
@@ -1786,7 +1836,7 @@ const SKILLS = [
   { id: 'quake', name: '대지 가르기', desc: '땅을 갈라 적을 띄워 올려요', rare: 2, a: '#a16207', e: '#fde68a', f: '#57534e' },
   { id: 'hole', name: '블랙홀 검', desc: '적을 빨아들인 뒤 펑 터뜨려요', rare: 3, a: '#7c3aed', e: '#c4b5fd', f: '#1e1b4b' },
   { id: 'rainbow', name: '무지개 검기', desc: '일곱 빛깔 검기가 7번 날아가요', rare: 3, a: '#ec4899', e: '#fbcfe8', f: '#9d174d' },
-  { id: 'holy', name: '예수님 강림', desc: '예수님이 내려와 빛으로 모두 베고 HP 회복', rare: 3, a: '#facc15', e: '#ffffff', f: '#f5c9a0' },          // v21
+  { id: 'holy', name: '예수님 강림', desc: '예수님이 내려와 빛으로 베고 천국 맵이 열려요', rare: 3, a: '#facc15', e: '#ffffff', f: '#f5c9a0' },          // v21
   { id: 'arrow', name: '화살 폭풍', desc: '화살비가 쏟아지고 거대 화살이 꿰뚫어요', rare: 2, a: '#22c55e', e: '#dcfce7', f: '#166534' },          // v16
   { id: 'fan', name: '부채 화살', desc: '화살 15발이 부채처럼 퍼져 모두 꿰뚫어요', rare: 1, a: '#0ea5e9', e: '#e0f2fe', f: '#075985' },          // v19
   { id: 'snipe', name: '저격 화살', desc: '조준해서 거대 화살로 한 줄을 뚫어요', rare: 2, a: '#dc2626', e: '#fee2e2', f: '#7f1d1d' },          // v19
@@ -2115,6 +2165,9 @@ const SKFX = {
         const heal = Math.round(G.maxHp * 0.3), L = battleL(); G.hp = Math.min(G.maxHp, G.hp + heal);
         J.pop(L.px + 20, L.gy - 110 * L.u, '축복! HP +' + heal, { color: '#16a34a', size: 24 });
         J.sparkle && J.sparkle(J.W * 0.55, J.H * 0.26);          // v21
+        G.heavenT = 8; G.heavenTick = 0;          // v23: 천국 맵이 열려요!
+        J.pop(J.W * 0.5, J.H * 0.2, '천국 맵이 열렸어요!', { size: 26, color: '#ca8a04', life: 1.6 });
+        J.sfx.chord([392, 523, 659, 784, 1047], 0.12, 1.6, 'sine', 0.035);
         J.flash('gold', 1); shk(0.8); J.hitstop(0.12); J.sfx.chord([1047, 1319, 1568, 2093], 0.05, 0.6, 'square', 0.05); J.sfx.noise(0.4, 0.06, 3000);
         burst(L.px, L.gy - 40 * L.u, { n: 24, color: ['#4ade80', '#fff', '#facc15'], speed: 180, gravity: -120, shape: 'star', size: 6 });
         for (const x of f.xs) burst(x, L.gy - 40 * L.u, { n: 14, color: ['#facc15', '#fff', '#fef08a'], speed: 260, shape: 'star', size: 6, life: 0.7 }); }
@@ -2685,7 +2738,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살·유도 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v22 업데이트: 부채 화살이 기본이에요! 필살기도, 활 기본 공격도 부채처럼 퍼져요',
+  update_note: 'v23 업데이트: 예수님 강림을 쓰면 8초 동안 천국 맵이 열려요! 적은 느려지고 HP가 차요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
