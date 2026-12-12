@@ -66,8 +66,18 @@
       if (actx.state !== 'running') actx.resume();
     } catch (e) {}
   }
+  // 효과음 느낌 (기획서 「소리」 문항): cute 뿅뿅 귀여운 · retro 8비트 오락실 · heavy 묵직한 액션 · none 효과음 없음
+  let sfxStyle = 'retro';
+  J.setSfxStyle = (s) => { sfxStyle = s || 'retro'; };
+  function styled(f, d, type, vol, slideTo) {
+    if (sfxStyle === 'cute') { type = type === 'sawtooth' || type === 'square' ? 'triangle' : type; f *= 1.25; slideTo *= 1.25; vol *= 0.9; }
+    else if (sfxStyle === 'retro') { type = 'square'; vol *= 0.7; }
+    else if (sfxStyle === 'heavy') { type = type === 'sine' ? 'triangle' : type === 'square' ? 'sawtooth' : type; f *= 0.7; slideTo *= 0.7; d *= 1.3; vol *= 1.1; }
+    return [f, d, type, vol, slideTo];
+  }
   function tone(f, d = 0.12, type = 'sine', vol = 0.08, slideTo = 0, delay = 0) {
-    if (!actx || muted) return;
+    if (!actx || muted || sfxStyle === 'none') return;
+    [f, d, type, vol, slideTo] = styled(f, d, type, vol, slideTo);
     try {
       const t0 = actx.currentTime + delay;
       const o = actx.createOscillator(), g = actx.createGain();
@@ -81,7 +91,8 @@
     } catch (e) {}
   }
   function noise(d = 0.15, vol = 0.1, hp = 800) {
-    if (!actx || muted) return;
+    if (!actx || muted || sfxStyle === 'none') return;
+    if (sfxStyle === 'cute') vol *= 0.4; else if (sfxStyle === 'heavy') { vol *= 1.3; hp *= 0.6; }
     try {
       const len = Math.floor(actx.sampleRate * d);
       const buf = actx.createBuffer(1, len, actx.sampleRate);
@@ -109,6 +120,54 @@
     win: () => { tone(220, 1.2, 'sawtooth', 0.08, 55); chord([523, 659, 784, 1046], 0.1, 0.6); },
     lose: () => chord([392, 330, 262, 196], 0.16, 0.45, 'triangle', 0.08),
     count: (last) => tone(last ? 880 : 440, last ? 0.35 : 0.15, 'square', 0.06),
+  };
+  /* 배경음악 (기획서 「배경음악」 문항): happy 신나는 · calm 잔잔한 · tense 긴장되는 · epic 웅장한 모험 · none 없음
+     파일 없이 Web Audio 로 바로 연주하는 짧은 반복곡. 숫자 = 라(A4)에서 반음 거리, null = 쉼표 */
+  const SONGS = {
+    happy: { bpm: 138, wave: 'triangle', bassWave: 'square', key: 3,
+      mel: [0, null, 4, null, 7, null, 4, null, 9, null, 7, 4, 5, null, 2, null, 0, null, 4, null, 7, null, 12, null, 11, null, 7, null, 9, 7, 4, null],
+      bass: [-24, -24, -17, -17, -19, -19, -22, -22] },
+    calm: { bpm: 84, wave: 'sine', bassWave: 'sine', key: 0,
+      mel: [7, 12, 16, 12, 7, 12, 16, 12, 5, 9, 12, 9, 5, 9, 12, 9, 4, 7, 12, 7, 4, 7, 12, 7, 2, 7, 11, 7, 2, 7, 11, 7],
+      bass: [-12, -12, -19, -19, -20, -20, -17, -17] },
+    tense: { bpm: 150, wave: 'square', bassWave: 'sawtooth', key: -2,
+      mel: [0, null, 0, 1, null, 0, null, -2, 0, null, 0, 3, null, 1, null, 0, 0, null, 0, 1, null, 0, null, -2, 5, null, 3, 1, null, 0, null, -2],
+      bass: [-24, -24, -24, -24, -22, -22, -23, -23] },
+    epic: { bpm: 108, wave: 'sawtooth', bassWave: 'triangle', key: -5,
+      mel: [0, null, null, 3, 7, null, 12, null, 10, null, 8, null, 7, null, null, null, 5, null, null, 8, 12, null, 15, null, 14, null, 12, null, 10, null, 7, null],
+      bass: [-24, -24, -24, -24, -28, -28, -26, -26] },
+  };
+  let bgmTimer = null, bgmGain = null, bgmStep = 0, bgmNext = 0, bgmSong = null;
+  const hz = (n) => 440 * Math.pow(2, n / 12);
+  function note(freq, start, dur, wave, vol) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = wave; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g); g.connect(bgmGain); o.start(start); o.stop(start + dur + 0.05);
+  }
+  J.bgm = (style) => {
+    J.stopBgm();
+    bgmSong = SONGS[style];
+    if (!bgmSong || !actx) return;
+    bgmGain = actx.createGain(); bgmGain.gain.value = bgmSong.wave === 'sawtooth' ? 0.035 : 0.05; bgmGain.connect(master);
+    bgmStep = 0; bgmNext = actx.currentTime + 0.1;
+    const s16 = 60 / bgmSong.bpm / 2;               // 8분음표 한 칸
+    bgmTimer = setInterval(() => {
+      if (J.state === 'pause') { bgmNext = actx.currentTime + 0.1; return; }
+      while (bgmNext < actx.currentTime + 0.25) {
+        const m = bgmSong.mel[bgmStep % bgmSong.mel.length];
+        if (m !== null) note(hz(m + bgmSong.key), bgmNext, s16 * 0.9, bgmSong.wave, 0.5);
+        if (bgmStep % 4 === 0) note(hz(bgmSong.bass[(bgmStep / 4) % bgmSong.bass.length] + bgmSong.key), bgmNext, s16 * 3.5, bgmSong.bassWave, 0.45);
+        bgmNext += s16; bgmStep++;
+      }
+    }, 60);
+  };
+  J.stopBgm = () => {
+    if (bgmTimer) clearInterval(bgmTimer);
+    bgmTimer = null;
+    if (bgmGain && actx) { const g = bgmGain; g.gain.setTargetAtTime(0.0001, actx.currentTime, 0.2); setTimeout(() => g.disconnect(), 800); }
+    bgmGain = null;
   };
   J.setMuted = (m) => {
     muted = m;
@@ -420,8 +479,9 @@
     parts.length = 0; pops.length = 0;
     cfg.init();
     hud();
-    if (cfg.countdown === false) J.state = 'play';
-    else countdown(() => { J.state = 'play'; });
+    const music = () => (cfg.sound || {}).bgm && J.bgm(cfg.sound.bgm);
+    if (cfg.countdown === false) { J.state = 'play'; music(); }
+    else countdown(() => { J.state = 'play'; music(); });
   };
   J.pause = (on) => {
     if (J.state !== 'play' && J.state !== 'pause') return;
@@ -431,6 +491,7 @@
   function finish(title, msg, won) {
     if (J.state === 'end') return;
     J.state = 'end';
+    J.stopBgm();
     const sc = Math.floor(J.score), isBest = sc > best;
     if (isBest) { best = sc; localStorage.setItem('juice_best_' + cfg.id, best); }
     hud();
@@ -456,6 +517,7 @@
     cfg = c;
     cfg.theme = Object.assign({ bg1: '#0f172a', bg2: '#312e81', accent: '#facc15' }, cfg.theme || {});
     J.theme = cfg.theme;
+    J.setSfxStyle((cfg.sound || {}).sfx);
     document.title = cfg.title;
     buildDom(cfg);
     for (const k in cfg.sprites || {}) if (cfg.sprites[k]) { const im = new Image(); im.src = cfg.sprites[k]; imgs[k] = im; }
