@@ -15,12 +15,14 @@
   .pill b { color: #fff; }
   #pc.on { background: #14532d; } #pc.off { background: #7f1d1d; }
   a { color: #38bdf8; }
-  main { padding: 20px; }
+  main { padding: 16px 20px; }
   .muted { color: #64748b; font-size: 13px; }
   .hide { display: none !important; }
 
   /* 학생 한 명 = 명함 카드 한 장 */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  /* 카드 폭(--cw)은 「카드 크기」에 따라 JS가 정하고, 카드 속 글자·QR은 zoom(--z)으로 함께 줄어든다 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, var(--cw, 240px)); gap: 14px; justify-content: center; }
+  .grid .nc { zoom: var(--z, 1); }
   .nc { --c: #64748b; background: linear-gradient(180deg, #1e293b, #172033); border: 1px solid #2b3a52; border-radius: 20px;
         overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
   .nc.done { --c: #22c55e; } .nc.work { --c: #60a5fa; } .nc.wait { --c: #fbbf24; } .nc.bad { --c: #f87171; }
@@ -191,6 +193,7 @@
   <span class="pill">완성 <b id="nDone">0</b></span>
   <span class="pill" id="pc">제작 PC 확인 중</span>
   <span class="muted" id="upd"></span>
+  <select id="size" title="카드 크기"><option value="fit">화면에 맞춤</option><option value="300">카드 크게</option><option value="240">카드 보통</option><option value="170">카드 작게</option></select>
   <button id="certBtn" style="margin-left:auto;background:#a16207;border-color:#ca8a04;color:#fff;font-weight:800">🏅 인증서 출력</button>
   <a href="../submit/" target="_blank">제출 페이지 ↗</a>
 </header>
@@ -334,7 +337,32 @@ function draw(b) {
   $('#nWork').textContent = real.filter(([, s]) => isWork(s.stage)).length;
   $('#nDone').textContent = real.filter(([, s]) => s.live).length;
   if (!$('#cert').classList.contains('hide')) certRefresh();
+  layout();
 }
+
+// 카드 크기: 「화면에 맞춤」이면 모든 카드가 스크롤 없이 한 화면에 들어가는 가장 큰 크기를 고른다
+const sizeSel = $('#size');
+sizeSel.value = localStorage.getItem('afterschool_size') || 'fit';
+if (!sizeSel.value) sizeSel.value = 'fit';
+sizeSel.onchange = () => { localStorage.setItem('afterschool_size', sizeSel.value); layout(); };
+function layout() {
+  const g = $('#rows'), cards = [...g.children], n = cards.length;
+  if (!n) return;
+  let cw = +sizeSel.value;
+  if (sizeSel.value === 'fit') {
+    const ratio = Math.max(...cards.map(c => c.offsetHeight / c.offsetWidth)) || 1.6;   // 줌이 달라도 비율은 같음
+    const W = g.clientWidth, H = innerHeight - $('#head').offsetHeight - 34, GAP = 14;
+    let best = 0;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      best = Math.max(best, Math.min((W - GAP * (cols - 1)) / cols, (H - GAP * (rows - 1)) / rows / ratio));
+    }
+    cw = Math.max(130, Math.min(340, Math.floor(best)));    // 너무 작으면 130px에서 멈추고 스크롤
+  }
+  g.style.setProperty('--cw', cw + 'px');
+  g.style.setProperty('--z', (cw / 240).toFixed(3));
+}
+let rsz; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(layout, 150); });
 
 /* ================= 🏅 인증서 출력 =================
    명단 = 현황판의 완성 학생(s.live). 이 기기(localStorage)에 반별로 기억:

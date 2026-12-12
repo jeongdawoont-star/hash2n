@@ -42,6 +42,7 @@
    - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
    - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
    - v13: 검사 / 궁수 고르기(대장간 · C 키) · 새 무기 「활」(검과 같은 강화 단계, 15가지 모양) · 궁수 화살은 뒤 적까지 꿰뚫고 치명타면 3갈래
+   - v14: 🏪 상점에서 뽑기권 5종(아이템·광물·필살기·강화·황금)을 사서 찢어요 · 💀 강화할 때 0.01% 확률로 0강의 저주!
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -364,6 +365,7 @@ function newGame() {
     items: { potion: 1, shield: 0, luck: 0, bomb: 0, fire: 0 },
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
+    tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
     sk: { wave: 1 }, skEq: 'wave', skSel: 'wave', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
@@ -467,6 +469,7 @@ function resolveEnhance() {
   const L = forgeL(), x = L.ax, y = L.fy - 60 * L.u;
   let ch = enhChance(G.lv); const luck = G.items.luck > 0;
   if (luck) { G.items.luck--; ch = Math.min(1, ch + 0.2); }
+  if (G.lv > 0 && Math.random() < ZERO_CHANCE) { zeroCurse(x, y); return; }          // v14: 💀 0.01% 0강의 저주
   if (Math.random() < ch) {
     const oldT = tierOf(G.lv); G.lv++;
     J.sfx.chord([523, 659, 784, 1047], 0.07, 0.45, 'square', 0.07);          // 따란!
@@ -1081,6 +1084,7 @@ function drawForge(ctx) {
   if (a && a.type === 'gacha') power = Math.sin(a.t / 0.9 * Math.PI) * 1.5;
   const gear = G.gear, isSw = gear === 'sword', glv = gearLv(gear);
   drawForgeScene(ctx, L, { lv: glv, gear, arm, power });
+  if (G.curseT > 0) { const k = Math.min(1, G.curseT); J.glow(L.ax, L.fy - 120 * u, 50 * u, 'rgba(127,29,29,.45)'); spr('ic_skull', SKULL_IC, PAL, L.ax + Math.sin(J.t * 30) * 2, L.fy - 120 * u - (1 - k) * 30, 4 * u, { ay: 0.5, alpha: k }); }          // v14: 0강의 저주
   tx('대장간', W / 2, 122, 18, '#111', 'center', { stroke: '#fff', sw: 5 });
   // v9: 장비 고르기 (검 · 갑옷 · 반지)
   { const tw = Math.min(118, (W - 40) / 3), th = 40, ty = 138, x0 = (W - (tw * 3 + 16)) / 2;
@@ -1125,15 +1129,17 @@ function drawForge(ctx) {
   // 버튼
   const busy = !!a, cost = enhCost(G.lv);
   const top = isSw ? G.lv >= MAX_LV : glv >= GEARS[gear].max, ecost = isSw ? cost : gearCost(glv);
-  btn(W * 0.05, L.r1, W * 0.56, L.bh, top ? '👑 최강!' : isSw ? '🔨 강화하기' : `🔨 ${GEARS[gear].name} 강화`, '#fde68a', doEnhance, { sub: top ? (isSw ? '100강 달성' : '30강 달성') : `광물 ${ecost}개`, off: busy || G.minerals < ecost || top, size: 20 });
-  btn(W * 0.65, L.r1, W * 0.3, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST });
+  btn(W * 0.05, L.r1, W * 0.42, L.bh, top ? '👑 최강!' : isSw ? '🔨 강화하기' : `🔨 ${GEARS[gear].name} 강화`, '#fde68a', doEnhance, { sub: top ? (isSw ? '100강 달성' : '30강 달성') : `광물 ${ecost}개`, off: busy || G.minerals < ecost || top, size: 20 });
+  btn(W * 0.5, L.r1, W * 0.22, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST, size: 16 });
+  btn(W * 0.75, L.r1, W * 0.2, L.bh, '🏪 상점', '#fef08a', openShop, { sub: '뽑기권', off: busy, size: 15 });          // v14
+  drawTicket('gold', W * 0.95 - 6, L.r1 + 6 + Math.sin(J.t * 4) * 2, 1.6, { noSym: true, rot: 0.3 });
   btn(W * 0.05, L.r2, W * 0.42, L.bh, '⚔ 출격', '#111', sortie, { col: '#fff', sub: STAGES[G.stage].boss ? '보스에게!' : `${G.stage}단계로`, off: busy, size: 22 });
   btn(W * 0.79, L.r2, W * 0.16, L.bh, '⚙', '#fff', () => { G.settings = true; J.sfx.click(); }, { size: 24, off: busy });
   btn(W * 0.5, L.r2, W * 0.26, L.bh, '📜 필살기', '#ddd6fe', openSkills, { sub: '뽑기·강화', off: busy, size: 16 });          // v10
-  tx('1·2·3 장비 · C 직업 · 스페이스 강화 · F 뽑기 · K 필살기 · 엔터 출격', W / 2, L.r2 + L.bh + 18, 11, '#64748b');
+  tx('1·2·3 장비 · C 직업 · 스페이스 강화 · F 뽑기 · B 상점 · K 필살기 · 엔터 출격', W / 2, L.r2 + L.bh + 18, 11, '#64748b');
   // 튜토리얼 손가락
   if (!G.settings && !busy) {
-    if (!G.didEnh && G.minerals >= cost) hand(W * 0.33, L.r1 + L.bh * 0.6, wpnWord() + '을 강화해 봐요!');
+    if (!G.didEnh && G.minerals >= cost) hand(W * 0.26, L.r1 + L.bh * 0.6, wpnWord() + '을 강화해 봐요!');
     else if (!G.didBattle && (G.didEnh || G.minerals < cost)) hand(W * 0.26, L.r2 + L.bh * 0.6, '광물을 모으러 출격!');
     else if (G.didBattle && !G.didGear && G.stage >= 2 && G.minerals >= gearCost(0)) {          // v9: 장비 칸 아래에서 손가락이 위를 가리켜요
       const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '갑옷·반지도 강화해 봐요!', w = msg.length * 15 + 24;
@@ -1142,6 +1148,7 @@ function drawForge(ctx) {
       const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '궁수로도 바꿀 수 있어요!', w = msg.length * 15 + 24;
       J.sprite('👆', W / 2 + 56, 246 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 272, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 287, 14, '#fff'); }
     else if (G.didBattle && !G.didSk && G.minerals >= SK_GACHA) hand(W * 0.63, L.r2 + L.bh * 0.6, '새 필살기를 뽑아 봐요!');          // v10
+    else if (G.didBattle && !G.didShop && G.minerals >= 10) hand(W * 0.85, L.r1 + L.bh * 0.6, '상점에서 뽑기권!');          // v14
   }
 }
 function hand(x, y, msg) {
@@ -1406,7 +1413,9 @@ function updCommon(dt) {
 }
 function updForge(dt) {
   if (G.settings) return;
+  if (G.curseT > 0) G.curseT -= dt;
   if (G.skp) { updSkillPanel(dt); return; }          // v10
+  if (G.shop) { updShop(dt); return; }          // v14
   const a = G.anim;
   if (a) {
     a.t += dt; const L = forgeL();
@@ -1418,6 +1427,7 @@ function updForge(dt) {
   else if (J.pressed('f') || J.pressed('F')) doGacha();
   else if (J.pressed('Enter') || J.pressed('s') || J.pressed('S')) sortie();
   else if (J.pressed('k') || J.pressed('K')) openSkills();
+  else if (J.pressed('b') || J.pressed('B')) openShop();          // v14
   else if (J.pressed('c') || J.pressed('C')) setCls(G.cls === 'archer' ? 'sword' : 'archer');          // v13
   else GEAR_KEYS.forEach((g, i) => { if (J.pressed('' + (i + 1))) selectGear(g); });          // v9: 1 검 · 2 갑옷 · 3 반지
 }
@@ -1969,7 +1979,7 @@ function drawBlades(ctx) {
 }
 
 /* 대장간: 필살기 창 (뽑기 · 강화 · 장착) */
-function openSkills() { if (G.anim || G.settings) return; G.skp = true; J.sfx.tone(660, 0.08, 'square', 0.04, 990); J.sfx.tone(990, 0.08, 'triangle', 0.03, 0, 0.07); }
+function openSkills() { if (G.anim || G.settings || G.shop) return; G.skp = true; J.sfx.tone(660, 0.08, 'square', 0.04, 990); J.sfx.tone(990, 0.08, 'triangle', 0.03, 0, 0.07); }
 function closeSkills() { if (G.skAnim) return; G.skp = false; J.sfx.click(); }
 function skGacha() {
   if (G.skAnim) return;
@@ -2078,14 +2088,182 @@ function drawSkillPanel(ctx) {
   }
 }
 
+/* ---------------- v14: 🏪 상점 (여러 가지 뽑기권) · 💀 0.01% 0강의 저주 ---------------- */
+const ZERO_CHANCE = 0.0001;          // 0.01% 확률로 0강!
+const TICKET = ['kkkkkkkkkkkkkk', 'kttttttttktttk', 'kTTTTTTTTkTSTk', '.kTTTTTTTkTSk.', '.kTTTTTTTTTSk.', 'kTTTTTTTTkTSTk', 'kTTTTTTTTTTTTk', 'kkkkkkkkkkkkkk'];
+const STAR_IC = ['...kk...', '..kyyk..', 'kkkywkkk', 'kyyyyyyk', '.kyyyyk.', '.kykkyk.', 'kyk..kyk', 'kk....kk'];
+const SCROLL_IC = ['.kkkkkk.', 'kPPPPPPk', '.kwwwwk.', '.kwddwk.', '.kwwwwk.', '.kwddwk.', 'kPPPPPPk', '.kkkkkk.'];
+const SKULL_IC = ['..kkkk..', '.kwwwwk.', 'kwwwwwwk', 'kwkkwkkw', 'kwkkwkkk', '.kwwwwk.', '..kwkwk.', '..kkkk..'];
+const TICKETS = [
+  { id: 'item', name: '아이템 뽑기권', desc: '아이템 3개가 나와요', cost: 12, T: '#fb923c', t: '#fed7aa', S: '#c2410c' },
+  { id: 'gem', name: '광물 뽑기권', desc: '광물 3~40개! 운에 맡겨요', cost: 10, T: '#22d3ee', t: '#cffafe', S: '#0e7490' },
+  { id: 'skill', name: '필살기 뽑기권', desc: '필살기 1개 (전설 2배)', cost: 18, T: '#a855f7', t: '#f3e8ff', S: '#6b21a8' },
+  { id: 'lv', name: '강화 뽑기권', desc: '무기 +1~+3강! 꽝도 있어요', cost: 30, T: '#ef4444', t: '#fecaca', S: '#991b1b' },
+  { id: 'gold', name: '황금 뽑기권', desc: '대박 선물이 꼭 나와요', cost: 60, T: '#f59e0b', t: '#fef08a', S: '#b45309' },
+];
+const TK = Object.fromEntries(TICKETS.map((t) => [t.id, t]));
+function drawTicket(id, x, y, s, o = {}) {
+  const T = TK[id]; spr('tk_' + id, TICKET, palWith({ T: T.T, t: T.t, S: T.S }), x, y, s, Object.assign({ ay: 0.5 }, o));
+  if (o.noSym) return;
+  const sx = x - 2 * s, ss = s * 0.6;
+  if (id === 'item') icon('potion', sx, y, ss);
+  else if (id === 'gem') icon('gem', sx, y, ss);
+  else if (id === 'skill') spr('ic_scroll', SCROLL_IC, PAL, sx, y, ss, { ay: 0.5 });
+  else if (id === 'lv') spr('ic_hammer', HAMMER, PAL, sx, y, ss * 0.75, { ay: 0.5, rot: -0.5 });
+  else spr('ic_star', STAR_IC, PAL, sx, y, ss, { ay: 0.5 });
+}
+/* 💀 0강의 저주 (보호 부적·안전 단계도 못 막아요) */
+function zeroCurse(x, y) {
+  G.lv = 0;
+  banner('💀 0강의 저주!', '0.01% 확률에 걸렸어요… +0으로!', '#7f1d1d');
+  J.flash('hurt', 1); shk(1); J.hitstop(0.25); J.punch(0.9);
+  [784, 659, 523, 392, 262, 131].forEach((f, i) => J.sfx.tone(f, 0.28, 'sawtooth', 0.07, f * 0.7, i * 0.16));
+  J.sfx.noise(0.7, 0.12, 400);
+  for (let i = 0; i < 4; i++) burst(x + J.rand(-60, 60), y + J.rand(-40, 30), { n: 26, color: ['#111', '#4b5563', '#7f1d1d', '#a855f7', '#fff'], speed: 360, gravity: 500, size: 6, life: 1.1 });
+  J.pop(x, y - 40, '와르르… 💀 +0강!', { size: 30, color: '#7f1d1d', life: 2 });
+  J.pop(x, y - 6, '극악의 0.01%에 걸렸어요', { size: 16, color: '#475569', life: 2 });
+  G.curseT = 2.5;
+}
+function openShop() { if (G.anim || G.settings || G.skp) return; G.shop = true; G.didShop = true; J.sfx.tone(988, 0.06, 'square', 0.04); J.sfx.tone(1319, 0.08, 'square', 0.04, 0, 0.06); J.sfx.tone(1760, 0.1, 'triangle', 0.03, 0, 0.12); }
+function closeShop() { if (G.shAnim) return; G.shop = false; J.sfx.click(); }
+const shPanelL = () => { const W = J.W, H = J.H, pw = Math.min(420, W - 16), px = (W - pw) / 2, py = 108, ph = H - py - 8;
+  const gap = 6, rh = J.clamp((ph - 64 - 108) / 5 - gap, 54, 84), gy = py + 60;
+  return { pw, px, py, ph, gap, rh, gy, cy: gy + 5 * (rh + gap) + 8, cx: W / 2, my: py + ph / 2 }; };
+function buyTicket(id) {
+  if (G.shAnim) return; const T = TK[id], P = shPanelL(), i = TICKETS.indexOf(T), y = P.gy + i * (P.rh + P.gap) + P.rh / 2;
+  G.shSel = id;
+  if (G.minerals < T.cost) { noGem(J.W / 2, y); return; }
+  G.minerals -= T.cost; G.tk[id]++;
+  J.sfx.tone(1319, 0.05, 'square', 0.05); J.sfx.tone(1760, 0.09, 'square', 0.05, 0, 0.05); J.sfx.noise(0.04, 0.03, 5000);
+  burst(P.px + 44, y, { n: 16, color: [T.T, T.t, '#facc15', '#fff'], speed: 200, shape: 'star', size: 4, life: 0.5 });
+  J.pop(P.px + 44, y - 24, '+1장!', { size: 18, color: T.S, life: 0.9 });
+}
+function useTicket(id) {
+  if (G.shAnim) return; const T = TK[id], P = shPanelL(), i = TICKETS.indexOf(T), y = P.gy + i * (P.rh + P.gap) + P.rh / 2;
+  G.shSel = id;
+  if (G.tk[id] <= 0) { J.pop(J.W / 2, y, '뽑기권이 없어요! 먼저 사요', { size: 17, color: '#ef4444', life: 1.2 }); J.sfx.tone(160, 0.2, 'square', 0.06); shk(0.15); return; }
+  G.tk[id]--; G.shAnim = { id, t: 0, tick: 0, res: null };
+  J.sfx.tone(180, 0.9, 'sawtooth', 0.05, 800);
+}
+const rollBag = () => { const bag = [['potion', 30], ['luck', 22], ['shield', 18], ['bomb', 15], ['fire', 15]]; let r = Math.random() * 100; for (const [n, w] of bag) { if ((r -= w) < 0) return n; } return 'potion'; };
+function giveSkill(rare) {
+  const S = J.pick(SKILLS.filter((s) => s.rare === rare)), had = G.sk[S.id] || 0; G.didSk = true;
+  let msg; if (!had) { G.sk[S.id] = 1; msg = '새 필살기!'; } else if (had < SK_MAX) { G.sk[S.id] = had + 1; msg = `겹쳤어요! Lv.${had + 1}`; } else { G.minerals += 6; msg = '최고 레벨 → 광물 6개'; }
+  return { S, msg };
+}
+function lvUp(n) { G.lv = Math.min(MAX_LV, G.lv + n); G.maxLvRun = Math.max(G.maxLvRun, G.lv); if (G.lv > SAVE.maxLv) { SAVE.maxLv = G.lv; saveAll(); } }
+// 뽑기권을 찢으면 무엇이 나올까요?
+function shResolve(a) {
+  const P = shPanelL(), x = P.cx, y = P.my, T = TK[a.id]; let big = false, res;
+  if (a.id === 'item') {
+    const list = [rollBag(), rollBag(), rollBag()]; list.forEach((k) => G.items[k]++);
+    res = { text: '아이템 3개!', col: T.S, draw: (cx, cy, s) => list.forEach((k, i) => icon(k, cx + (i - 1) * 13 * s, cy, s * 1.3)) };
+    J.sfx.chord([392, 523, 659], 0.06, 0.35, 'square', 0.06);
+  } else if (a.id === 'gem') {
+    const r = Math.random(), n = r < 0.5 ? J.randi(3, 8) : r < 0.8 ? J.randi(9, 15) : r < 0.95 ? J.randi(16, 25) : J.randi(26, 40);
+    G.minerals += n; big = n >= 26;
+    res = { text: `광물 +${n}개${big ? ' 대박!' : ''}`, col: '#0891b2', draw: (cx, cy, s) => icon('gem', cx, cy, s * 2) };
+    J.sfx.chord(n >= 16 ? [523, 659, 784, 1047] : [523, 659, 784], 0.06, 0.4, 'square', 0.06);
+  } else if (a.id === 'skill') {
+    const r = Math.random() * 100, rare = r < 20 ? 3 : r < 55 ? 2 : 1, g = giveSkill(rare); big = rare >= 3;
+    res = { text: `${g.S.name} · ${g.msg}`, col: RARE[rare].col, draw: (cx, cy, s) => skIcon(g.S.id, cx, cy, s * 1.2) };
+    if (big) banner(`${RARE[rare].n}! ${g.S.name}`, g.S.desc, RARE[rare].col);
+    J.sfx.chord(big ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 1047], 0.07, 0.5, 'square', 0.06);
+  } else if (a.id === 'lv') {
+    if (G.lv > 0 && Math.random() < ZERO_CHANCE) { zeroCurse(x, y); res = { text: '💀 0강의 저주…', col: '#7f1d1d', draw: (cx, cy, s) => spr('ic_skull', SKULL_IC, PAL, cx, cy, s * 2, { ay: 0.5 }) }; a.res = res; return; }
+    const r = Math.random(), n = r < 0.5 ? 1 : r < 0.65 ? 2 : r < 0.7 ? 3 : 0;
+    if (n && G.lv < MAX_LV) { const oldT = tierOf(G.lv); lvUp(n); big = n >= 3;
+      res = { text: `따란! ${wpnWord()} +${n}강 → +${G.lv}`, col: '#dc2626', draw: (cx, cy, s) => drawWeapon(G.lv, cx, cy, s * 0.9, 0.785) };
+      J.sfx.chord([523, 659, 784, 1047], 0.07, 0.45, 'square', 0.07); J.sfx.tone(1568, 0.35, 'triangle', 0.05, 0, 0.3);
+      if (tierOf(G.lv) > oldT) banner(wpnName(G.lv) + ' 완성!', wpnWord() + ' 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B);
+    } else { G.minerals += 5;
+      res = { text: G.lv >= MAX_LV ? '벌써 100강! 광물 5개' : '꽝! 위로 광물 5개', col: '#64748b', draw: (cx, cy, s) => icon('gem', cx, cy, s * 1.6) };
+      J.sfx.tone(300, 0.25, 'square', 0.05, 150); }
+  } else {
+    const r = Math.random(); big = true;
+    if (r < 0.3) { G.minerals += 60; res = { text: '광물 +60개!', col: '#0891b2', draw: (cx, cy, s) => icon('gem', cx, cy, s * 2.2) }; }
+    else if (r < 0.6) { const list = Array.from({ length: 6 }, rollBag); list.forEach((k) => G.items[k]++);
+      res = { text: '아이템 6개!', col: '#ea580c', draw: (cx, cy, s) => list.forEach((k, i) => icon(k, cx + ((i % 3) - 1) * 12 * s, cy + (i < 3 ? -5 : 5) * s, s * 1.1)) }; }
+    else if (r < 0.8) { const g = giveSkill(3); res = { text: `전설 필살기! ${g.S.name}`, col: RARE[3].col, draw: (cx, cy, s) => skIcon(g.S.id, cx, cy, s * 1.2) }; }
+    else { const n = Math.min(5, MAX_LV - G.lv); if (n > 0) { lvUp(n); res = { text: `${wpnWord()} +${n}강! → +${G.lv}`, col: '#dc2626', draw: (cx, cy, s) => drawWeapon(G.lv, cx, cy, s * 0.9, 0.785) }; }
+      else { G.minerals += 60; res = { text: '광물 +60개!', col: '#0891b2', draw: (cx, cy, s) => icon('gem', cx, cy, s * 2.2) }; } }
+    banner('황금 대박!', res.text, '#f59e0b');
+    J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.06); J.sfx.chord([1047, 1568, 2093], 0.08, 1, 'triangle', 0.04, 0.4);
+  }
+  a.res = res;
+  J.flash('gold', big ? 1 : 0.6); J.punch(big ? 1.1 : 1.05); shk(big ? 0.6 : 0.25);
+  burst(x, y, { n: big ? 50 : 30, color: [T.T, T.t, '#facc15', '#fff'], speed: big ? 400 : 280, shape: 'star', size: 6, life: 0.9 });
+  if (big) J.confetti();
+  J.addScore(T.cost * 2, x, y + 70, { noCombo: true });
+}
+function updShop(dt) {
+  const a = G.shAnim;
+  if (a) { a.t += dt; const P = shPanelL();
+    if (!a.res) { a.tick -= dt; if (a.tick <= 0) { a.tick = 0.06 + a.t * 0.08; J.sfx.tone(600 + Math.random() * 700, 0.03, 'square', 0.025); }
+      if (Math.random() < 0.4) burst(P.cx, P.my, { n: 2, color: [TK[a.id].T, '#fff'], speed: 150, size: 4, life: 0.4 });
+      if (a.t >= 0.9) { J.sfx.noise(0.12, 0.08, 3000); shResolve(a); } }
+    if (a.t >= 2.3 || (a.t > 1.3 && (J.pressed(' ') || J.pressed('Enter')))) G.shAnim = null;
+    return; }
+  if (J.pressed('Escape') || J.pressed('b') || J.pressed('B')) closeShop();
+  else if (J.pressed(' ')) buyTicket(G.shSel);
+  else if (J.pressed('Enter')) useTicket(G.shSel);
+  else if (J.pressed('ArrowDown') || J.pressed('ArrowUp')) { const i = TICKETS.findIndex((t) => t.id === G.shSel), n = TICKETS.length; G.shSel = TICKETS[(i + (J.pressed('ArrowDown') ? 1 : n - 1)) % n].id; J.sfx.click(); }
+}
+function drawShop(ctx) {
+  const P = shPanelL(), W = J.W, a = G.shAnim, busy = !!a;
+  ctx.fillStyle = 'rgba(17,17,17,.5)'; ctx.fillRect(0, 0, W, J.H);
+  pxBox(P.px, P.py, P.pw, P.ph, '#fff', 6);
+  tx('🏪 상점', W / 2, P.py + 22, 22, '#111');
+  tx('뽑기권을 사서 찢어 봐요! (사기 → 쓰기)', W / 2, P.py + 44, 12, '#475569');
+  TICKETS.forEach((T, i) => {
+    const x = P.px + 10, y = P.gy + i * (P.rh + P.gap), w = P.pw - 20, sel = G.shSel === T.id, n = G.tk[T.id];
+    if (sel) J.glow(x + w / 2, y + P.rh / 2, w * 0.45, T.T + '55');
+    btn(x, y, w, P.rh, '', sel ? '#fefce8' : '#fff', () => { if (!busy) { G.shSel = T.id; J.sfx.tone(880 + i * 60, 0.04, 'square', 0.03); } }, {});
+    ctx.fillStyle = T.T; ctx.fillRect(x + 3, y + 3, 5, P.rh - 6);
+    const ts = Math.min(3.6, P.rh / 17);
+    drawTicket(T.id, x + 40, y + P.rh / 2 + Math.sin(J.t * 3 + i) * 2, ts, { rot: sel ? Math.sin(J.t * 5) * 0.08 : 0 });
+    tx(T.name, x + 76, y + P.rh * 0.3, 15, '#111', 'left');
+    tx(T.desc, x + 76, y + P.rh * 0.56, 11, '#475569', 'left');
+    tx(`가진 것 ${n}장`, x + 76, y + P.rh * 0.8, 11, n ? T.S : '#94a3b8', 'left');
+    const bw = 58, bh = Math.min(P.rh - 12, 46), by = y + (P.rh - bh) / 2;
+    btn(x + w - bw * 2 - 12, by, bw, bh, '사기', '#fde68a', () => buyTicket(T.id), { sub: `💎${T.cost}`, off: busy || G.minerals < T.cost, size: 15 });
+    btn(x + w - bw - 6, by, bw, bh, '쓰기', T.t, () => useTicket(T.id), { sub: n ? `${n}장` : '없음', off: busy || n <= 0, size: 15 });
+  });
+  tx('💀 조심! 강화할 때 0.01% 확률로 0강이 돼요', W / 2, P.cy + 2, 12, '#7f1d1d');
+  btn(W / 2 - 70, P.cy + 16, 140, 44, '닫기', '#111', closeShop, { col: '#fff', off: busy });
+  tx('↑↓ 고르기 · 스페이스 사기 · 엔터 쓰기 · B 닫기', W / 2, Math.min(J.H - 14, P.cy + 74), 11, '#64748b');
+  // 뽑기권 찢기 연출
+  if (a) {
+    const x = P.cx, y = P.my, T = TK[a.id], s = 9;
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(P.px, P.py, P.pw, P.ph);
+    for (let i = 0; i < 10; i++) { const an = a.t * 3 + i * Math.PI / 5; ctx.save(); ctx.translate(x, y); ctx.rotate(an); ctx.fillStyle = (a.res ? a.res.col : T.T) + '44'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(180, -20); ctx.lineTo(180, 20); ctx.fill(); ctx.restore(); }
+    if (!a.res) {
+      const sh = Math.sin(a.t * 60) * a.t * 6;
+      J.glow(x, y, 90 * a.t, T.T + '66');
+      drawTicket(a.id, x + sh, y, s * (0.8 + a.t * 0.25), { rot: Math.sin(a.t * 30) * 0.05 * a.t });
+      tx('두근두근…', x, y + 80, 20, '#111', 'center', { stroke: '#fff', sw: 5 });
+    } else {
+      const k = a.t - 0.9, sp = Math.min(1, k * 3) * 90, c = sprC('tk_' + a.id, TICKET, palWith({ T: T.T, t: T.t, S: T.S })), tw = c.width * s, th = c.height * s;
+      [-1, 1].forEach((d) => { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k * 1.2); ctx.translate(x + d * sp, y + k * k * 120); ctx.rotate(d * k * 1.2); ctx.imageSmoothingEnabled = false;
+        ctx.beginPath(); ctx.rect(d < 0 ? -tw / 2 : 0, -th / 2, tw / 2, th); ctx.clip(); ctx.drawImage(c, -tw / 2, -th / 2, tw, th); ctx.restore(); });
+      const pop = Math.min(1, k * 4), bs = 4 * (0.6 + pop * 0.4 + Math.sin(k * 14) * 0.04 * (1 - pop));
+      J.glow(x, y, 110, a.res.col + '55');
+      pxBox(x - 70, y - 70, 140, 140, '#fff', 6, a.res.col);
+      a.res.draw(x, y, bs);
+      tx(a.res.text, x, y + 98, 19, a.res.col, 'center', { stroke: '#fff', sw: 5 });
+      if (a.t > 1.3) tx('톡 누르면 계속해요', x, y + 124, 12, '#64748b');
+    }
+  }
+}
+
 /* ---------------- 시작 ---------------- */
 J.start({
   id: 'sword-up-01', title: TITLE, author: '01번 강주호',
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v13 업데이트: 검사와 궁수 중에 골라요! 새 무기 활이 생겼어요',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v14 업데이트: 상점에서 뽑기권 5가지를 사요! 0.01% 확률로 0강이 될 수도 있어요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
@@ -2097,10 +2275,11 @@ J.start({
   },
   idle(dt) { if (J.state === 'title') updCommon(dt); },
   tap(x, y) {
+    if (G.scene === 'forge' && G.shop && G.shAnim) { if (G.shAnim.t > 1.3) G.shAnim = null; return; }          // v14: 뽑기 결과 넘기기
     for (let i = UI.length - 1; i >= 0; i--) {
       const b = UI[i]; if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { if (!b.off) b.fn(); else if (G.scene === 'forge') { if (b.fn === doEnhance || b.fn === doGacha) b.fn(); } return; }
     }
-    if (G.scene === 'forge' && (G.skp || G.settings)) return;
+    if (G.scene === 'forge' && (G.skp || G.settings || G.shop)) return;
     if (G.scene === 'forge' && !G.settings && !G.anim) {          // 모루·용광로를 직접 눌러도 돼요
       const L = forgeL();
       if (Math.abs(x - L.ax) < 70 * L.u && Math.abs(y - (L.fy - 50 * L.u)) < 60 * L.u) doEnhance();
@@ -2129,6 +2308,7 @@ J.start({
     for (const f of G.flies) { if (f.t < 0) continue; if (f.kind === 'gem') icon('gem', f.x, f.y, 2.6); else icon(f.kind, f.x, f.y, 3.4); }
     drawHud(ctx);
     if (G.skp && G.scene === 'forge') { UI = []; drawSkillPanel(ctx); }          // v10: 필살기 창
+    if (G.shop && G.scene === 'forge') { UI = []; drawShop(ctx); }          // v14: 상점
     drawBanners();
     if (G.settings) drawSettings(ctx);
   },
