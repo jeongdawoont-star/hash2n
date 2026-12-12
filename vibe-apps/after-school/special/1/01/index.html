@@ -48,6 +48,7 @@
    - v18: 검·활 따로따로 강화(G.lvS·G.lvB) · 화살은 같은 줄 적을 모두 관통 · 검기는 처음 닿은 적에서 부서져요 · 새 아이템 「얼음 결정」(4초 꽁꽁)·「무적 별」(6초 무적) · 폭탄 공격력 크게(30+강화×8)
    - v19: 화살이 날아가며 닿는 적을 모두 꿰뚫어요(줄이 달라도) · 대장간·화면에 검/활 단계 따로 표시 · 새 아이템 「번개 구슬」(6)·「광물 자석」(7) · 폭탄 더 세게(60+강화×14, 충격파) · 활 필살기 3개 추가(부채 화살·저격 화살·번개 사슬 화살)
    - v20: 활 필살기 3개 더(얼음 화살 — 9발·꽁꽁 / 유도 화살 — 10발이 적을 쫓아감·처음부터 / 불사조 화살 — 불새가 꿰뚫으며 맞는 곳마다 폭발)
+   - v22: 부채 화살이 기본 — 처음부터 Q 필살기로 장착 · 활 기본 공격도 양옆 하늘색 화살 2발이 퍼짐(관통·40% 피해)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -407,7 +408,7 @@ function newGame() {
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
     sk: { wave: 1, arrow: 1, fan: 1, homing: 1 },          // v20: 유도 화살도 처음부터
- skEq: 'arrow', skSel: 'arrow', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
+ skEq: 'fan', skSel: 'fan', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -692,6 +693,13 @@ function shootArrows(target, kind, dmg, crit, cx, cy) {
   J.pop(cx + J.rand(-10, 10), cy - 34, (crit ? '치명타! ' : '') + dmg, { color: crit ? '#f59e0b' : '#15803d', size: crit ? 28 : 20, life: 0.6 });
   burst(cx, cy, { n: crit ? 14 : 8, color: [fire ? '#f97316' : TIERS[tierOf(G.lv)].B, '#fff', '#111'], speed: 200, shape: 'star', size: 4, life: 0.4 });
   if (crit) shk(0.35);
+  // v22: 기본 화살도 부채처럼 — 양옆으로 하늘색 화살 2발이 더 퍼져 나가요 (꿰뚫기 · 40% 피해)
+  for (const off of [-0.22, 0.22]) {
+    const ang = Math.atan2(cy - p.y, cx - p.x) + off, d = Math.max(200, Math.hypot(cx - p.x, cy - p.y));
+    fireArrow(p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, false, Math.max(1, Math.ceil(dmg * 0.4)), null, false);
+    G.arrows[G.arrows.length - 1].col = '#0ea5e9';
+  }
+  J.sparkle(p.x + 20, p.y, '#7dd3fc'); J.sfx.tone(1700, 0.04, 'triangle', 0.025, 2200);          // v22: 촤악 퍼지는 소리
   if (kind === 'boss') { hitBoss(target, dmg); if (crit) for (const a of [-0.18, 0.18]) fireArrow(cx, cy + a * 400, false, Math.ceil(dmg / 2), null, true); return; }
   hitMon(target, dmg, cx, cy);
   // v19: 관통은 날아가는 화살이 직접 해요 (updArrows) — 같은 줄이 아니어도 화살이 지나가는 길의 적은 모두 맞아요
@@ -2677,7 +2685,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살·유도 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v21 업데이트: 「신의 심판」이 「예수님 강림」으로 바뀌었어요! 예수님이 내려와 빛으로 베어요',
+  update_note: 'v22 업데이트: 부채 화살이 기본이에요! 필살기도, 활 기본 공격도 부채처럼 퍼져요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
