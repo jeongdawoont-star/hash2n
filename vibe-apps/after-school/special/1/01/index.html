@@ -30,10 +30,11 @@
    - 주인공: 졸라맨 대장장이 / 적: 결정화 슬라임·결정화 좀비·강화된 결정화 슬라임·강화된 결정화 좀비
    - 대장간: 가운데 모루 위 검, 옆에 용광로, 왼쪽 아래 출격, 오른쪽 아래 설정
    - 규칙: ① 강화·뽑기 ② 결정화된 몬스터 써는 재미 ③ 강화 실패하면 -1강 또는 처음으로
-   - 이기는 법: 보스 물리치기 / 지는 법: HP(100)이 0이 되면 끝
+   - 이기는 법: 보스 물리치기 / 지는 법: HP(300)이 0이 되면 끝 (v5: 100 → 300)
    - v2: 죽을 때까지 단계가 끝없이 이어지고 점점 어려워짐 · 5분마다 보스 · 결정화 늑대/강화된 결정화 늑대 · 필살 베기
    - v3: 적 체력 크게 늘림(검이 셀수록 적도 튼튼) · 보스 체력 늘림 · 새 적 「결정 골렘」(결정 껍질을 먼저 깨야 해요)
    - v4: 100강까지 강화 · 성공 확률은 +0에서 100%, 한 번 강화할 때마다 1%씩 줄어요 · 새 검 9개(20~100강, 50강부터 보석 큰 검) · 10강마다 🔒 안전 단계
+   - v5: 내 체력 대폭 늘림(HP 300 · 물약·회복도 커짐) · 새 보스 「결정 드래곤」(대왕과 번갈아 와요) · 새 적 「결정 박쥐」(하늘에서 휙)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -41,7 +42,9 @@ const TITLE = '검 강화하기';
 const DIFF = 0.7;                 // 쉬움
 const START_GEMS = 8;             // 처음 광물
 const GACHA_COST = 5;             // 용광로 뽑기 값
-const BOSS_HP = 300;               // v3: 140 → 300 (너무 쉽게 죽어서)
+const BOSS_HP = 450;               // v3: 140 → 300 · v5: 300 → 450 (내 체력이 늘어서)
+const START_HP = 300;              // v5: 100 → 300 (체력 대폭!)
+const POTION_HEAL = 80;            // v5: 35 → 80
 const MAX_LV = 100;                // v4: 100강까지!
 const enhCost = (lv) => lv < 20 ? 2 + lv : 22 + Math.floor((lv - 20) * 0.5);   // 강화 값 (20강부터는 천천히 올라요)
 const enhChance = (lv) => J.clamp(1 - lv * 0.01 + G.chance, 0.01, 1);          // v4: 한 번 강화할 때마다 1%씩 줄어요 (+0 → 100%, +99 → 1%)
@@ -99,6 +102,18 @@ const BOSS = [
   '...y..y..y..y...', '...yyyyyyyyyy...', '...yryyyyyyry...', '..kkkkkkkkkkkk..', '.kppppPPppppppk.', '.kpkkppppppkkpk.',
   '.kpwrkppppkwrpk.', '.kppppppppppppk.', '.kppkkkkkkkkppk.', '.kppkwkwkwkwppk.', '.kppppppppppppk.', 'kcCkkkkkkkkkkCck',
   'kcckbbbbbbbbkcck', 'kCckbcbbbbcbkcCk', '.kkkbbbbbbbbkkk.', '...kbbbbbbbbk...', '...kdk....kdk...', '...kkk....kkk...'];
+// v5: 결정 박쥐 (날개에 결정, 빨간 눈, 왼쪽을 봐요)
+const BAT_A = ['kk..........kk', 'kCk........kck', 'kcCk.k..k.kcck', 'kccckpkkpkccck', '.kcckppppkcck.', '..kkkprprpkk..', '....kpppppk...', '....kwkkwk....', '..............'];
+const BAT_B = ['....k....k....', '....kpkkpk....', '...kppppppk...', '.kkkprpprpkkk.', 'kcccpppppppcck', 'kcCckpwwpkcCck', 'kcck.kkkk.kcck', 'kck........kck', 'kk..........kk'];
+const PAL_BAT = palWith({ p: '#475569', c: '#22d3ee', C: '#cffafe' });
+// v5: 새 보스 결정 드래곤 (등에 결정 날개, 노란 눈, 왼쪽을 봐요)
+const DRAGON_BODY = [
+  'kbbybbbk..kkkkkkkkkk..', 'kbbbbbbbk.kbbbbbbbk...', 'krrkwkbbbkbbbbbbbbbk..', '.kkwkkbbbbbBBBBbbbbbk.', '...kk.kbbbBBBBBBbbbbbk',
+  '.......kbbBBBBBBbbbkbk', '.......kbbbBBBBbbbk.kk', '........kbbbbbbbbk....', '........kbbk..kbbk....', '........kbbk..kbbk....', '.......kwkwk.kwkwk....'];
+const DRAGON_A = ['..........kCk....kCk..', '.........kcCck..kcCck.', '........kccccckccccck.', '..kkkk..kcccccccccccck', '.kbbbbk..kcccccccccck.'].concat(DRAGON_BODY);
+const DRAGON_B = ['......................', '......................', '..........kkkkkkkkk...', '..kkkk...kcCcccCccck..', '.kbbbbk.kcccccccccccck'].concat(DRAGON_BODY);
+const PAL_DRAGON = palWith({ b: '#0e7490', B: '#a5f3fc', c: '#c084fc', C: '#f5d0fe', y: '#facc15', r: '#dc2626' });
+const PAL_DRAGON_RAGE = palWith({ b: '#7f1d1d', B: '#fecaca', c: '#ef4444', C: '#fde68a', y: '#fde047', r: '#111111' });
 const SWORD = ['...kk...', '..kLLk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..',
   'kkkkkkkk', 'kyyyyyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kyyk..', '...kk...'];
 // v4: 50강부터 넓은 칼날 + 보석 박힌 큰 검 (o = 보석 색, y = 날개 손잡이 색)
@@ -114,7 +129,7 @@ const ICON = {
   fire: ['...r....', '..ror...', '.roor.r.', '.royorr.', 'royyyor.', 'roywyyor', '.royyyr.', '..rrrr..'],
 };
 const ITEM_INFO = {
-  potion: { name: '회복 물약', desc: 'HP +35' }, shield: { name: '보호 부적', desc: '실패해도 그대로' },
+  potion: { name: '회복 물약', desc: 'HP +' + POTION_HEAL }, shield: { name: '보호 부적', desc: '실패해도 그대로' },
   luck: { name: '행운 클로버', desc: '다음 강화 +20%' }, bomb: { name: '결정 폭탄', desc: '모든 적 펑!' }, fire: { name: '불꽃 검기', desc: '8초 공격 2배' },
 };
 const TIERS = [
@@ -212,10 +227,10 @@ function stageInfo(n) {
   const th = THEMES[(n - 1) % THEMES.length], round = Math.floor((n - 1) / THEMES.length);
   let list;
   if (n === 1) list = { slime: 8, zombie: 3 };
-  else if (n === 2) list = { slime: 6, zombie: 4, bigslime: 3, wolf: 3, golem: 1 };
-  else if (n === 3) list = { slime: 5, zombie: 4, bigslime: 4, bigzombie: 3, wolf: 4, golem: 2 };
+  else if (n === 2) list = { slime: 6, zombie: 4, bigslime: 3, wolf: 3, golem: 1, bat: 3 };
+  else if (n === 3) list = { slime: 5, zombie: 4, bigslime: 4, bigzombie: 3, wolf: 4, golem: 2, bat: 4 };
   else { const h = Math.floor(n / 2);
-    list = { slime: Math.min(10, 3 + h), zombie: Math.min(8, 2 + h), bigslime: Math.min(7, 1 + h), bigzombie: Math.min(7, h), wolf: Math.min(9, 2 + h), bigwolf: Math.min(7, n - 3), golem: Math.min(6, 1 + Math.floor(n / 3)) }; }
+    list = { slime: Math.min(10, 3 + h), zombie: Math.min(8, 2 + h), bigslime: Math.min(7, 1 + h), bigzombie: Math.min(7, h), wolf: Math.min(9, 2 + h), bigwolf: Math.min(7, n - 3), golem: Math.min(6, 1 + Math.floor(n / 3)), bat: Math.min(8, 2 + h) }; }
   return (STAGE_CACHE[n] = Object.assign({}, th, { name: th.name + (round ? ` ${round + 1}바퀴` : ''), list, gap: Math.max(0.75, 1.8 - n * 0.1) }));
 }
 const STAGES = new Proxy({}, { get: (_, k) => stageInfo(Math.max(1, +k || 1)) });
@@ -228,12 +243,13 @@ const MON = {
   wolf: { hp: 11, sp: 58, dmg: 10, sc: 3.4, score: 25, gem: 2, map: [WOLF_A, WOLF_B], pal: PAL_WOLF, col: ['#cbd5e1', '#22d3ee', '#cffafe', '#111'], name: '결정화 늑대', tip: '웅크리면 달려들어요' },
   bigwolf: { hp: 30, sp: 46, dmg: 16, sc: 4.4, score: 60, gem: 4, map: [BWOLF_A, BWOLF_B], pal: PAL_BWOLF, col: ['#64748b', '#c084fc', '#f5d0fe', '#111'], name: '강화된 결정화 늑대', tip: '울부짖으면 결정이 날아와요' },
   golem: { hp: 30, sp: 22, dmg: 20, sc: 4.4, score: 80, gem: 5, map: [GOLEM_A, GOLEM_B], pal: PAL_GOLEM, col: ['#22d3ee', '#cffafe', '#78716c', '#111'], name: '결정 골렘', tip: '결정 껍질부터 깨요!', armor: 4 },
+  bat: { hp: 9, sp: 62, dmg: 9, sc: 3.4, score: 25, gem: 2, map: [BAT_A, BAT_B], pal: PAL_BAT, col: ['#475569', '#22d3ee', '#cffafe', '#111'], name: '결정 박쥐', tip: '하늘에서 휙 내려와요!' },   // v5
 };
 const isWolf = (t) => t === 'wolf' || t === 'bigwolf';
 const isBig = (t) => t === 'bigslime' || t === 'bigzombie' || t === 'bigwolf' || t === 'golem';
 const CARDS = [
   { id: 'atk', ic: '💪', name: '힘 세지기', desc: '검 공격력 +2', fn: () => { G.atk += 2; } },
-  { id: 'hp', ic: '❤️', name: '튼튼한 몸', desc: '최대 HP +25\nHP 다 채우기', fn: () => { G.maxHp += 25; G.hp = G.maxHp; } },
+  { id: 'hp', ic: '❤️', name: '튼튼한 몸', desc: '최대 HP +60\nHP 다 채우기', fn: () => { G.maxHp += 60; G.hp = G.maxHp; } },
   { id: 'chance', ic: '🔨', name: '행운의 망치', desc: '강화 확률 +8%', fn: () => { G.chance += 0.08; } },
   { id: 'gem', ic: '💎', name: '광물 주머니', desc: '광물 +15개', fn: () => { G.minerals += 15; } },
   { id: 'splash', ic: '🌀', name: '넓게 베기', desc: '옆 몬스터도\n같이 베어요', fn: () => { G.splash++; } },
@@ -248,7 +264,7 @@ function newGame() {
   G = {
     scene: 'forge', stage: 1, lv: SAVE.clears > 0 ? 1 : 0, minerals: START_GEMS,
     items: { potion: 1, shield: 0, luck: 0, bomb: 0, fire: 0 },
-    hp: 100, maxHp: 100, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
+    hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
     nextBoss: BOSS_EVERY, bossN: 0, bossKills: 0, bossWarn: false, power: 0, wave: null, seen: {},
@@ -357,8 +373,10 @@ function sortie() {
 function spawnBoss() {
   G.bossN++; G.nextBoss += BOSS_EVERY; G.bossWarn = false;
   const hp = Math.round(BOSS_HP * (1 + (G.bossN - 1) * 0.8) * (1 + G.lv * 0.12));
-  G.boss = { x: J.W + 120, y: 0, hp, max: hp, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, n: G.bossN };
-  banner(`보스 등장! Lv.${G.bossN}`, '결정화 대왕이 쳐들어왔어요!', '#dc2626');
+  const kind = G.bossN % 2 === 1 ? 'dragon' : 'king';          // v5: 결정 드래곤 ↔ 결정화 대왕 번갈아
+  G.boss = { x: J.W + 120, y: 0, hp, max: hp, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, n: G.bossN, kind, yo: 0, name: kind === 'dragon' ? '결정 드래곤' : '결정화 대왕' };
+  banner(`보스 등장! Lv.${G.bossN}`, G.boss.name + (kind === 'dragon' ? '이 날아왔어요!' : '이 쳐들어왔어요!'), '#dc2626');
+  if (kind === 'dragon') { J.sfx.tone(220, 1, 'sawtooth', 0.08, 110, 0.3); J.sfx.noise(0.8, 0.06, 900); burst(J.W - 40, J.H * 0.3, { n: 40, color: ['#c084fc', '#22d3ee', '#fff'], speed: 300, size: 7 }); }
   J.sfx.tone(90, 1.2, 'sawtooth', 0.1, 45); J.sfx.tone(60, 1.4, 'square', 0.06, 40, 0.2); J.flash('hurt', 0.6); shk(0.8);
   G.spawnT += 3;
 }
@@ -366,9 +384,9 @@ function spawnBoss() {
 /* ---------------- 전투 ---------------- */
 function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
-  if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0 }; return; }
+  if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
-  const w = { slime: 0, zombie: 1, wolf: 1.5, bigslime: 2, golem: 2.6, bigzombie: 3, bigwolf: 3.5 };
+  const w = { slime: 0, zombie: 1, wolf: 1.5, bat: 1.8, bigslime: 2, golem: 2.6, bigzombie: 3, bigwolf: 3.5 };
   G.spawnQ.sort((a, b) => w[a] + Math.random() * 2.2 - (w[b] + Math.random() * 2.2));
   G.spawnT = 1.6; G.spawnGap = st.gap / DIFF * 0.85;
 }
@@ -379,7 +397,7 @@ function spawn(type, x, y) {
     st: 'run', s: 0, howlT: 3 + Math.random() * 2, armor: d.armor ? d.armor + Math.floor(G.stage / 3) : 0 });
   G.mons[G.mons.length - 1].armorMax = G.mons[G.mons.length - 1].armor;
   if (d.name && !G.seen[type]) {          // 새 적 첫 등장 알림
-    G.seen[type] = true; banner('새 적 등장!', d.name + ' · ' + d.tip, type === 'bigwolf' ? '#7c3aed' : type === 'golem' ? '#57534e' : '#0891b2');
+    G.seen[type] = true; banner('새 적 등장!', d.name + ' · ' + d.tip, type === 'bigwolf' ? '#7c3aed' : type === 'golem' ? '#57534e' : type === 'bat' ? '#334155' : '#0891b2');
     J.sfx.tone(440, 0.5, 'sawtooth', 0.06, 880); J.sfx.tone(660, 0.4, 'sawtooth', 0.04, 990, 0.15); shk(0.3);
   }
 }
@@ -438,6 +456,7 @@ function killMon(m) {
   const bx = monBox(m), cx = m.x, cy = bx.y + bx.h / 2, big = isBig(m.type);
   G.kills++; J.addScore(m.d.score, cx, cy - 20); addPower(big ? 14 : 8);
   if (isWolf(m.type)) { J.sfx.tone(1100, 0.25, 'triangle', 0.05, 500); J.pop(cx, cy - 46, '깨갱!', { size: 16, color: '#475569' }); }
+  if (m.type === 'bat') { J.sfx.tone(2200, 0.12, 'sine', 0.05, 1500); J.pop(cx, cy - 46, '찍!', { size: 16, color: '#0891b2' }); burst(cx, cy, { n: 10, color: ['#22d3ee', '#cffafe'], speed: 200, shape: 'star', size: 4, life: 0.5 }); }
   burst(cx, cy, { n: big ? 34 : 20, color: m.d.col, speed: big ? 360 : 260, gravity: 500, size: big ? 7 : 5, life: 0.8 });
   burst(cx, cy, { n: 8, color: ['#ffffff'], speed: 120, shape: 'star', size: 6, life: 0.5 });
   shk(big ? 0.45 : 0.2); if (big) { J.sfx.explode(); J.hitstop(0.07); } else J.sfx.tone(700, 0.08, 'square', 0.05, 1400);
@@ -449,9 +468,9 @@ function useItem(k) {
   if (G.scene !== 'battle' || G.items[k] <= 0 || G.over) { if (G.items[k] <= 0) J.sfx.tone(160, 0.12, 'square', 0.05); return; }
   const L = battleL(); G.items[k]--;
   if (k === 'potion') {
-    G.hp = Math.min(G.maxHp, G.hp + 35); J.sfx.power(); J.flash('gold', 0.5);
+    G.hp = Math.min(G.maxHp, G.hp + POTION_HEAL); J.sfx.power(); J.flash('gold', 0.5);
     burst(L.px, L.gy - 40 * L.u, { n: 24, color: ['#4ade80', '#fff', '#f472b6'], speed: 160, gravity: -120, shape: 'star', size: 6 });
-    J.pop(L.px + 10, L.gy - 100 * L.u, 'HP +35', { color: '#16a34a', size: 24 });
+    J.pop(L.px + 10, L.gy - 100 * L.u, 'HP +' + POTION_HEAL, { color: '#16a34a', size: 24 });
   } else if (k === 'bomb') {
     J.sfx.explode(); J.sfx.explode(); J.flash('gold', 1); shk(1); J.hitstop(0.12);
     const d = 8 + G.lv * 2;
@@ -465,33 +484,54 @@ function useItem(k) {
     J.pop(L.px + 30, L.gy - 110 * L.u, '불꽃 검기! 공격 2배', { color: '#ea580c', size: 20, life: 1.3 });
   }
 }
-function throwShard(x, y, spd = 1) {
+function throwShard(x, y, spd = 1, ice) {
   const L = battleL(), T = 1.5 / spd, g = 500, tx2 = L.px, ty = L.gy - 50 * L.u;
-  G.shards.push({ x, y, vx: (tx2 - x) / T, vy: (ty - y) / T - 0.5 * g * T, g, t: 0, r: 26 });
+  G.shards.push({ x, y, vx: (tx2 - x) / T, vy: (ty - y) / T - 0.5 * g * T, g, t: 0, r: 26, ice });
   J.sfx.tone(900, 0.12, 'triangle', 0.05, 400);
 }
 
 /* ---------------- 보스: 결정화 대왕 ---------------- */
-const bossS = () => 7 * U();
-const bossBox = (b) => { const s = bossS(), w = 16 * s, h = 18 * s; return { x: b.x - w / 2, y: b.y - h, w, h }; };
+const bossS = (b) => (b && b.kind === 'dragon' ? 6 : 7) * U();
+const bossBox = (b) => { const s = bossS(b), w = (b.kind === 'dragon' ? 22 : 16) * s, h = (b.kind === 'dragon' ? 16 : 18) * s; return { x: b.x - w / 2, y: b.y - h, w, h }; };
 function hitBoss(b, dmg) {
   if (b.st === 'dying' || b.st === 'enter') return;
   b.hp -= dmg; b.hitT = 0.12; b.kb = 60;
   const bb = bossBox(b); burst(bb.x + bb.w / 2, bb.y + bb.h / 2, { n: 10, color: PURPLE, speed: 260, gravity: 400, size: 5 });
   J.addScore(2, undefined, undefined); addPower(1);
   if (b.st === 'charge' && b.s > 0.7) { b.cHits = (b.cHits || 0) + 1; if (b.cHits >= 5) { b.st = 'back'; J.pop(b.x, bb.y - 10, '돌진을 막았어요!', { size: 20, color: '#2563eb' }); J.sfx.tone(500, 0.2, 'square', 0.06, 1000); } }
-  if (!b.rage && b.hp <= b.max / 2) { b.rage = true; banner('대왕이 화났어요!', '공격이 더 빨라져요', '#dc2626'); J.flash('hurt', 0.7); shk(0.6); J.sfx.tone(80, 0.9, 'sawtooth', 0.1, 50); }
+  if (!b.rage && b.hp <= b.max / 2) { b.rage = true; banner(b.kind === 'dragon' ? '드래곤이 화났어요!' : '대왕이 화났어요!', '공격이 더 빨라져요', '#dc2626'); J.flash('hurt', 0.7); shk(0.6); J.sfx.tone(80, 0.9, 'sawtooth', 0.1, 50); }
   if (b.hp <= 0) { b.hp = 0; b.st = 'dying'; b.dieT = 0; J.hitstop(0.25); J.sfx.explode(); shk(1); }
 }
 function updBoss(b, dt) {
   const L = battleL(), home = J.W * 0.74; b.t += dt; b.s += dt; b.hitT -= dt;
-  b.y = L.gy + 10 * L.u + Math.sin(b.t * 2) * 6;
+  b.y = b.kind === 'dragon' ? L.gy - 40 * L.u + Math.sin(b.t * 2.5) * 12 * L.u + b.yo : L.gy + 10 * L.u + Math.sin(b.t * 2) * 6;
+  if (b.kind === 'dragon') { if (b.st !== 'charge') b.yo *= Math.pow(0.05, dt);
+    if (Math.floor(b.t * 2.5) !== Math.floor((b.t - dt) * 2.5) && b.st !== 'dying') J.sfx.tone(120, 0.12, 'sine', 0.04, 70); }
   if (b.kb) { b.x += b.kb * dt; b.kb *= Math.pow(0.02, dt); if (Math.abs(b.kb) < 4) b.kb = 0; }
   const sp = b.rage ? 1.5 : 1;
   if (b.st === 'enter') { b.x += (home - b.x) * dt * 1.5; if (b.t > 2.2) { b.st = 'idle'; b.pt = 1.4; } return; }
   if (b.st === 'idle') {
     b.x += (home - b.x) * dt * 2; b.pt -= dt;
     if (b.pt <= 0) { const opts = ['throw', 'summon', 'charge'].filter((p) => p !== b.last); b.st = b.last = J.pick(opts); b.s = 0; b.fired = 0; b.cHits = 0; }
+  } else if (b.kind === 'dragon' && b.st === 'throw') {          // v5: 결정 브레스 — 얼음 결정을 줄줄이 뿜어요
+    const n = b.rage ? 7 : 5, bb = bossBox(b);
+    if (b.s < 0.35 && SET.hq && Math.random() < 0.5) burst(bb.x + 10, bb.y + bb.h * 0.45, { n: 2, color: ['#a5f3fc', '#fff'], speed: 80, gravity: -60, size: 4, life: 0.4 });
+    while (b.fired < n && b.s > 0.4 + b.fired * 0.2 / sp) { b.fired++;
+      throwShard(bb.x + 10, bb.y + bb.h * 0.45, (sp * DIFF + 0.1) * J.rand(0.85, 1.25), true);
+      J.sfx.noise(0.12, 0.05, 3000); burst(bb.x + 6, bb.y + bb.h * 0.45, { n: 8, color: ['#22d3ee', '#cffafe', '#fff'], speed: 220, gravity: 0, size: 5, life: 0.35 }); }
+    if (b.fired === 1 && !b.said) { b.said = 1; J.pop(b.x, bb.y - 10, '크아앙!', { size: 22, color: '#0e7490' }); shk(0.3); }
+    if (b.s > 0.8 + n * 0.2 / sp) { b.st = 'idle'; b.pt = 1.6 / sp; b.said = 0; }
+  } else if (b.kind === 'dragon' && b.st === 'summon') {          // v5: 결정 박쥐 부르기
+    if (!b.fired && b.s > 0.5) { b.fired = 1; const bb = bossBox(b), n = b.rage ? 3 : 2;
+      for (let i = 0; i < n; i++) spawn('bat', bb.x + i * 30, L.gy + J.pick([-30, 0, 30]) * L.u);
+      burst(bb.x, bb.y + bb.h / 2, { n: 24, color: ['#22d3ee', '#475569', '#fff'], speed: 220, size: 6 }); J.sfx.tone(1500, 0.3, 'sine', 0.05, 2400); J.sfx.tone(1800, 0.3, 'sine', 0.04, 2600, 0.12);
+      J.pop(b.x, bb.y - 10, '박쥐들아, 가라!', { size: 18, color: '#0e7490' }); }
+    if (b.s > 1.1) { b.st = 'idle'; b.pt = 2 / sp; }
+  } else if (b.kind === 'dragon' && b.st === 'charge') {          // v5: 하늘로 솟았다가 급강하
+    if (b.s < 0.7) { b.yo = J.lerp(b.yo, -90 * L.u, dt * 4); if (SET.shake) J.shake(0.08); }
+    else { b.x -= 360 * L.u * sp * DIFF * dt; b.yo = J.lerp(b.yo, 30 * L.u, dt * 5);
+      if (SET.hq && Math.random() < 0.5) burst(b.x + 40, b.y - 30, { n: 2, color: ['#c084fc', '#fff'], speed: 60, size: 4, life: 0.4 });
+      if (b.x - bossBox(b).w * 0.4 < L.px + 20) { hurtPlayer(22); b.st = 'back'; b.kb = 300; J.sfx.explode(); } }
   } else if (b.st === 'throw') {
     const n = b.rage ? 5 : 3, bb = bossBox(b);
     while (b.fired < n && b.s > 0.35 + b.fired * 0.3 / sp) { b.fired++; throwShard(bb.x + 20, bb.y + bb.h * 0.35, sp * DIFF + 0.15); }
@@ -517,9 +557,9 @@ function updBoss(b, dt) {
       burst(b.x, bb.y + bb.h / 2, { n: 90, color: ['#a855f7', '#22d3ee', '#facc15', '#fff', '#111'], speed: 520, size: 9, life: 1.3 });
       J.addScore(800 * b.n, b.x, bb.y, { noCombo: true }); addFly('gem', b.x, bb.y + bb.h / 2, 20 + b.n * 5);
       J.confetti(); J.flash('gold', 1); shk(1); J.hitstop(0.2); J.sfx.win();
-      G.kills++; G.bossKills++; G.boss = null; G.hp = Math.min(G.maxHp, G.hp + 40); addPower(100);
+      G.kills++; G.bossKills++; G.boss = null; G.hp = Math.min(G.maxHp, G.hp + 120); addPower(100);
       SAVE.clears++; saveAll();
-      banner(`결정화 대왕 Lv.${b.n} 처치!`, 'HP +40 · 5분 뒤 더 센 대왕이 와요!', '#f59e0b');
+      banner(`${b.name || '결정화 대왕'} Lv.${b.n} 처치!`, 'HP +120 · 5분 뒤 더 센 보스가 와요!', '#f59e0b');
     }
   }
 }
@@ -735,7 +775,7 @@ function hand(x, y, msg) {
   const w = msg.length * 15 + 24; pxBox(x - w / 2, y - 64, w, 30, '#111', 3, '#111'); tx(msg, x, y - 49, 14, '#fff');
 }
 function drawMon(ctx, m) {
-  const s = m.d.sc * U(), map = m.d.map[Math.floor(m.t * 4) % 2];
+  const s = m.d.sc * U(), map = m.d.map[Math.floor(m.t * (m.type === 'bat' ? 9 : 4)) % 2];
   ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(m.x - map[0].length * s * 0.4, m.y - 3, map[0].length * s * 0.8, 6);
   const land = m.hop < 2, sq = land && m.type.includes('slime') ? 1 + Math.abs(Math.sin(m.t * 10)) * 0.08 : 1;
   const bare = m.type === 'golem' && m.armor <= 0;
@@ -767,17 +807,24 @@ function drawBattle(ctx) {
   // 보스
   const b = G.boss;
   if (b) {
-    const s = bossS(), shake = b.st === 'charge' && b.s < 0.7 ? J.rand(-3, 3) : 0;
+    const s = bossS(b), shake = b.st === 'charge' && b.s < 0.7 ? J.rand(-3, 3) : 0, dragon = b.kind === 'dragon';
     if (b.rage) J.glow(b.x, b.y - 60 * u, 120 * u, 'rgba(239,68,68,.3)'); else J.glow(b.x, b.y - 60 * u, 110 * u, 'rgba(168,85,247,.25)');
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(b.x - 50 * u, L.gy + 6 * u, 100 * u, 8);
-    const pal = b.hitT > 0 ? PAL_HIT : b.rage ? PAL_RAGE : PAL, k = 'boss' + (b.hitT > 0 ? 'H' : b.rage ? 'R' : '');
-    spr(k, BOSS, pal, b.x + shake, b.y, s, { sy: 1 + Math.sin(b.t * 3) * 0.03, alpha: b.st === 'dying' ? (Math.floor(J.t * 20) % 2 ? 0.4 : 1) : 1 });
-    if (b.st === 'charge' && b.s < 0.7) tx('돌진!', b.x, bossBox(b).y - 20, 26, '#dc2626', 'center', { stroke: '#fff', sw: 5 });
+    const alpha = b.st === 'dying' ? (Math.floor(J.t * 20) % 2 ? 0.4 : 1) : 1;
+    if (dragon) {          // v5: 결정 드래곤 (날개 퍼덕퍼덕)
+      const up = Math.floor(b.t * (b.st === 'charge' ? 10 : 5)) % 2, pal = b.hitT > 0 ? PAL_HIT : b.rage ? PAL_DRAGON_RAGE : PAL_DRAGON;
+      const k = 'dragon' + (up ? 'A' : 'B') + (b.hitT > 0 ? 'H' : b.rage ? 'R' : '');
+      spr(k, up ? DRAGON_A : DRAGON_B, pal, b.x + shake, b.y, s, { alpha, rot: b.st === 'charge' && b.s >= 0.7 ? -0.25 : 0 });
+    } else {
+      const pal = b.hitT > 0 ? PAL_HIT : b.rage ? PAL_RAGE : PAL, k = 'boss' + (b.hitT > 0 ? 'H' : b.rage ? 'R' : '');
+      spr(k, BOSS, pal, b.x + shake, b.y, s, { sy: 1 + Math.sin(b.t * 3) * 0.03, alpha });
+    }
+    if (b.st === 'charge' && b.s < 0.7) tx(dragon ? '급강하!' : '돌진!', b.x, bossBox(b).y - 20, 26, '#dc2626', 'center', { stroke: '#fff', sw: 5 });
     // 체력바
     const W = J.W, by = 112; pxBox(16, by, W - 32, 26, '#fff', 3);
     ctx.fillStyle = '#fee2e2'; ctx.fillRect(22, by + 6, W - 44, 14);
-    ctx.fillStyle = b.rage ? '#dc2626' : '#a855f7'; ctx.fillRect(22, by + 6, (W - 44) * b.hp / b.max, 14);
-    tx(`👑 결정화 대왕 Lv.${b.n}  ${Math.ceil(b.hp)}/${b.max}`, W / 2, by + 13, 13, '#111', 'center', { stroke: '#fff', sw: 3 });
+    ctx.fillStyle = b.rage ? '#dc2626' : dragon ? '#0e7490' : '#a855f7'; ctx.fillRect(22, by + 6, (W - 44) * b.hp / b.max, 14);
+    tx(`👑 ${b.name || '결정화 대왕'} Lv.${b.n}  ${Math.ceil(b.hp)}/${b.max}`, W / 2, by + 13, 13, '#111', 'center', { stroke: '#fff', sw: 3 });
   }
   // 플레이어
   const sw = G.swing > 0 ? J.lerp(0.9, -1.9, G.swing / 0.16) : -0.9 + Math.sin(J.t * 3) * 0.1;
@@ -788,7 +835,7 @@ function drawBattle(ctx) {
   for (const sh of G.shards) {
     ctx.save(); ctx.translate(sh.x, sh.y); ctx.rotate(sh.t * 8);
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(10, 0); ctx.lineTo(0, 16); ctx.lineTo(-10, 0); ctx.fill();
-    ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(6, 0); ctx.lineTo(0, 11); ctx.lineTo(-6, 0); ctx.fill();
+    ctx.fillStyle = sh.ice ? '#67e8f9' : '#c084fc'; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(6, 0); ctx.lineTo(0, 11); ctx.lineTo(-6, 0); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillRect(-2, -6, 3, 5); ctx.restore();
     ctx.strokeStyle = 'rgba(220,38,38,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sh.x, sh.y, 22 + Math.sin(J.t * 12) * 3, 0, 7); ctx.stroke();
   }
@@ -851,8 +898,8 @@ function drawCards(ctx) {
 function pickCard(i) {
   const c = G.cards[i]; if (!c) return;
   c.fn(); J.sfx.power(); J.flash('gold', 0.6); J.sparkle(J.W / 2, J.H * 0.45, '#facc15');
-  G.cards = null; G.stage++; G.hp = Math.min(G.maxHp, G.hp + 30); G.scene = 'forge';
-  banner(`${c.ic} ${c.name}!`, `HP +30 회복 · ${STAGES[G.stage].boss ? '이제 보스예요!' : G.stage + '단계 준비'}`);
+  G.cards = null; G.stage++; G.hp = Math.min(G.maxHp, G.hp + 80); G.scene = 'forge';
+  banner(`${c.ic} ${c.name}!`, `HP +80 회복 · ${STAGES[G.stage].boss ? '이제 보스예요!' : G.stage + '단계 준비'}`);
 }
 function drawSettings(ctx) {
   ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(0, 0, J.W, J.H);
@@ -948,6 +995,11 @@ function updBattle(dt) {
     else if (m.type === 'golem') { m.x -= sp * dt; m.hop = 0;
       if (Math.floor(m.t * 2.4) !== Math.floor((m.t - dt) * 2.4)) { J.sfx.tone(70, 0.08, 'sine', 0.05); if (SET.shake && m.x < J.W) J.shake(0.05); } }
     else if (m.type === 'zombie') { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 4)) * 3; }
+    else if (m.type === 'bat') {          // v5: 결정 박쥐 — 높이 날다가 가까워지면 휙 내려와요
+      m.x -= sp * dt; const near = m.x - L.px, top = 160 * L.u;
+      const alt = near > top ? 95 : Math.max(0, 95 * (near - 30 * L.u) / (top - 30 * L.u));
+      m.hop = Math.max(0, alt + Math.sin(m.t * 6) * 8) * L.u;
+      if (!m.swoop && near < top) { m.swoop = 1; J.sfx.tone(1400, 0.3, 'sine', 0.04, 500); J.pop(m.x, m.y - m.hop - 50 * L.u, '휙!', { size: 16, color: '#334155' }); } }
     else if (m.type === 'bigzombie') { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 3)) * 3;
       m.throwT -= dt; if (m.throwT <= 0 && m.x < J.W * 0.92 && m.x > L.px + 120) { const bx = monBox(m); throwShard(m.x - 10, bx.y + 20, DIFF + 0.1); m.throwT = 3.4 / DIFF; } }
     else if (isWolf(m.type)) {          // v2: 결정화 늑대 — 달리다가 웅크리고 확 달려들어요
@@ -1034,8 +1086,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검을 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 결정화 대왕이 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v4 업데이트: 100강까지 강화! 확률은 1%씩 줄어요 · 새 검 9개 · 10강마다 안전 단계',
+  howto: ['🔨 광물로 검을 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 보스(결정 드래곤·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v5 업데이트: 체력 300 · 새 보스 드래곤 · 새 적 박쥐',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
