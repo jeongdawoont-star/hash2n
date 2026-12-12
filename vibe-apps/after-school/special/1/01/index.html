@@ -35,6 +35,7 @@
    - v3: 적 체력 크게 늘림(검이 셀수록 적도 튼튼) · 보스 체력 늘림 · 새 적 「결정 골렘」(결정 껍질을 먼저 깨야 해요)
    - v4: 100강까지 강화 · 성공 확률은 +0에서 100%, 한 번 강화할 때마다 1%씩 줄어요 · 새 검 9개(20~100강, 50강부터 보석 큰 검) · 10강마다 🔒 안전 단계
    - v5: 내 체력 대폭 늘림(HP 300 · 물약·회복도 커짐) · 새 보스 「결정 드래곤」(대왕과 번갈아 와요) · 새 적 「결정 박쥐」(하늘에서 휙)
+   - v6: 적 체력 대폭 늘림(2.2배) · 보스 체력 늘림 · 새 적 「결정 기사」(방패를 들면 거의 안 아파요, 대왕이 불러요)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -42,7 +43,8 @@ const TITLE = '검 강화하기';
 const DIFF = 0.7;                 // 쉬움
 const START_GEMS = 8;             // 처음 광물
 const GACHA_COST = 5;             // 용광로 뽑기 값
-const BOSS_HP = 450;               // v3: 140 → 300 · v5: 300 → 450 (내 체력이 늘어서)
+const BOSS_HP = 800;               // v3: 140 → 300 · v5: 300 → 450 · v6: 450 → 800 (보스도 튼튼!)
+const MON_HP_MUL = 2.2;            // v6: 적 체력 대폭 늘림
 const START_HP = 300;              // v5: 100 → 300 (체력 대폭!)
 const POTION_HEAL = 80;            // v5: 35 → 80
 const MAX_LV = 100;                // v4: 100강까지!
@@ -112,7 +114,14 @@ const DRAGON_BODY = [
   '.......kbbBBBBBBbbbkbk', '.......kbbbBBBBbbbk.kk', '........kbbbbbbbbk....', '........kbbk..kbbk....', '........kbbk..kbbk....', '.......kwkwk.kwkwk....'];
 const DRAGON_A = ['..........kCk....kCk..', '.........kcCck..kcCck.', '........kccccckccccck.', '..kkkk..kcccccccccccck', '.kbbbbk..kcccccccccck.'].concat(DRAGON_BODY);
 const DRAGON_B = ['......................', '......................', '..........kkkkkkkkk...', '..kkkk...kcCcccCccck..', '.kbbbbk.kcccccccccccck'].concat(DRAGON_BODY);
-const PAL_DRAGON = palWith({ b: '#0e7490', B: '#a5f3fc', c: '#c084fc', C: '#f5d0fe', y: '#facc15', r: '#dc2626' });
+// v6: 새 적 결정 기사 (왼손에 결정 방패, 오른손에 결정 칼, 보라 깃털 투구, 왼쪽을 봐요)
+const KTOP = [
+  '.....rr.....', '....krrk....', '...kkkkkk...', '...kggggk...', '...kkyykk...', '...kggggk...',
+  '.kkkkkkkkk.c', 'kCCkggggkkcC', 'kCckgdggk.c.', 'kcckggggk.k.', 'kcckgddgk.k.', '.kkkkkkkk...'];
+const KNIGHT_A = KTOP.concat(['...kdk.kdk..', '...kdk.kdk..', '..kkk..kkk..']);
+const KNIGHT_B = KTOP.concat(['....kdkdk...', '...kdk..kdk.', '...kk...kk..']);
+const PAL_KNIGHT = palWith({ g: '#cbd5e1', d: '#64748b', r: '#7c3aed', y: '#22d3ee' });
+const PAL_DRAGON =palWith({ b: '#0e7490', B: '#a5f3fc', c: '#c084fc', C: '#f5d0fe', y: '#facc15', r: '#dc2626' });
 const PAL_DRAGON_RAGE = palWith({ b: '#7f1d1d', B: '#fecaca', c: '#ef4444', C: '#fde68a', y: '#fde047', r: '#111111' });
 const SWORD = ['...kk...', '..kLLk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..',
   'kkkkkkkk', 'kyyyyyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kyyk..', '...kk...'];
@@ -228,9 +237,9 @@ function stageInfo(n) {
   let list;
   if (n === 1) list = { slime: 8, zombie: 3 };
   else if (n === 2) list = { slime: 6, zombie: 4, bigslime: 3, wolf: 3, golem: 1, bat: 3 };
-  else if (n === 3) list = { slime: 5, zombie: 4, bigslime: 4, bigzombie: 3, wolf: 4, golem: 2, bat: 4 };
+  else if (n === 3) list = { slime: 5, zombie: 4, bigslime: 4, bigzombie: 3, wolf: 4, golem: 2, bat: 4, knight: 1 };
   else { const h = Math.floor(n / 2);
-    list = { slime: Math.min(10, 3 + h), zombie: Math.min(8, 2 + h), bigslime: Math.min(7, 1 + h), bigzombie: Math.min(7, h), wolf: Math.min(9, 2 + h), bigwolf: Math.min(7, n - 3), golem: Math.min(6, 1 + Math.floor(n / 3)), bat: Math.min(8, 2 + h) }; }
+    list = { slime: Math.min(10, 3 + h), zombie: Math.min(8, 2 + h), bigslime: Math.min(7, 1 + h), bigzombie: Math.min(7, h), wolf: Math.min(9, 2 + h), bigwolf: Math.min(7, n - 3), golem: Math.min(6, 1 + Math.floor(n / 3)), bat: Math.min(8, 2 + h), knight: Math.min(6, h) }; }
   return (STAGE_CACHE[n] = Object.assign({}, th, { name: th.name + (round ? ` ${round + 1}바퀴` : ''), list, gap: Math.max(0.75, 1.8 - n * 0.1) }));
 }
 const STAGES = new Proxy({}, { get: (_, k) => stageInfo(Math.max(1, +k || 1)) });
@@ -244,9 +253,10 @@ const MON = {
   bigwolf: { hp: 30, sp: 46, dmg: 16, sc: 4.4, score: 60, gem: 4, map: [BWOLF_A, BWOLF_B], pal: PAL_BWOLF, col: ['#64748b', '#c084fc', '#f5d0fe', '#111'], name: '강화된 결정화 늑대', tip: '울부짖으면 결정이 날아와요' },
   golem: { hp: 30, sp: 22, dmg: 20, sc: 4.4, score: 80, gem: 5, map: [GOLEM_A, GOLEM_B], pal: PAL_GOLEM, col: ['#22d3ee', '#cffafe', '#78716c', '#111'], name: '결정 골렘', tip: '결정 껍질부터 깨요!', armor: 4 },
   bat: { hp: 9, sp: 62, dmg: 9, sc: 3.4, score: 25, gem: 2, map: [BAT_A, BAT_B], pal: PAL_BAT, col: ['#475569', '#22d3ee', '#cffafe', '#111'], name: '결정 박쥐', tip: '하늘에서 휙 내려와요!' },   // v5
+  knight: { hp: 40, sp: 28, dmg: 18, sc: 4, score: 90, gem: 6, map: [KNIGHT_A, KNIGHT_B], pal: PAL_KNIGHT, col: ['#cbd5e1', '#22d3ee', '#7c3aed', '#111'], name: '결정 기사', tip: '방패를 들면 내려놓을 때 베요!' },   // v6
 };
 const isWolf = (t) => t === 'wolf' || t === 'bigwolf';
-const isBig = (t) => t === 'bigslime' || t === 'bigzombie' || t === 'bigwolf' || t === 'golem';
+const isBig = (t) => t === 'bigslime' || t === 'bigzombie' || t === 'bigwolf' || t === 'golem' || t === 'knight';
 const CARDS = [
   { id: 'atk', ic: '💪', name: '힘 세지기', desc: '검 공격력 +2', fn: () => { G.atk += 2; } },
   { id: 'hp', ic: '❤️', name: '튼튼한 몸', desc: '최대 HP +60\nHP 다 채우기', fn: () => { G.maxHp += 60; G.hp = G.maxHp; } },
@@ -386,18 +396,18 @@ function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
   if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
-  const w = { slime: 0, zombie: 1, wolf: 1.5, bat: 1.8, bigslime: 2, golem: 2.6, bigzombie: 3, bigwolf: 3.5 };
+  const w = { slime: 0, zombie: 1, wolf: 1.5, bat: 1.8, bigslime: 2, golem: 2.6, knight: 2.8, bigzombie: 3, bigwolf: 3.5 };
   G.spawnQ.sort((a, b) => w[a] + Math.random() * 2.2 - (w[b] + Math.random() * 2.2));
   G.spawnT = 1.6; G.spawnGap = st.gap / DIFF * 0.85;
 }
 function spawn(type, x, y) {
-  const d = MON[type], L = battleL(), hpMul = (1 + (G.stage - 1) * 0.4) * (1 + G.lv * 0.12);   // v3: 검이 셀수록 적도 튼튼해요
+  const d = MON[type], L = battleL(), hpMul = MON_HP_MUL * (1 + (G.stage - 1) * 0.4) * (1 + G.lv * 0.12);   // v3: 검이 셀수록 적도 튼튼해요 · v6: 2.2배
   G.mons.push({ type, d, x: x ?? J.W + 40, y: y ?? L.gy + J.pick([-34, 0, 34]) * L.u, hp: Math.ceil(d.hp * hpMul), max: Math.ceil(d.hp * hpMul),
     sp: d.sp * DIFF * Math.min(2, 1 + G.stage * 0.06) * L.u, t: Math.random() * 3, hitT: 0, kb: 0, hop: 0, throwT: 2.5,
-    st: 'run', s: 0, howlT: 3 + Math.random() * 2, armor: d.armor ? d.armor + Math.floor(G.stage / 3) : 0 });
+    st: 'run', s: 0, howlT: 3 + Math.random() * 2, guardT: 1.5 + Math.random(), blockT: 0, armor: d.armor ? d.armor + Math.floor(G.stage / 3) : 0 });
   G.mons[G.mons.length - 1].armorMax = G.mons[G.mons.length - 1].armor;
   if (d.name && !G.seen[type]) {          // 새 적 첫 등장 알림
-    G.seen[type] = true; banner('새 적 등장!', d.name + ' · ' + d.tip, type === 'bigwolf' ? '#7c3aed' : type === 'golem' ? '#57534e' : type === 'bat' ? '#334155' : '#0891b2');
+    G.seen[type] = true; banner('새 적 등장!', d.name + ' · ' + d.tip, type === 'bigwolf' ? '#7c3aed' : type === 'golem' ? '#57534e' : type === 'bat' ? '#334155' : type === 'knight' ? '#6d28d9' : '#0891b2');
     J.sfx.tone(440, 0.5, 'sawtooth', 0.06, 880); J.sfx.tone(660, 0.4, 'sawtooth', 0.04, 990, 0.15); shk(0.3);
   }
 }
@@ -435,6 +445,20 @@ function slash(target, kind) {
 }
 function hitMon(m, dmg, cx, cy, pierce) {
   if (!G.mons.includes(m)) return;
+  if (m.type === 'knight' && m.st === 'guard') {          // v6: 결정 기사 방패
+    if (pierce) {
+      m.st = 'run'; m.guardT = 3; J.sfx.tone(500, 0.3, 'sawtooth', 0.07, 1600); J.sfx.noise(0.25, 0.08, 2500); shk(0.5); J.hitstop(0.08);
+      burst(cx - 20, cy, { n: 28, color: ['#22d3ee', '#cffafe', '#fff', '#111'], speed: 360, gravity: 600, size: 6, life: 0.8 });
+      J.pop(cx, cy - 80, '방패 깨기!', { size: 22, color: '#6d28d9', life: 1 });
+    } else {
+      dmg = Math.max(1, Math.ceil(dmg * 0.1)); m.hp -= dmg; m.hitT = 0.06; m.kb = 30 * U(); m.blockT = 0.15;
+      J.sfx.tone(2400, 0.06, 'square', 0.05, 1800); J.sfx.tone(1200, 0.08, 'triangle', 0.04);
+      burst(cx - 24, cy, { n: 10, color: ['#22d3ee', '#ffffff', '#facc15'], speed: 280, gravity: 300, shape: 'star', size: 4, life: 0.35 });
+      J.pop(cx, cy - 56, '챙! 막혔어요', { size: 16, color: '#6d28d9', life: 0.5 }); shk(0.12);
+      if (m.hp <= 0) killMon(m);
+      return;
+    }
+  }
   if (m.armor > 0) {          // v3: 결정 골렘 껍질 — 깨기 전에는 조금만 아파요
     m.armor = pierce ? 0 : m.armor - 1; dmg = Math.max(1, Math.ceil(dmg * 0.25));
     J.sfx.tone(1900, 0.05, 'square', 0.04, 1400); J.sfx.noise(0.04, 0.04, 4000);
@@ -457,6 +481,8 @@ function killMon(m) {
   G.kills++; J.addScore(m.d.score, cx, cy - 20); addPower(big ? 14 : 8);
   if (isWolf(m.type)) { J.sfx.tone(1100, 0.25, 'triangle', 0.05, 500); J.pop(cx, cy - 46, '깨갱!', { size: 16, color: '#475569' }); }
   if (m.type === 'bat') { J.sfx.tone(2200, 0.12, 'sine', 0.05, 1500); J.pop(cx, cy - 46, '찍!', { size: 16, color: '#0891b2' }); burst(cx, cy, { n: 10, color: ['#22d3ee', '#cffafe'], speed: 200, shape: 'star', size: 4, life: 0.5 }); }
+  if (m.type === 'knight') { J.sfx.chord([330, 494], 0.05, 0.35, 'square', 0.05); J.sfx.noise(0.2, 0.06, 2000); J.pop(cx, cy - 46, '철컹!', { size: 18, color: '#6d28d9' });
+    burst(cx, cy, { n: 16, color: ['#cbd5e1', '#64748b', '#7c3aed'], speed: 300, gravity: 700, size: 6, life: 0.9 }); }
   burst(cx, cy, { n: big ? 34 : 20, color: m.d.col, speed: big ? 360 : 260, gravity: 500, size: big ? 7 : 5, life: 0.8 });
   burst(cx, cy, { n: 8, color: ['#ffffff'], speed: 120, shape: 'star', size: 6, life: 0.5 });
   shk(big ? 0.45 : 0.2); if (big) { J.sfx.explode(); J.hitstop(0.07); } else J.sfx.tone(700, 0.08, 'square', 0.05, 1400);
@@ -539,6 +565,7 @@ function updBoss(b, dt) {
   } else if (b.st === 'summon') {
     if (!b.fired && b.s > 0.5) { b.fired = 1; const bb = bossBox(b);
       spawn('slime', bb.x - 10, L.gy - 30 * L.u); spawn(b.rage ? 'golem' : 'slime', bb.x + 10, L.gy + 30 * L.u);
+      if (b.n >= 2 || b.rage) spawn('knight', bb.x + 30, L.gy);          // v6: 결정 기사도 불러요
       burst(bb.x, L.gy, { n: 24, color: PURPLE, speed: 200, gravity: -60, size: 8 }); J.sfx.tone(300, 0.4, 'triangle', 0.07, 900);
       J.pop(b.x, bb.y - 10, '나와라, 부하들!', { size: 18, color: '#7c3aed' }); }
     if (b.s > 1.1) { b.st = 'idle'; b.pt = 2.2 / sp; }
@@ -788,6 +815,12 @@ function drawMon(ctx, m) {
     if (m.armorMax) for (let i = 0; i < m.armorMax; i++) {          // 껍질 칸
       const px = m.x - (m.armorMax * 9) / 2 + i * 9; ctx.fillStyle = '#111'; ctx.fillRect(px, bx.y - 22, 8, 8);
       ctx.fillStyle = i < m.armor ? '#22d3ee' : '#e5e7eb'; ctx.fillRect(px + 1, bx.y - 21, 6, 6); } }
+  if (m.type === 'knight' && m.st === 'guard') {          // v6: 결정 방패 (도트 육각 방패)
+    const bx = monBox(m), ps = s, sx0 = bx.x - 3 * ps, sy0 = bx.y + bx.h * 0.3;
+    const SH = ['.kkkk.', 'kCCcck', 'kCcwck', 'kcccck', 'kcCcck', 'kcccck', '.kcck.', '..kk..'];
+    J.glow(sx0 + 3 * ps, sy0 + 4 * ps, 34 * U(), m.blockT > 0 ? 'rgba(250,204,21,.6)' : 'rgba(34,211,238,.4)');
+    spr('kshield', SH, PAL, sx0 + 3 * ps, sy0 + 8 * ps, ps * 0.9 * (1 + Math.max(0, m.blockT) * 0.8));
+  }
   if (m.type === 'bigzombie' && m.throwT < 0.6) tx('!', m.x, monBox(m).y - 22, 22, '#dc2626', 'center', { stroke: '#fff', sw: 4 });
   if (isWolf(m.type)) {
     const bx = monBox(m);
@@ -995,6 +1028,12 @@ function updBattle(dt) {
     else if (m.type === 'golem') { m.x -= sp * dt; m.hop = 0;
       if (Math.floor(m.t * 2.4) !== Math.floor((m.t - dt) * 2.4)) { J.sfx.tone(70, 0.08, 'sine', 0.05); if (SET.shake && m.x < J.W) J.shake(0.05); } }
     else if (m.type === 'zombie') { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 4)) * 3; }
+    else if (m.type === 'knight') {          // v6: 결정 기사 — 걷다가 방패를 들어요
+      m.guardT -= dt; m.blockT -= dt;
+      if (m.st === 'guard') { m.hop = 0; if (m.guardT <= 0) { m.st = 'run'; m.guardT = J.rand(2.4, 3.4); J.sfx.tone(600, 0.1, 'triangle', 0.04, 400); } }
+      else { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 4)) * 3;
+        if (m.guardT <= 0 && m.x < J.W * 0.95) { m.st = 'guard'; m.guardT = 1.4; J.sfx.tone(900, 0.12, 'square', 0.05, 1400); J.sfx.noise(0.06, 0.04, 3500);
+          J.pop(m.x, monBox(m).y - 30, '방패!', { size: 18, color: '#6d28d9', life: 0.7 }); burst(m.x - 20, m.y - 30 * U(), { n: 8, color: ['#22d3ee', '#fff'], speed: 120, size: 4, life: 0.4 }); } } }
     else if (m.type === 'bat') {          // v5: 결정 박쥐 — 높이 날다가 가까워지면 휙 내려와요
       m.x -= sp * dt; const near = m.x - L.px, top = 160 * L.u;
       const alt = near > top ? 95 : Math.max(0, 95 * (near - 30 * L.u) / (top - 30 * L.u));
@@ -1087,7 +1126,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검을 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 보스(결정 드래곤·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v5 업데이트: 체력 300 · 새 보스 드래곤 · 새 적 박쥐',
+  update_note: 'v6 업데이트: 적 체력 2배 넘게! · 보스 더 튼튼 · 새 적 결정 기사',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
