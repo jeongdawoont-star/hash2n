@@ -123,6 +123,7 @@ const MID = [], NEAR = [], BATS = [], FOG = [];
 
 /* ---------- 상태 ---------- */
 let jetHold = false, P, foes, shots, eshots, items, kills, stage, spawnT, fireT, scroll, boss, bossDone, card, banner, playT, swordT, shieldT, boltT, superT, upg, st, dangerT, demo, fx2;
+let reviveT = 0, resumeCP = null, lastCP = null;   // v3: 부활 연출 · 이어하기 지점
 let SAVE = JSON.parse(localStorage.getItem('run2_save') || '{"bestStage":1,"bossWins":0,"bestKills":0}');
 const GT = () => J.H * 0.46;                       // 길(땅) 시작 높이
 const MIDY = () => (GT() + J.H) / 2 + 10;
@@ -132,8 +133,8 @@ J.start({
   desc: '좀비가 가득한 깜깜한 밤, 노란 옷 소년이 달려요! 좀비 왕을 물리쳐요.',
   lives: 3, stars: [2500, 6500, 11000],
   sound: { sfx: 'heavy', bgm: 'tense' },
-  howto: ['⬆⬇⬅➡ 방향키나 화면을 끌어서 움직여요', '스페이스나 🚀 버튼을 누르면 제트팩으로 날아요', '공격은 자동! 제트팩 아이템을 먹으면 하늘 꼭대기로!', '좀비 왕을 물리치면 이겨요 (목숨 3개)'],
-  update_note: 'v2 업데이트: 처음부터 제트팩 · 제트팩 아이템 · 좀비가 더 느려졌어요',
+  howto: ['⬆⬇⬅➡ 방향키나 화면을 끌어서 움직여요', '스페이스나 🚀 버튼을 누르면 제트팩으로 날아요', '공격은 자동! 다쳐도 그 자리에서 다시 일어나요', '좀비 왕을 물리치면 이겨요 (목숨 3개)'],
+  update_note: 'v3 업데이트: 죽으면 죽었던 곳부터 다시 해요 · 이어하기 버튼',
   theme: { bg1: '#000000', bg2: '#0f172a', accent: '#facc15' },
   init() {
     P = { x: 80, y: J.H ? MIDY() : 500, r: 13, anim: 0, throwT: 0, face: 1, h: 0, vh: 0, fuel: 100, jetSfx: 0 };
@@ -143,15 +144,23 @@ J.start({
     card = null; banner = null; playT = 0; swordT = 0; shieldT = 0; boltT = 0; dangerT = 0;
     upg = { dmg: 0, rate: 0, speed: 0, sword: 0 };
     st = { maxCombo: 0, kills: 0, stage: 1, boss: false };
-    demo = { t: 0 }; fx2 = { deathT: -1 };
+    demo = { t: 0 }; fx2 = { deathT: -1 }; reviveT = 0;
     hideCard();
-    showBanner(STAGES[0].name, STAGES[0].msg);
+    if (resumeCP) {
+      // v3: 죽었던 곳부터 이어하기 (단계·잡은 좀비·업그레이드·점수 그대로)
+      const c = resumeCP; resumeCP = null;
+      stage = c.stage; kills = c.kills; upg = Object.assign({}, c.upg); J.score = c.score;
+      st.kills = kills; st.stage = stage + 1; st.maxCombo = c.maxCombo; playT = c.playT;
+      P.fuel = 100; reviveT = 1.4; swordT = 6;
+      showBanner('🚩 ' + STAGES[stage].name, '죽었던 곳부터 다시 해요!');
+    } else showBanner(STAGES[0].name, STAGES[0].msg);
   },
   idle(dt) { scroll += 140 * dt; demo.t += dt; P.anim += dt * 10; if (J.state === 'title') { P.x = J.W * 0.62; P.y = GT() + 80; } },
   update(dt) {
     if (card) { updateCard(dt); return; }
     playT += dt; scroll += (boltT > 0 ? 220 : 150) * dt;
     st.maxCombo = Math.max(st.maxCombo, J.combo);
+    reviveT = Math.max(0, reviveT - dt);
     swordT = Math.max(0, swordT - dt); shieldT = Math.max(0, shieldT - dt); boltT = Math.max(0, boltT - dt);
     if (banner) { banner.t += dt; if (banner.t > 2.4) banner = null; }
 
@@ -307,6 +316,13 @@ J.start({
 /* ---------- 결과 화면 통계 칸 ---------- */
 const statBox = document.createElement('div'); statBox.id = 'r2Stats';
 document.getElementById('jEnd').insertBefore(statBox, document.getElementById('jRetry'));
+// v3: 이어하기 버튼 (죽었던 곳부터)
+const contBtn = document.createElement('button'); contBtn.className = 'jGo'; contBtn.id = 'r2Cont';
+contBtn.style.cssText = 'background:linear-gradient(#fde047,#f59e0b);color:#422006;margin-bottom:8px;font-size:17px';
+document.getElementById('jEnd').insertBefore(contBtn, document.getElementById('jRetry'));
+contBtn.onclick = () => { if (!lastCP) return; resumeCP = lastCP; lastCP = null; J.begin(); J.sfx.power(); J.flash('gold', 0.6); J.confetti(); };
+document.getElementById('jRetry').addEventListener('click', () => { resumeCP = null; }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Enter' && J.state === 'end' && lastCP && !document.getElementById('jEnd').classList.contains('hide')) contBtn.click(); });
 const cardEl = document.createElement('div'); cardEl.id = 'r2Card'; cardEl.className = 'hide';
 document.getElementById('jWrap').appendChild(cardEl);
 const jetBtn = document.createElement('button'); jetBtn.id = 'r2Jet'; jetBtn.innerHTML = '<b>🚀</b>날기';
@@ -357,12 +373,25 @@ function hurtMe(msg) {
   if (J.hurt(msg)) {
     J.burst(P.x, P.y - 30, { n: 24, color: ['#f87171', '#facc15'], speed: 200 });
     if (J.lives <= 0) { finishGame(false); return; }
-    // 기획서: 닿으면 처음 자리로!
-    P.x = 80; P.y = MIDY(); P.h = 0; P.vh = 0;
-    for (const f of foes) if (f.x < 260) f.x += 200;
-    eshots.length = 0;
-    J.pop(P.x + 40, P.y - 80, '처음 자리로!', { size: 22, color: '#fca5a5' });
+    // v3: 처음 자리로 가지 않고, 죽은 그 자리에서 다시 일어나요!
+    reviveHere();
   }
+}
+function reviveHere() {
+  P.h = Math.max(0, P.h); P.vh = 0; P.fuel = 100;
+  J.invuln = 2; reviveT = 1.4;
+  // 부활 충격파: 가까운 좀비를 밀어내고 침은 없애요
+  const cy = P.y - 8 * S - P.h;
+  for (const f of foes) {
+    const d = J.dist({ x: P.x, y: cy }, { x: f.x, y: zcy(f) });
+    if (d < 190) { f.x += 170 * (1 - d / 190) + 60; f.hitT = 0.15; J.burst(f.x, zcy(f), { n: 6, color: ['#fde047', '#fff'], speed: 120, size: 3 }); }
+  }
+  for (let i = eshots.length - 1; i >= 0; i--) if (J.dist(eshots[i], { x: P.x, y: cy }) < 220) { J.sparkle(eshots[i].x, eshots[i].y, '#fde047'); eshots.splice(i, 1); }
+  if (boss && !boss.dead && boss.x - P.x < 220) { boss.phase = 'back'; boss.x = Math.max(boss.x, P.x + 220); }
+  J.burst(P.x, cy, { n: 36, color: ['#fde047', '#facc15', '#fff', '#fef9c3'], speed: 300 });
+  J.flash('gold', 0.5);
+  setTimeout(() => { J.sfx.chord([523, 784, 1047], 0.07, 0.22); J.sfx.tone(330, 0.4, 'triangle', 0.05, 990); }, 160);
+  J.pop(P.x + 30, cy - 70, '✨ 이 자리에서 부활!', { size: 22, color: '#fde047', life: 1.2 });
 }
 function nextStage() {
   stage++; st.stage = stage + 1;
@@ -437,8 +466,12 @@ function finishGame(won) {
     🧟 잡은 좀비: <b>${kills}마리</b><br>🔥 최대 콤보: <b>${st.maxCombo}</b><br>
     ⏱️ 버틴 시간: <b>${Math.floor(tsec / 60)}분 ${tsec % 60}초</b><br>🚩 도달 단계: <b>${st.stage}단계</b>${st.boss ? ' · 👑 보스 처치' : ''}
     ${won && SAVE.bossWins === 1 ? '<br>🏅 <b style="color:#facc15">황금 망토를 얻었어요!</b>' : ''}`;
+  // v3: 진 자리를 기억해 두었다가 「이어하기」로 거기서부터 다시 해요
+  lastCP = won ? null : { stage, kills, upg: Object.assign({}, upg), score: Math.floor(J.score), maxCombo: st.maxCombo, playT };
+  contBtn.style.display = won ? 'none' : '';
+  if (!won) contBtn.innerHTML = `🚩 ${stage + 1}단계 · 좀비 ${kills}마리부터 이어하기`;
   if (won) J.win('좀비 왕을 물리쳤어요! 마을이 평화로워졌어요.');
-  else J.gameOver('좀비에게 잡혔어요. 다시 달려 봐요!');
+  else J.gameOver('좀비에게 잡혔어요. 죽었던 곳부터 이어서 해요!');
 }
 
 /* ---------- 업그레이드 카드 ---------- */
@@ -564,6 +597,7 @@ function drawBoy(ctx) {
   const sy = 1 + Math.sin(J.t * 6) * 0.025;
   // 해금: 황금 망토
   const H = P.h || 0, py = P.y - H, flying = H > 2;
+  if (reviveT > 0) drawRevive(ctx, P.x, py);
   if (flying) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(P.x, P.y, 18 * Math.max(0.4, 1 - H / 300), 4, 0, 0, 7); ctx.fill(); }
   if (SAVE.bossWins > 0) { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(P.x - 6, py - 38); ctx.quadraticCurveTo(P.x - 30 - Math.sin(J.t * 10) * 6, py - 24, P.x - 22, py - 8); ctx.lineTo(P.x - 4, py - 20); ctx.fill(); }
   drawJetpack(ctx, P.x - 17, py - 34, flying);
@@ -576,6 +610,23 @@ function drawBoy(ctx) {
     ctx.strokeStyle = `rgba(${sc},${0.6 + 0.3 * Math.sin(J.t * 10)})`; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(P.x, py - 26, 36, 0, 7); ctx.stroke(); J.glow(P.x, py - 26, 40, `rgba(${sc},.25)`);
   }
+}
+function drawRevive(ctx, x, py) {
+  // v3 부활 연출 (벡터): 하늘에서 내려오는 빛기둥 + 퍼지는 금빛 고리 + 머리 위 천사 고리
+  const k = 1 - reviveT / 1.4, a = Math.min(1, reviveT / 0.5);
+  ctx.save();
+  const g = ctx.createLinearGradient(x - 30, 0, x + 30, 0);
+  g.addColorStop(0, 'rgba(253,224,71,0)'); g.addColorStop(0.5, `rgba(254,249,195,${0.55 * a})`); g.addColorStop(1, 'rgba(253,224,71,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 30 * (1 - k * 0.5), 0, 60 * (1 - k * 0.5), P.y);
+  for (let i = 0; i < 2; i++) {
+    const r = 20 + ((k + i * 0.5) % 1) * 150;
+    ctx.strokeStyle = `rgba(250,204,21,${(1 - ((k + i * 0.5) % 1)) * a})`; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(x, P.y, r, r * 0.32, 0, 0, 7); ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(254,240,138,${a})`; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(x, py - 66 + Math.sin(J.t * 6) * 2, 14, 5, 0, 0, 7); ctx.stroke();
+  J.glow(x, py - 66, 22, `rgba(253,224,71,${0.5 * a})`);
+  ctx.restore();
 }
 function drawJetpack(ctx, x, y, on) {
   // 등에 멘 제트팩 (벡터): 빨간 통 2개 + 노즐 + 불꽃
@@ -707,7 +758,7 @@ function drawTutorial(ctx) {
     J.text('공격은 자동이에요!', cx, cy - 30, { size: 20, color: '#fde047' });
     J.text('🗡️ 검을 먹으면 검이 날아가요', cx, cy + 4, { size: 17 });
     J.text('🚀 스페이스·버튼을 누르면 날아요', cx, cy + 34, { size: 15, color: '#fed7aa' });
-    J.text('좀비에게 닿으면 처음 자리로!', cx, cy + 58, { size: 15, color: '#fca5a5' });
+    J.text('다쳐도 그 자리에서 다시 일어나요!', cx, cy + 58, { size: 15, color: '#fca5a5' });
   }
   ctx.restore();
 }
