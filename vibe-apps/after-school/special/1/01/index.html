@@ -43,6 +43,7 @@
    - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
    - v13: 검사 / 궁수 고르기(대장간 · C 키) · 새 무기 「활」(검과 같은 강화 단계, 15가지 모양) · 궁수 화살은 뒤 적까지 꿰뚫고 치명타면 3갈래
    - v14: 🏪 상점에서 뽑기권 5종(아이템·광물·필살기·강화·황금)을 사서 찢어요 · 💀 강화할 때 0.01% 확률로 0강의 저주!
+   - v16: 새 필살기 「화살 폭풍」(영웅) — 하늘로 쏜 화살이 14발 화살비로 쏟아지고 거대 화살이 꿰뚫어요 · 처음부터 장착
    - v15: 200강까지! 새 검·활 10가지(110~200강) · 150강부터 날개 달린 전설 무기 · 100강부터 무지개 구슬 두 겹 · 100강 돌파 축하
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
@@ -386,7 +387,7 @@ function newGame() {
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
-    sk: { wave: 1 }, skEq: 'wave', skSel: 'wave', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기
+    sk: { wave: 1, arrow: 1 }, skEq: 'arrow', skSel: 'arrow', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -1624,6 +1625,7 @@ const SKI = {
   hole: ['..kkkkk..', '.keaaaek.', 'keakkkaek', 'kakkkkkak', 'kakkwkkak', 'kakkkkkak', 'keakkkaek', '.keaaaek.', '..kkkkk..'],
   rainbow: ['..rrrrr..', '.rooooor.', 'royyyyyor', 'roy...yor', 'oyG...Gyo', 'yGb...bGy', 'Gbp...pbG', 'bp.....pb', 'p.......p'],
   holy: ['....y....', '.y.kwk.y.', '..kwawk..', '.kwaaawk.', 'ykaaaaaky', '.kwaaawk.', '..kwawk..', '.y.kwk.y.', '....y....'],
+  arrow: ['....kkkkk', '.....keek', '....keaek', '...kak.kk', '..kak....', 'kkak.....', 'kfk......', 'kffk.....', '.kkk.....'],          // v16: 화살 폭풍
 };
 const SKILLS = [
   { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 0, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
@@ -1639,6 +1641,7 @@ const SKILLS = [
   { id: 'hole', name: '블랙홀 검', desc: '적을 빨아들인 뒤 펑 터뜨려요', rare: 3, a: '#7c3aed', e: '#c4b5fd', f: '#1e1b4b' },
   { id: 'rainbow', name: '무지개 검기', desc: '일곱 빛깔 검기가 7번 날아가요', rare: 3, a: '#ec4899', e: '#fbcfe8', f: '#9d174d' },
   { id: 'holy', name: '신의 심판', desc: '하늘 빛으로 모두 베고 HP 회복', rare: 3, a: '#facc15', e: '#ffffff', f: '#b45309' },
+  { id: 'arrow', name: '화살 폭풍', desc: '화살비가 쏟아지고 거대 화살이 꿰뚫어요', rare: 2, a: '#22c55e', e: '#dcfce7', f: '#166534' },          // v16
 ];
 const SK = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 const RARE = [{ n: '기본', col: '#64748b' }, { n: '희귀', col: '#2563eb' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
@@ -1705,6 +1708,13 @@ function castSkill(id) {
     const xs = G.mons.map((m) => m.x); const b = liveBoss(); if (b) xs.push(b.x); for (let i = 0; i < 4; i++) xs.push(J.rand(L.px + 80, J.W - 20));
     G.skx.push({ type: 'holy', id, t: 0, xs, done: false, dmg: base * 3 });
     J.sfx.chord([523, 659, 784, 1047, 1319], 0.08, 1.2, 'triangle', 0.05); J.sfx.tone(2093, 1, 'sine', 0.03, 0, 0.3);
+  } else if (id === 'arrow') {          // v16: 화살 폭풍 — 하늘로 쏜 화살이 14발 화살비로 쏟아지고, 마지막에 거대 화살이 꿰뚫어요
+    const xs = G.mons.map((m) => m.x).sort(() => Math.random() - 0.5).slice(0, 10); const b = liveBoss(); if (b) xs.unshift(b.x, b.x);
+    while (xs.length < 14) xs.push(J.rand(L.px + 90, J.W - 20));
+    const drops = xs.slice(0, 14).map((x, i) => ({ x: x + J.rand(-14, 14), at: 0.4 + i * 0.07, hit: false, ht: 0 }));
+    G.skx.push({ type: 'arrowrain', id, t: 0, drops, sx: L.px + 34 * u, sy: L.gy - 50 * u, dmg: base * 0.9,
+      big: { at: drops[drops.length - 1].at + 0.35, x: L.px + 30, go: false, hit: new Set(), bossHit: false, dmg: base * 2.2 } });
+    J.sfx.tone(900, 0.35, 'triangle', 0.05, 2400); J.sfx.noise(0.3, 0.05, 5000);          // 슈우웅~ 하늘로
   }
 }
 
@@ -1935,6 +1945,57 @@ const SKFX = {
       if (f.t < 0.5) { const y = J.lerp(-60, J.H * 0.22, Math.min(1, f.t / 0.4)); spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), J.W * 0.6, y, 5 * L.u, { ay: 0.5, rot: Math.PI }); J.glow(J.W * 0.6, y, 80, 'rgba(250,204,21,.6)'); }
     },
   },
+  arrowrain: {          // v16: 화살 폭풍
+    upd(f, dt) {
+      const L = battleL(), u = L.u, gy = L.gy - 6 * u, FALL = 0.3;
+      if (f.t >= 0.3 && !f.split) { f.split = true; J.sfx.chord([1319, 1760, 2349], 0.03, 0.25, 'square', 0.04); J.flash('gold', 0.4);
+        burst(f.sx, -10, { n: 24, color: ['#22c55e', '#dcfce7', '#fff'], speed: 300, gravity: 300, shape: 'star', size: 5, life: 0.6 }); }
+      for (const d of f.drops) { if (d.hit || f.t < d.at) continue;
+        if (!d.snd) { d.snd = true; J.sfx.tone(J.rand(1800, 2400), 0.08, 'triangle', 0.025, 700); }
+        if (f.t - d.at >= FALL) { d.hit = true; d.ht = f.t;
+          for (const m of G.mons.slice()) if (Math.abs(m.x - d.x) < 55 * u) skHit(m, f.dmg);
+          const b = liveBoss(); if (b && Math.abs(b.x - d.x) < 110 * u) skBoss(f.dmg, '#22c55e');
+          for (const s of G.shards.slice()) if (Math.abs(s.x - d.x) < 60) breakShard(s);
+          J.sfx.tone(1200, 0.06, 'square', 0.04, 300); J.sfx.noise(0.08, 0.05, 2500); shk(0.18);
+          burst(d.x, gy, { n: 12, color: ['#22c55e', '#dcfce7', '#a16207', '#fff'], speed: 240, gravity: 700, shape: 'star', size: 4, life: 0.5 }); } }
+      const B = f.big;
+      if (f.t >= B.at) {
+        if (!B.go) { B.go = true; J.flash('gold', 0.8); shk(0.6); J.hitstop(0.08);
+          J.sfx.chord([523, 784, 1047, 1568], 0.04, 0.5, 'sawtooth', 0.06); J.sfx.noise(0.5, 0.08, 1600);
+          J.pop(L.px + 70, L.gy - 130 * u, '거대 화살!!', { size: 30, color: '#16a34a', life: 1 });
+          burst(B.x, L.gy - 50 * u, { n: 26, color: ['#22c55e', '#facc15', '#fff'], speed: 320, shape: 'star', size: 6 }); }
+        B.x += 1500 * dt;
+        for (const m of G.mons.slice()) if (!B.hit.has(m) && m.x < B.x + 30) { B.hit.add(m); const p = monMid(m); skHit(m, B.dmg); J.sfx.hit();
+          burst(p.x, p.y, { n: 12, color: ['#22c55e', '#fff', '#111'], speed: 260, shape: 'star', size: 5, life: 0.45 }); }
+        if (B.x > J.W * 0.5) { const b = liveBoss(); if (b && !B.bossHit && b.x < B.x) { B.bossHit = true; skBoss(B.dmg * 1.5, '#16a34a'); shk(0.5); J.hitstop(0.06); } }
+        for (const s of G.shards.slice()) if (s.x < B.x + 30) breakShard(s);
+        if (SET.hq && Math.random() < 0.7) burst(B.x - 60 * u, L.gy - 50 * u + J.rand(-12, 12), { n: 2, color: ['#bbf7d0', '#fff', '#facc15'], speed: 70, size: 4, life: 0.35 });
+      }
+      return B.go && B.x > J.W + 160;
+    },
+    draw(ctx, f) {
+      const L = battleL(), u = L.u, gy = L.gy - 6 * u, FALL = 0.3, pal = palWith({ B: '#22c55e', L: '#f8fafc' });
+      if (f.t < 0.3) {          // 하늘로 솟는 화살
+        const y = J.lerp(f.sy, -20, f.t / 0.3);
+        ctx.save(); ctx.strokeStyle = 'rgba(34,197,94,.45)'; ctx.lineWidth = 8 * u; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(f.sx, f.sy); ctx.lineTo(f.sx, y + 30); ctx.stroke(); ctx.restore();
+        J.glow(f.sx, y, 34 * u, 'rgba(34,197,94,.6)'); spr('arrowG', ARROW, pal, f.sx, y, 3.4 * u, { ay: 0.5, rot: -Math.PI / 2 });
+      }
+      for (const d of f.drops) { if (f.t < d.at) continue;
+        if (!d.hit) { const k = Math.min(1, (f.t - d.at) / FALL), x0 = d.x - 170 * u, x = J.lerp(x0, d.x, k), y = J.lerp(-40, gy, k), ang = Math.atan2(gy + 40, 170 * u);
+          ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(220,252,231,.7)'; ctx.lineWidth = 4 * u; ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * 60 * u, y - Math.sin(ang) * 60 * u); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
+          spr('arrowG', ARROW, pal, x, y, 2.8 * u, { ay: 0.5, rot: ang }); }
+        else { const a = Math.max(0, 1 - (f.t - d.ht) / 0.6); if (a > 0) spr('arrowG', ARROW, pal, d.x - 8 * u, gy - 12 * u, 2.8 * u, { ay: 0.5, rot: Math.atan2(gy + 40, 170 * u), alpha: a }); }
+      }
+      const B = f.big; if (B.go) {          // 거대 화살
+        const y = L.gy - 50 * u;
+        ctx.save(); ctx.lineCap = 'round';
+        for (let i = 3; i >= 1; i--) { ctx.globalAlpha = 0.2 * (4 - i); ctx.strokeStyle = i % 2 ? '#22c55e' : '#facc15'; ctx.lineWidth = (26 - i * 5) * u; ctx.beginPath(); ctx.moveTo(B.x - (80 + i * 60) * u, y); ctx.lineTo(B.x - 30 * u, y); ctx.stroke(); }
+        ctx.restore();
+        J.glow(B.x, y, 70 * u, 'rgba(34,197,94,.55)');
+        spr('arrowG', ARROW, pal, B.x, y, 8 * u, { ay: 0.5, rot: 0 });
+      }
+    },
+  },
 };
 function updSkills(dt) {
   if (G.cut) { G.cut.t += dt; if (G.cut.t > 0.8) G.cut = null; }
@@ -2122,7 +2183,7 @@ function drawSkillPanel(ctx) {
   // 뽑기 연출 (빙글빙글 돌다가 멈춰요)
   if (a && a.type === 'gacha') {
     const x = W / 2, y = P.ry, k = Math.min(1, a.t / 1.3), stop = a.t > 1.05;
-    const id = stop ? a.res : SKILLS[1 + Math.floor(a.t * (26 - a.t * 14)) % 12].id, s = 7 + (stop ? Math.sin((a.t - 1.05) * 20) * 0.6 : 0);
+    const id = stop ? a.res : SKILLS[1 + Math.floor(a.t * (26 - a.t * 14)) % (SKILLS.length - 1)].id, s = 7 + (stop ? Math.sin((a.t - 1.05) * 20) * 0.6 : 0);
     ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(P.px, P.py, P.pw, P.ph);
     const col = stop ? RARE[a.rare].col : '#111';
     for (let i = 0; i < 8; i++) { const an = a.t * 4 + i * Math.PI / 4; ctx.save(); ctx.translate(x, y); ctx.rotate(an); ctx.fillStyle = (stop ? col : '#94a3b8') + '55'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(160, -18); ctx.lineTo(160, 18); ctx.fill(); ctx.restore(); }
@@ -2306,8 +2367,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v15 업데이트: 200강까지 강화해요! 새 검·활 10가지, 150강부터 날개가 돋아요',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v16 업데이트: 새 필살기 「화살 폭풍」! 화살비가 쏟아지고 거대 화살이 꿰뚫어요 (Q)',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
