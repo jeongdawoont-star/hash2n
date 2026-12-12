@@ -27,6 +27,20 @@
   .jbGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px;max-width:320px;margin:0 auto}
   .jbGrid div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 8px;text-align:left}
   .jbGrid b{float:right;color:#fde047}
+  .jbShopBtn{display:block;margin:10px auto 0;padding:10px 26px;font-size:17px;font-weight:900;border:3px solid #c4b5fd;border-radius:14px;background:linear-gradient(180deg,#7c3aed,#4c1d95);color:#fff;cursor:pointer;font-family:inherit;box-shadow:0 5px 0 rgba(0,0,0,.4)}
+  .jbShopBtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+  #jbShop{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:radial-gradient(ellipse at center,rgba(46,16,101,.9),rgba(2,6,23,.96))}
+  #jbShop.hide{display:none}
+  .jbShopBox{width:min(340px,94vw);text-align:center;color:#fff;border:3px solid #a78bfa;border-radius:22px;background:linear-gradient(180deg,#3b0764,#1e1b4b);padding:16px 14px;box-shadow:0 8px 0 rgba(0,0,0,.45);animation:jbIn .35s cubic-bezier(.3,1.6,.5,1) both}
+  .jbShopBox h2{margin:0 0 4px;font-size:26px;color:#fde047;text-shadow:0 3px 0 rgba(0,0,0,.5)}
+  .jbShopBox p{margin:0 0 6px;font-size:14px;color:#ddd6fe}.jbShopBox p b{color:#fde047;font-size:17px}
+  #jbPetPic{width:240px;height:140px;display:block;margin:0 auto}
+  .jbPetName{font-size:20px;font-weight:900;color:#e9d5ff}
+  .jbPetDesc{font-size:14px;color:#ede9fe;line-height:1.5;margin:4px 0 10px}
+  .jbBuy{width:100%;padding:12px;font-size:18px;font-weight:900;border:none;border-radius:14px;background:#facc15;color:#3b0764;cursor:pointer;font-family:inherit;box-shadow:0 5px 0 rgba(0,0,0,.4)}
+  .jbBuy.on{background:#4ade80}.jbBuy:disabled{background:#64748b;color:#e2e8f0;cursor:default}
+  .jbNeed{margin-top:6px;font-size:13px;color:#fca5a5}
+  .jbClose{margin-top:10px;padding:8px 30px;font-size:15px;border:2px solid #a78bfa;border-radius:12px;background:transparent;color:#ddd6fe;cursor:pointer;font-family:inherit}
 </style>
 </head>
 <body>
@@ -72,8 +86,10 @@ const UPGRADES = [
   { ic: '🍯', name: '꿀 방패', d: '바로 꿀 방패를 써요', f: () => { S.shield = 6; } },
   { ic: '🐢', name: '느림 꿀', d: '적이 조금 느려져요', f: () => { S.slow *= 0.9; } },
 ];
-const LS = { best: 'jb_best_burgers', clears: 'jb_clears' };
+const LS = { best: 'jb_best_burgers', clears: 'jb_clears', coins: 'jb_coins', pet: 'jb_pet', petOff: 'jb_pet_off' };
 const lsGet = (k) => Number(localStorage.getItem(k) || 0);
+const PET_PRICE = 50;                                 // v8: 상점 드래곤 값 (햄버거 코인 50개)
+const petOn = () => lsGet(LS.pet) > 0 && lsGet(LS.petOff) === 0;
 
 let S = null;
 const gy = () => J.H - 62;                       // 땅 높이
@@ -86,8 +102,8 @@ J.start({
   author: '07번 이루안', lives: 2, stars: [600, 1400, 2400],   // v6: 두 번 맞아야 끝나요
   sound: { sfx: 'heavy', bgm: 'epic' },
   joystick: false,
-  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피해요. 두 번 맞으면 끝!', '🥦 채소 10개 먹어도 끝나요', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!', '🐲 보스가 나오면 파란 친구 드래곤이 불을 뿜어 도와줘요!', '🌆 100개를 먹으면 2부! 1000개를 먹으면 진짜 승리예요'],
-  update_note: 'v7 업데이트: 졸리비가 드래곤이 됐어요! 보스가 나오면 친구 드래곤이 불을 뿜어 도와줘요!',
+  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피해요. 두 번 맞으면 끝!', '🥦 채소 10개 먹어도 끝나요', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!', '🐲 보스가 나오면 친구 드래곤 3마리가 불을 뿜어 도와줘요!', '🛒 상점에서 보라 드래곤을 사면 처음부터 장애물을 쏴 줘요','🌆 100개를 먹으면 2부! 1000개를 먹으면 진짜 승리예요'],
+  update_note: 'v8 업데이트: 보스 때 친구 드래곤 3마리가 와요! 상점에서 드래곤을 사면 처음부터 도와줘요!',
   theme: { bg1: '#070b2a', bg2: '#25205e', accent: '#ef4444' },
   init() {
     S = {
@@ -101,7 +117,8 @@ J.start({
       invinc: 0, noodleFirst: true,                                                // v4: 짜장면·라면 무적
       rewards: [], winWait: 0,                                                     // v5: 보스 보상 황금 햄버거 10개
       pboss: null, pbossIdx: 0, part2: false,                                      // v6: 2부 · 피자 대마왕
-      ally: null, fires: [], allyDmg: 0,                                           // v7: 친구 드래곤
+      allies: [], fires: [], allyDmg: 0,                                           // v7 → v8: 친구 드래곤 3마리
+      pet: petOn() ? { x: -60, y: J.H * 0.3, t: 0, fireT: 2.2, mouth: 0, hello: true } : null, petFires: [],   // v8: 상점 드래곤
       bee: { x: J.W * 0.24, y: J.H * 0.48, vy: 0, r: 20, tilt: 0, chomp: 0, flapT: 0, hurtT: 0 },
       mids: Array.from({ length: 9 }, (_, i) => ({ x: i * 150 + J.rand(-20, 20), k: Math.random(), w: J.rand(55, 90), h: J.rand(50, 110) })),
       fogs: Array.from({ length: 4 }, () => ({ x: J.rand(0, J.W), y: J.rand(J.H * 0.45, J.H * 0.8), w: J.rand(120, 220) })),
@@ -152,7 +169,8 @@ J.start({
     if (S.ice) updIceBoss(dt);
     if (S.boss) updBoss(dt);
     if (S.pboss) updPBoss(dt);
-    updAlly(dt);                                     // v7: 친구 드래곤
+    updAlly(dt);                                     // v7: 친구 드래곤 (v8: 3마리)
+    updPet(dt);                                      // v8: 상점 드래곤
     if (J.state !== 'play') return;
     updBeams(dt);
     updRewards(dt);
@@ -176,6 +194,7 @@ J.start({
     for (const r of S.rewards) drawReward(ctx, r);
     for (const s of S.shots) drawPizzaShot(ctx, s);
     drawAlly(ctx);                                   // v7: 친구 드래곤 · 불덩이
+    drawPet(ctx);                                    // v8: 상점 드래곤 · 보라 불덩이
     const bee = S.bee, blink = J.invuln > 0 && Math.floor(J.t * 16) % 2;
     if (S.pizzaGun > 0) J.glow(bee.x, bee.y, 64, 'rgba(244,114,182,.45)');
     if (S.dbl > 0) J.glow(bee.x, bee.y, 60, 'rgba(250,204,21,.45)');
@@ -934,6 +953,8 @@ function showStats() {
   S.statsShown = true;
   const best = Math.max(lsGet(LS.best), S.burgers);
   localStorage.setItem(LS.best, best);
+  localStorage.setItem(LS.coins, lsGet(LS.coins) + S.burgers);   // v8: 먹은 햄버거만큼 상점 코인이 모여요
+  if (S.burgers > 0) J.pop(J.W / 2, J.H * 0.2, `상점 코인 +${S.burgers}`, { size: 24, color: '#fde047' });
   let g;                                            // v6: 1부 성공 기록은 goPart2 에서 저장해요
   if (S.won) g = 'S';
   else if (S.part2) g = S.burgers >= 500 ? 'S' : 'A';
@@ -951,7 +972,8 @@ function updateUnlock() {
   const best = lsGet(LS.best), clears = lsGet(LS.clears);
   el.innerHTML = `🏆 최고 햄버거 ${best}개 · 성공 ${clears}번<br>` +
     (clears > 0 ? '👑 황금 요리사 모자 해금!' : '🔒 대왕을 이기면 황금 모자') + ' · ' +
-    (best >= 50 ? '🧣 빨간 망토 해금!' : '🔒 햄버거 50개면 빨간 망토');
+    (best >= 50 ? '🧣 빨간 망토 해금!' : '🔒 햄버거 50개면 빨간 망토') +
+    `<br>🍔 상점 코인 ${lsGet(LS.coins)}개 · ` + (lsGet(LS.pet) > 0 ? (petOn() ? '🐲 보라 드래곤이 같이 가요' : '💤 보라 드래곤 쉬는 중') : `🐲 ${PET_PRICE}개면 보라 드래곤`);
 }
 
 /* ========================================================== 그리기 */
@@ -1046,7 +1068,7 @@ function drawBee(ctx, x, y, s, o) {
   ctx.fillStyle = gh; ctx.fill(); ctx.stroke();
   ell(ctx, 5, -2, 7, 9, 0.5); ctx.fillStyle = bodyGrad(-12, 10); ctx.fill();          // 목 이음새 가리기
   if (o.scarf) {
-    ell(ctx, 4, 1, 9, 4.5, 0.4); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
+    ell(ctx, 4, 1, 9, 4.5, 0.4); ctx.fillStyle = typeof o.scarf === 'string' ? o.scarf : '#facc15'; ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-2, 2); ctx.quadraticCurveTo(-14, 4 + Math.sin(o.t * 9) * 4, -22, 0 + Math.sin(o.t * 9 + 1) * 5);
     ctx.lineTo(-20, 7); ctx.quadraticCurveTo(-12, 8, -2, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.lineWidth = 3;
   }
@@ -1102,34 +1124,40 @@ function drawBee(ctx, x, y, s, o) {
 
 /* ---------------------------------------------------------- v7: 🐲 보스가 나오면 친구 드래곤이 도와줘요 */
 function bossNow() { const b = S.ice || S.boss || S.pboss; return b && !b.dying && b.mode !== 'enter' ? b : null; }
+// v8: 보스가 나오면 친구 드래곤이 3마리나 와서 도와줘요 (위 · 아래 · 뒤)
+const ALLY_SLOTS = [{ dx: -34, dy: -95 }, { dx: -34, dy: 95 }, { dx: -96, dy: -8 }];
+const PAL_ALLY2 = { b1: '#86efac', b2: '#15803d', belly: '#dcfce7', w1: '#facc15', w2: '#854d0e', horn: '#fefce8', spike: '#fde047' };
+const PAL_ALLY3 = { b1: '#fda4af', b2: '#be123c', belly: '#ffe4e6', w1: '#f472b6', w2: '#831843', horn: '#fff1f2', spike: '#fbcfe8' };
+const ALLY_PALS = [PAL_ALLY, PAL_ALLY2, PAL_ALLY3];
+const ALLY_SCARF = ['#facc15', '#60a5fa', '#a78bfa'];
 function startAlly() {
   const bee = S.bee;
-  S.ally = { x: -70, y: J.clamp(bee.y - 90, 110, gy() - 40), t: 0, mode: 'in', fireT: 1.2, mouth: 0 };
-  J.pop(J.W * 0.35, J.H * 0.28, '친구 드래곤이 도와주러 왔어요!', { size: 26, color: '#5eead4', life: 1.8 });
+  S.allies = ALLY_SLOTS.map((sl, i) => ({ i, x: -70 - i * 60, y: J.clamp(bee.y + sl.dy, 110, gy() - 40), t: i * 0.7, mode: 'in', fireT: 1.2 + i * 0.55, mouth: 0 }));
+  J.pop(J.W * 0.4, J.H * 0.28, '친구 드래곤 3마리가 왔어요!', { size: 28, color: '#5eead4', life: 1.9 });
   J.sfx.chord([587, 740, 880, 1175], 0.07, 0.4, 'triangle', 0.07); J.sfx.power();
-  J.flash('gold', 0.5); J.shake(0.3);
-  J.burst(40, S.ally.y, { n: 24, shape: 'star', color: ['#5eead4', '#60a5fa', '#fde047', '#fff'], speed: 260, gravity: 0, size: 6, life: 0.8 });
+  setTimeout(() => J.sfx.chord([659, 831, 988, 1319], 0.07, 0.4, 'triangle', 0.06), 260);
+  J.flash('gold', 0.6); J.shake(0.4); J.punch(1.05);
+  for (const a of S.allies) J.burst(40, a.y, { n: 18, shape: 'star', color: ['#5eead4', '#86efac', '#fda4af', '#fde047', '#fff'], speed: 260, gravity: 0, size: 6, life: 0.8 });
 }
 function updAlly(dt) {
   const b = bossNow(), bee = S.bee;
-  if (b && !S.ally) startAlly();
-  const a = S.ally;
-  if (a) {
+  if (b && !S.allies.length) startAlly();
+  for (let k = S.allies.length - 1; k >= 0; k--) {
+    const a = S.allies[k], sl = ALLY_SLOTS[a.i];
     a.t += dt; a.mouth = Math.max(0, a.mouth - dt);
     if (a.mode !== 'out' && !S.ice && !S.boss && !S.pboss) {
       a.mode = 'out';
-      J.pop(a.x, a.y - 44, '잘했어요! 또 만나요!', { size: 20, color: '#99f6e4' });
-      J.sfx.chord([1175, 880, 740], 0.07, 0.3, 'triangle', 0.06);
-      J.burst(a.x, a.y, { n: 16, shape: 'star', color: ['#5eead4', '#fde047', '#fff'], speed: 200, gravity: 0, size: 5, life: 0.6 });
+      if (a.i === 0) { J.pop(a.x, a.y - 44, '잘했어요! 또 만나요!', { size: 20, color: '#99f6e4' }); J.sfx.chord([1175, 880, 740], 0.07, 0.3, 'triangle', 0.06); }
+      J.burst(a.x, a.y, { n: 14, shape: 'star', color: ['#5eead4', '#fde047', '#fff'], speed: 200, gravity: 0, size: 5, life: 0.6 });
     }
     const out = a.mode === 'out';
-    const tx = out ? -140 : bee.x - 34, ty = out ? -90 : J.clamp(bee.y + (bee.y > J.H * 0.5 ? -95 : 95), 115, gy() - 40);
+    const tx = out ? -140 : Math.max(36, bee.x + sl.dx), ty = out ? -90 : J.clamp(bee.y + sl.dy, 115, gy() - 40);
     a.x = J.lerp(a.x, tx, dt * (out ? 1.6 : 2.6)); a.y = J.lerp(a.y, ty + Math.sin(a.t * 3) * 8, dt * 3);
-    if (a.mode === 'in' && a.t > 1) a.mode = 'help';
-    if (out && (a.x < -90 || a.y < -60)) S.ally = null;
+    if (a.mode === 'in' && a.t > 1 + a.i * 0.7) a.mode = 'help';
+    if (out && (a.x < -90 || a.y < -60)) { S.allies.splice(k, 1); continue; }
     if (a.mode === 'help' && b) {
       a.fireT -= dt;
-      if (a.fireT <= 0) { a.fireT = b === S.boss ? 2.6 : 1.7; allyFire(a); }
+      if (a.fireT <= 0) { a.fireT = b === S.boss ? 3.4 : 2.0; allyFire(a); }
       // 가까이 온 피자·채소·핫도그는 꼬리로 탁! 막아 줘요
       for (let i = S.ents.length - 1; i >= 0; i--) {
         const e = S.ents[i];
@@ -1158,15 +1186,15 @@ function updAlly(dt) {
 }
 function allyFire(a) {
   a.mouth = 0.45;
-  S.fires.push({ x: a.x + 34, y: a.y - 4, t: 0 });
-  J.sfx.tone(240, 0.25, 'sawtooth', 0.06, 110); J.sfx.tone(700, 0.12, 'triangle', 0.04, 1100);
-  J.burst(a.x + 36, a.y - 4, { n: 10, color: ['#f97316', '#fbbf24', '#fef3c7'], speed: 160, gravity: 0, size: 5, life: 0.4 });
+  S.fires.push({ x: a.x + 30, y: a.y - 4, t: 0 });
+  J.sfx.tone(240 + a.i * 40, 0.25, 'sawtooth', 0.05, 110); J.sfx.tone(700 + a.i * 90, 0.12, 'triangle', 0.035, 1100);
+  J.burst(a.x + 32, a.y - 4, { n: 10, color: ['#f97316', '#fbbf24', '#fef3c7'], speed: 160, gravity: 0, size: 5, life: 0.4 });
 }
 function allyHit(b, x, y) {
   J.burst(x, y, { n: 26, color: ['#f97316', '#fbbf24', '#ef4444', '#fff'], speed: 300, size: 6, life: 0.6 });
   J.sfx.explode(); J.shake(0.3); J.flash('gold', 0.25);
-  J.pop(b.x - 20, b.y - 95, '친구 불꽃!', { size: 22, color: '#fdba74' });
-  if (b === S.ice) { for (let k = 0; k < 3 && S.ice && S.ice.hp > 0 && !S.ice.dying; k++) hitIceBoss(x, y); }
+  J.pop(b.x - 20 + J.rand(-30, 30), b.y - 95, '친구 불꽃!', { size: 22, color: '#fdba74' });
+  if (b === S.ice) { for (let k = 0; k < 2 && S.ice && S.ice.hp > 0 && !S.ice.dying; k++) hitIceBoss(x, y); }
   else if (b === S.pboss) hitPBoss(x, y);
   else if (b === S.boss) {
     S.allyDmg++; b.hp = Math.max(0, GOAL - S.burgers - S.allyDmg); b.hitT = 0.15;
@@ -1181,10 +1209,127 @@ function drawAlly(ctx) {
     for (let i = 0; i < 3; i++) { ell(ctx, 0, 0, 14 - i * 4, 11 - i * 3); ctx.fillStyle = ['#ef4444', '#f97316', '#fef3c7'][i]; ctx.fill(); }
     ctx.restore();
   }
-  const a = S.ally; if (!a) return;
-  J.glow(a.x, a.y, 52, 'rgba(94,234,212,.3)');
-  drawBee(ctx, a.x, a.y, 0.82, { t: J.t + 1.3, tilt: Math.sin(a.t * 2) * 0.08, chomp: a.mouth, flap: 1, pal: PAL_ALLY, hat: false, scarf: true, fire: true });
-  if (a.mode === 'in') J.text('친구 드래곤', a.x, a.y - 46, { size: 14, color: '#99f6e4' });
+  for (const a of S.allies) {
+    J.glow(a.x, a.y, 50, ['rgba(94,234,212,.3)', 'rgba(134,239,172,.3)', 'rgba(253,164,175,.3)'][a.i]);
+    drawBee(ctx, a.x, a.y, a.i === 2 ? 0.74 : 0.8, { t: J.t + 1.3 + a.i, tilt: Math.sin(a.t * 2) * 0.08, chomp: a.mouth, flap: 1, pal: ALLY_PALS[a.i], hat: false, scarf: ALLY_SCARF[a.i], fire: true });
+    if (a.mode === 'in') J.text(['파랑이', '초록이', '분홍이'][a.i], a.x, a.y - 46, { size: 14, color: '#fef3c7' });
+  }
+}
+
+/* ---------------------------------------------------------- v8: 🛒 상점 드래곤 (처음부터 장애물을 쏴 줘요) */
+const PAL_PET = { b1: '#c4b5fd', b2: '#6d28d9', belly: '#ede9fe', w1: '#a78bfa', w2: '#3b0764', horn: '#fef3c7', spike: '#fde047' };
+function petTarget(p) {
+  let best = null, bd = 1e9;
+  for (const e of S.ents) {
+    if (e.delay > 0 || e.type === 'burger' || e.type === 'item' || e.petAim) continue;
+    if (e.x < p.x + 20 || e.x > J.W - 10) continue;
+    const d = Math.hypot(e.x - S.bee.x, e.y - S.bee.y);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+function updPet(dt) {
+  const p = S.pet, bee = S.bee;
+  if (p) {
+    p.t += dt; p.mouth = Math.max(0, p.mouth - dt);
+    const tx = Math.max(34, bee.x - 58), ty = J.clamp(bee.y - 62, 105, gy() - 40);
+    p.x = J.lerp(p.x, tx, dt * 3.2); p.y = J.lerp(p.y, ty + Math.sin(p.t * 3.4) * 7, dt * 3.5);
+    if (p.hello && p.t > 0.6) {
+      p.hello = false;
+      J.pop(p.x + 30, p.y - 40, '보라 드래곤 출동!', { size: 22, color: '#c4b5fd', life: 1.5 });
+      J.sfx.chord([523, 659, 784, 1047], 0.06, 0.3, 'triangle', 0.06);
+      J.burst(p.x, p.y, { n: 16, shape: 'star', color: ['#c4b5fd', '#fde047', '#fff'], speed: 200, gravity: 0, size: 5, life: 0.6 });
+    }
+    p.fireT -= dt;
+    if (p.fireT <= 0 && J.state === 'play') {
+      const e = petTarget(p);
+      if (e) {
+        p.fireT = 1.35; p.mouth = 0.4; e.petAim = true;
+        S.petFires.push({ x: p.x + 26, y: p.y - 4, t: 0, tg: e });
+        J.sfx.tone(420, 0.14, 'sawtooth', 0.045, 180); J.sfx.tone(980, 0.08, 'triangle', 0.03, 1400);
+        J.burst(p.x + 28, p.y - 4, { n: 8, color: ['#a78bfa', '#f0abfc', '#fff'], speed: 140, gravity: 0, size: 4, life: 0.35 });
+      } else p.fireT = 0.25;
+    }
+  }
+  // 보라 불덩이: 고른 장애물을 쫓아가서 펑!
+  for (let i = S.petFires.length - 1; i >= 0; i--) {
+    const f = S.petFires[i]; f.t += dt;
+    const e = f.tg, alive = S.ents.includes(e);
+    if (!alive || f.t > 2.2) { if (alive) e.petAim = false; J.smoke(f.x, f.y); S.petFires.splice(i, 1); continue; }
+    const dx = e.x - f.x, dy = e.y - f.y, d = Math.hypot(dx, dy) || 1;
+    if (d < e.r + 10) {
+      S.petFires.splice(i, 1);
+      S.ents.splice(S.ents.indexOf(e), 1); S.kills++;
+      J.addScore(12, e.x, e.y - 10, { noCombo: true });
+      J.burst(e.x, e.y, { n: 20, color: ['#a78bfa', '#f0abfc', '#fde047', '#fff'], speed: 240 });
+      J.burst(e.x, e.y, { n: 6, shape: 'star', color: ['#fff', '#c4b5fd'], speed: 160, gravity: 0, size: 5, life: 0.5 });
+      J.sfx.hit(); J.sfx.tone(760, 0.07, 'square', 0.04, 1200); J.shake(0.12);
+      if (Math.random() < 0.3) J.pop(e.x, e.y - 26, '보라 불꽃!', { size: 16, color: '#ddd6fe' });
+      continue;
+    }
+    const sp = 560 + f.t * 400;
+    f.x += (dx / d) * sp * dt; f.y += (dy / d) * sp * dt;
+    if (Math.random() < 0.7) J.burst(f.x, f.y, { n: 1, color: ['#a78bfa', '#f0abfc', '#7c3aed'], speed: 40, gravity: -50, size: 4, life: 0.3 });
+  }
+}
+function drawPet(ctx) {
+  for (const f of S.petFires) {
+    J.glow(f.x, f.y, 24, 'rgba(167,139,250,.6)');
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(J.t * 10);
+    for (let i = 0; i < 3; i++) { ell(ctx, 0, 0, 11 - i * 3, 8 - i * 2); ctx.fillStyle = ['#7c3aed', '#c084fc', '#fdf4ff'][i]; ctx.fill(); }
+    ctx.restore();
+  }
+  const p = S.pet; if (!p) return;
+  J.glow(p.x, p.y, 40, 'rgba(167,139,250,.32)');
+  drawBee(ctx, p.x, p.y, 0.58, { t: J.t + 2.1, tilt: Math.sin(p.t * 2.2) * 0.1, chomp: p.mouth, flap: 1, pal: PAL_PET, hat: false, scarf: '#f472b6', fire: true });
+}
+// 상점 창 (시작 화면 · 결과 화면에서 열어요)
+let shopLoop = 0;
+function openShop() {
+  const el = document.getElementById('jbShop'); if (!el) return;
+  el.classList.remove('hide'); renderShop(); J.sfx.coin();
+}
+function renderShop() {
+  const el = document.getElementById('jbShop'); if (!el) return;
+  const coins = lsGet(LS.coins), own = lsGet(LS.pet) > 0, on = petOn();
+  el.innerHTML = `<div class="jbShopBox"><h2>🛒 드래곤 상점</h2>
+    <p>햄버거를 먹은 만큼 코인이 모여요 · 내 코인 <b>🍔 ${coins}</b></p>
+    <canvas id="jbPetPic"></canvas>
+    <div class="jbPetName">보라 드래곤</div>
+    <div class="jbPetDesc">처음부터 졸리비 옆에서 날면서<br>피자·채소·핫도그를 쏴서 없애 줘요!</div>
+    ${own ? `<button class="jbBuy ${on ? 'on' : ''}" id="jbBuyBtn">${on ? '✅ 같이 가요 (누르면 쉬어요)' : '💤 쉬는 중 (누르면 같이 가요)'}</button>`
+      : `<button class="jbBuy" id="jbBuyBtn" ${coins < PET_PRICE ? 'disabled' : ''}>🍔 ${PET_PRICE}개로 사기</button>
+         ${coins < PET_PRICE ? `<div class="jbNeed">햄버거 ${PET_PRICE - coins}개를 더 먹으면 살 수 있어요</div>` : ''}`}
+    <button class="jbClose" id="jbShopClose">닫기</button></div>`;
+  document.getElementById('jbShopClose').onclick = () => { el.classList.add('hide'); J.sfx.tone(500, 0.08, 'triangle', 0.04, 350); updateUnlock(); };
+  document.getElementById('jbBuyBtn').onclick = () => {
+    if (!own) {
+      if (lsGet(LS.coins) < PET_PRICE) return;
+      localStorage.setItem(LS.coins, lsGet(LS.coins) - PET_PRICE);
+      localStorage.setItem(LS.pet, 1); localStorage.setItem(LS.petOff, 0);
+      J.sfx.power(); J.sfx.chord([784, 988, 1175, 1568], 0.07, 0.4, 'square', 0.06);
+      J.confetti(); J.flash('gold', 0.6);
+    } else {
+      localStorage.setItem(LS.petOff, on ? 1 : 0);
+      J.sfx.coin();
+    }
+    if (S && J.state !== 'play') S.pet = petOn() ? { x: -60, y: J.H * 0.3, t: 0, fireT: 2.2, mouth: 0, hello: true } : null;
+    renderShop();
+  };
+  const pc = document.getElementById('jbPetPic'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  pc.width = 240 * dpr; pc.height = 140 * dpr;
+  const lc = pc.getContext('2d'), my = ++shopLoop;
+  (function loop(now) {
+    if (my !== shopLoop || el.classList.contains('hide')) return;
+    requestAnimationFrame(loop);
+    const t = now / 1000;
+    lc.setTransform(dpr, 0, 0, dpr, 0, 0); lc.clearRect(0, 0, 240, 140);
+    const g = lc.createRadialGradient(110, 74, 10, 110, 74, 90); g.addColorStop(0, 'rgba(167,139,250,.45)'); g.addColorStop(1, 'rgba(167,139,250,0)');
+    lc.fillStyle = g; lc.fillRect(0, 0, 240, 140);
+    const ph = t % 1.2, fx = 150 + ph * 80;
+    if (ph < 0.9) for (let i = 0; i < 3; i++) { ell(lc, fx, 66, 10 - i * 3, 7 - i * 2); lc.fillStyle = ['#7c3aed', '#c084fc', '#fdf4ff'][i]; lc.fill(); }
+    drawBee(lc, 100, 78 + Math.sin(t * 4) * 5, 1.3, { t, tilt: Math.sin(t * 2) * 0.08, chomp: ph < 0.25 ? 0.35 : 0, flap: 1, pal: PAL_PET, hat: false, scarf: '#f472b6', fire: true });
+  })(performance.now());
 }
 // v4: 짜장면 · 라면 그릇
 function drawNoodle(ctx, kind) {
@@ -1654,9 +1799,16 @@ function drawBanner(ctx) {
   const start = document.getElementById('jStart');
   const logo = document.createElement('canvas'); logo.id = 'jbLogo';
   start.insertBefore(logo, start.firstChild);
-  const unlock = document.createElement('div'); unlock.id = 'jbUnlock'; start.appendChild(unlock);
+  const unlock = document.createElement('div'); unlock.id = 'jbUnlock';
   const stats = document.createElement('div'); stats.id = 'jbStats';
   const end = document.getElementById('jEnd'); end.insertBefore(stats, document.getElementById('jRetry'));
+  // v8: 🛒 드래곤 상점 (시작 화면 · 결과 화면)
+  const shop = document.createElement('div'); shop.id = 'jbShop'; shop.className = 'hide'; wrap.appendChild(shop);
+  const mkShopBtn = () => { const b = document.createElement('button'); b.className = 'jbShopBtn'; b.textContent = '🛒 드래곤 상점'; b.onclick = (ev) => { ev.stopPropagation(); openShop(); }; return b; };
+  const goBtn = document.getElementById('jGo');
+  goBtn.insertAdjacentElement('afterend', mkShopBtn());
+  start.appendChild(unlock);
+  end.insertBefore(mkShopBtn(), document.getElementById('jRetry').nextSibling);
   updateUnlock();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   logo.width = 300 * dpr; logo.height = 170 * dpr;
