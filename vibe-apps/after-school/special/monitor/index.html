@@ -135,6 +135,12 @@
   .cz-scan { margin-top: 4.6mm; font-family: CzBold; font-size: 2.4mm; letter-spacing: .8mm; color: #0b0f2b; background: #ffd36b; padding: 1.1mm 3.4mm; border-radius: 5mm; }
   .cz-game { margin-top: 5mm; font-family: CzGame; color: #fff; text-align: center; line-height: 1.15; text-shadow: 0 .6mm 2mm rgba(0,0,0,.5); font-weight: 700; }
   .cz-game .cz-lab { display: block; font-family: CzBold; font-size: 2.3mm; letter-spacing: .7mm; color: #9fd8ff; margin-bottom: 1.6mm; }
+  /* 한 학생이 게임을 여러 개 만들었을 때 왼쪽 QR 묶음 */
+  .cz-multi { margin-top: 6mm; display: flex; flex-wrap: wrap; gap: 3.6mm 4mm; justify-content: center; }   /* 마지막 줄이 모자라면 가운데로 */
+  .cz-mg { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .cz-mq { background: #fff; border-radius: 2.4mm; padding: 2.2mm; box-shadow: 0 0 0 .8mm rgba(255,215,120,.28), 0 2mm 6mm rgba(0,0,0,.5), 0 0 9mm rgba(120,170,255,.3); }
+  .cz-mt { margin-top: 1.8mm; font-family: CzGame; color: #fff; text-align: center; line-height: 1.15; font-weight: 700; text-shadow: 0 .5mm 1.6mm rgba(0,0,0,.5); word-break: keep-all; }
+  .cz-mt small { display: block; font-family: CzBold; font-size: 2mm; letter-spacing: .5mm; color: #9fd8ff; margin-bottom: .7mm; font-weight: normal; }
   .cz-who { margin-top: 4.4mm; display: flex; align-items: baseline; gap: 2.4mm; padding: 1.8mm 5mm; border-top: .3mm solid rgba(255,215,120,.5); border-bottom: .3mm solid rgba(255,215,120,.5); }
   .cz-who .cz-no { font-family: CzBold; font-size: 3mm; color: #ffd36b; }
   .cz-who .cz-nm { font-family: CzBlack; font-size: 8.6mm; color: #fff; letter-spacing: .6mm; font-weight: 900; }
@@ -349,6 +355,27 @@ function certStudents() {        // [{k, id, name, title, url, live}] 번호순
   });
 }
 const picked = (st) => st.live && !cst.off[st.k] && cst.pick[st.k] !== false;
+const nameKey = (n) => String(n || '').replace(/\s/g, '');
+function certPeople(list) {      // 같은 이름 = 한 사람. 번호(게임)가 여러 개면 인증서 한 장에 다 넣음
+  const map = new Map();
+  for (const s of list) {
+    const key = nameKey(s.name) || s.k;
+    if (!map.has(key)) map.set(key, { k: s.k, id: s.id, name: s.name, games: [] });
+    map.get(key).games.push(s);
+  }
+  return [...map.values()];
+}
+const personPicked = (p) => p.games.some(picked);
+function multiGrid(n) {          // 왼쪽 게임 묶음: 개수에 맞춰 칸 수·QR 크기 (mm)
+  const W = 92, H = 86, GX = 4, GY = 3.6, PAD = 2.2, TXT = 12;
+  let best = null;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols), cw = (W - GX * (cols - 1)) / cols;
+    const qr = Math.min(cw - PAD * 2, (H - GY * (rows - 1)) / rows - TXT - PAD * 2, 40);
+    if (!best || qr > best.qr) best = { cols, qr, cw };
+  }
+  return best;
+}
 
 function qrSvg(url, color, level) {
   const q = qrcode(0, level || 'M'); q.addData(url); q.make();
@@ -380,13 +407,14 @@ function seal(uid, year) {
 <g fill="#0c1030"><rect x="-21" y="-3" width="14" height="5" rx="1.5"/><rect x="-16.5" y="-7.5" width="5" height="14" rx="1.5"/><circle cx="13" cy="-4" r="3.6"/><circle cx="20" cy="3" r="3.6"/></g></g>
 <text x="100" y="135" text-anchor="middle" font-family="CzBlack, sans-serif" font-size="15" font-weight="900" fill="url(#g${uid})">${year}</text></svg>`;
 }
-function certPage(me, all, uid) {
-  const friends = all.filter(f => f.k !== me.k), g = planGrid(friends.length);
+function certPage(me, all, uid) {   // me = 한 사람 {k,id,name,games:[]}, all = 인쇄 대상 게임 전부
+  const mine = new Set(me.games.map(x => x.k)), first = me.games[0];
+  const friends = all.filter(f => !mine.has(f.k)), g = planGrid(friends.length);
   const year = /^\d{4}/.test(copt.date) ? copt.date.slice(0, 4) : String(new Date().getFullYear());
   const cid = cohortSel.value.replace(/\D/g, '') || cohortSel.value;
   const room = Math.max(6, Math.floor(g.cardW / (g.title * 0.98)));
   const cards = friends.map(f => `<div class="cz-fc" style="width:${g.cardW.toFixed(1)}mm">
-    <div class="cz-ft"><span class="cz-fn">${esc(f.id)}</span><span class="cz-fp">PLAY ▶</span></div>
+    <div class="cz-ft"><span class="cz-fn">${esc(f.id)}</span>${g.cardW >= 24 ? '<span class="cz-fp">PLAY ▶</span>' : ''}</div>
     <div style="width:${g.qr.toFixed(1)}mm;height:${g.qr.toFixed(1)}mm">${qrSvg(f.url, '#121735')}</div>
     <div class="cz-fti" style="font-size:${fitSize(f.title, g.title, f.title.length > room ? room * 2 : room).toFixed(2)}mm">${esc(f.title)}</div>
     <div class="cz-fb" style="font-size:${(g.title * 0.72).toFixed(2)}mm">제작 · <b>${esc(f.name)}</b></div></div>`).join('');
@@ -395,10 +423,10 @@ function certPage(me, all, uid) {
   return `<section class="cz-page"><div class="cz-left">${sp}
   <div class="cz-kick"><span>SPECIAL AFTER-SCHOOL · <b>VIBE CODING</b></span><span>No. ${year}-${esc(cid)}-${esc(me.id)}</span></div>
   <div class="cz-h1">게임 개발 인증서</div><div class="cz-h2">CERTIFICATE OF GAME CREATION</div>
-  <div class="cz-qw"><i class="cz-cn cz-c1"></i><i class="cz-cn cz-c2"></i><i class="cz-cn cz-c3"></i><i class="cz-cn cz-c4"></i>
-    <div class="cz-q">${qrSvg(me.url, '#0b0f2b', 'Q')}</div></div>
+  ${me.games.length > 1 ? multiLeft(me.games) : `<div class="cz-qw"><i class="cz-cn cz-c1"></i><i class="cz-cn cz-c2"></i><i class="cz-cn cz-c3"></i><i class="cz-cn cz-c4"></i>
+    <div class="cz-q">${qrSvg(first.url, '#0b0f2b', 'Q')}</div></div>
   <div class="cz-scan">SCAN TO PLAY ▶</div>
-  <div class="cz-game" style="font-size:${fitSize(me.title, 9.2, 9).toFixed(2)}mm"><span class="cz-lab">GAME TITLE</span>「${esc(me.title)}」</div>
+  <div class="cz-game" style="font-size:${fitSize(first.title, 9.2, 9).toFixed(2)}mm"><span class="cz-lab">GAME TITLE</span>「${esc(first.title)}」</div>`}
   <div class="cz-who"><span class="cz-no">${esc(me.id)}번</span><span class="cz-nm">${esc(me.name)}</span><span class="cz-tag">게임 개발자</span></div>
   <div class="cz-say">위 학생은 ${year}학년도 ${copt.school ? esc(copt.school) + ' ' : ''}특별방과후학교<br><b>「웹게임 제작 바이브코딩」</b>에서 자기만의 게임을<br>기획하고 완성하였기에 이 인증서를 드립니다.</div>
   ${copt.valid ? `<div class="cz-valid">⏳ 이 앱은 <b>${esc(copt.valid)}</b>까지 유효합니다.</div>` : ''}
@@ -410,11 +438,21 @@ function certPage(me, all, uid) {
  </div></section>`;
 }
 
+function multiLeft(games) {
+  const m = multiGrid(games.length), fs = Math.max(2.6, Math.min(4.4, m.qr * 0.115)), room = Math.max(5, Math.floor(m.cw / (fs * 0.98)));
+  const cells = games.map((x, i) => `<div class="cz-mg" style="width:${m.cw.toFixed(1)}mm">
+    <div class="cz-mq"><div style="width:${m.qr.toFixed(1)}mm;height:${m.qr.toFixed(1)}mm">${qrSvg(x.url, '#0b0f2b', 'Q')}</div></div>
+    <div class="cz-mt" style="font-size:${fitSize(x.title, fs, room * 2).toFixed(2)}mm"><small>GAME ${i + 1}</small>「${esc(x.title)}」</div></div>`).join('');
+  return `<div class="cz-multi" style="width:${(m.cw * m.cols + 4 * (m.cols - 1) + 0.5).toFixed(1)}mm">${cells}</div>
+  <div class="cz-scan">SCAN TO PLAY ▶ · ${games.length} GAMES</div>`;
+}
+
 function certRefresh(force) {
   const all = certStudents();
   const sig = JSON.stringify(all.map(s => [s.k, s.orig.name, s.orig.title, s.url, s.live])) + JSON.stringify(cst.off);   // 고친 이름은 빼서, 타자 치는 중에 목록이 다시 그려지지 않게
   if (force || sig !== cSig) {
     cSig = sig;
+    const dup = {}; all.filter(s => s.live && !cst.off[s.k]).forEach(s => { dup[nameKey(s.name)] = (dup[nameKey(s.name)] || 0) + 1; });
     const row = (s) => {
       const nameEd = cst.edit[s.k] && cst.edit[s.k].name, titleEd = cst.edit[s.k] && cst.edit[s.k].title;
       return `<div class="cr${s.live ? '' : ' no-live'}${cPrev === s.k ? ' sel' : ''}" data-k="${s.k}">
@@ -422,7 +460,7 @@ function certRefresh(force) {
       <span class="n">${esc(+s.id)}</span>
       <span class="f"><input class="nmi${nameEd ? ' ed' : ''}" data-a="name" value="${esc(s.name)}" placeholder="${esc(s.orig.name)}" title="이름 고치기 (비우면 원래대로)">
         <input class="tti${titleEd ? ' ed' : ''}" data-a="title" value="${esc(s.title)}" placeholder="${s.live ? esc(s.orig.title) : '아직 완성 전'}" ${s.live ? '' : 'disabled'} title="게임 제목 고치기 (비우면 원래대로)"></span>
-      ${s.live ? '' : '<span class="tag">완성 전</span>'}
+      ${s.live ? '' : '<span class="tag">완성 전</span>'}${dup[nameKey(s.name)] > 1 ? `<span class="tag" title="이름이 같아서 인증서 한 장에 같이 들어가요">🎮 ${dup[nameKey(s.name)]}개 묶음</span>` : ''}
       <button class="x" data-a="off" title="이 학생을 인증서 명단에서 빼요">빼기</button></div>`;
     };
     $('#cList').innerHTML = all.filter(s => !cst.off[s.k]).map(row).join('') || '<p class="muted">현황판에 학생이 아직 없어요.</p>';
@@ -435,15 +473,16 @@ function certRefresh(force) {
   certCount(); certPreview();
 }
 function certCount() {
-  const n = certStudents().filter(picked).length;
+  const n = certPeople(certStudents().filter(s => s.live && !cst.off[s.k])).filter(personPicked).length;
   $('#cN').textContent = n; $('#cPrint').disabled = !n;
 }
 function certPreview() {
   const all = certStudents(), group = all.filter(s => s.live && !cst.off[s.k]);
-  let me = group.find(s => s.k === cPrev) || group.find(picked) || group[0];
-  document.querySelectorAll('#cList .cr').forEach(el => el.classList.toggle('sel', !!me && el.dataset.k === me.k));
+  const people = certPeople(group), has = (p, k) => p.games.some(x => x.k === k);
+  let me = people.find(p => has(p, cPrev)) || people.find(personPicked) || people[0];
+  document.querySelectorAll('#cList .cr').forEach(el => el.classList.toggle('sel', !!me && has(me, el.dataset.k)));
   if (!me) { $('#cvIn').innerHTML = ''; $('#cvCap').textContent = '완성된 게임이 생기면 여기에 미리보기가 나와요'; return; }
-  $('#cvCap').textContent = `미리보기 · ${+me.id}번 ${me.name}${picked(me) ? '' : ' (인쇄 안 함)'}`;
+  $('#cvCap').textContent = `미리보기 · ${+me.id}번 ${me.name}${me.games.length > 1 ? ` · 게임 ${me.games.length}개` : ''}${personPicked(me) ? '' : ' (인쇄 안 함)'}`;
   $('#cvIn').innerHTML = certPage(me, group, 'pv');
   certScale();
 }
@@ -490,7 +529,7 @@ $('#cert').addEventListener('change', e => {      // 비운 칸은 원래 이름
   const a = e.target.dataset.a; if ((a === 'name' || a === 'title') && !e.target.value.trim()) certRefresh(true);
 });
 $('#cPrint').onclick = async () => {
-  const group = certStudents().filter(s => s.live && !cst.off[s.k]), who = group.filter(picked);
+  const group = certStudents().filter(s => s.live && !cst.off[s.k]), who = certPeople(group).filter(personPicked);
   if (!who.length) return;
   $('#print').innerHTML = who.map((s, i) => certPage(s, group, 'p' + i)).join('');
   try { await Promise.all(['CzBlack', 'CzBold', 'CzText', 'CzGame', 'CzGameM'].map(f => document.fonts.load('10px ' + f, '가A'))); await document.fonts.ready; } catch (e) {}

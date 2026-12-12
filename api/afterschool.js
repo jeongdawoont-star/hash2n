@@ -38,15 +38,25 @@ const skey = (num) => 's' + String(num).padStart(2, '0');
 const ONE_COHORT = '1차';                // 차수 상관없이 모든 제출을 1차 현황판 하나로 모은다
 const isSample = (v) => /샘플|예시/.test((v && v.name) || '');
 
-// 번호는 학생이 쓴 값과 상관없이 선착순으로 준다. 같은 반에 같은 이름이 있으면 그 번호, 없으면 샘플을 뺀 다음 번호.
-// 동시에 여러 명이 내도 겹치지 않게 현황판 문서로 트랜잭션을 건다.
-async function assignNum(cohort, name) {
+const norm = (s) => String(s || '').replace(/[\s「」『』"'()·.,!?~-]/g, '').toLowerCase();
+
+// 번호는 학생이 쓴 값과 상관없이 선착순으로 준다(샘플은 셈에서 뺌). 동시에 여러 명이 내도 겹치지 않게 현황판 문서로 트랜잭션을 건다.
+// - 기획서: 늘 새 번호. 같은 학생이 또 내면 덮어쓰지 않고 그 학생의 두 번째 게임이 된다(인증서에서 이름으로 묶음).
+//           단 카드만 내고 게임이 없는 번호가 있으면 그 번호를 쓴다.
+// - 카드: 같은 이름의 게임 중 「고칠 게임」 이름과 맞는 것, 없으면 가장 최근(번호 큰) 게임. 처음 보는 이름이면 새 번호.
+async function assignNum(cohort, name, kind, target) {
   return db.runTransaction(async (tx) => {
     const ref = boardRef(cohort);
     const d = await tx.get(ref);
     const real = Object.entries((d.exists && d.data().students) || {}).filter(([, v]) => !isSample(v));
-    const same = real.find(([, v]) => v.name === name);
-    if (same) return same[0].slice(1);
+    const mine = real.filter(([, v]) => v.name === name).sort(([a], [c]) => a.localeCompare(c));
+    if (kind === 'card' && mine.length) {
+      const t = norm(target), titled = mine.filter(([, v]) => norm(v.title));
+      const hit = t && (titled.find(([, v]) => norm(v.title) === t) || titled.find(([, v]) => norm(v.title).includes(t) || t.includes(norm(v.title))));
+      return (hit || mine[mine.length - 1])[0].slice(1);
+    }
+    const empty = kind === 'plan' && mine.find(([, v]) => !v.plan && !v.live);
+    if (empty) return empty[0].slice(1);
     const n = real.reduce((m, [k]) => Math.max(m, Number(k.slice(1)) || 0), 0) + 1;
     const sid = String(n).padStart(2, '0');
     tx.set(ref, { students: { [skey(sid)]: { name, stage: '접수', stageAt: Date.now() } }, updated: Date.now() }, { merge: true });
@@ -101,7 +111,7 @@ export default async function handler(req, res) {
       const ref = db.collection(SUBS).doc(token);
       const old = await ref.get();                       // 같은 제출을 다시 누름 → 처음 받은 번호 그대로
       if (old.exists) return res.json({ ok: true, id: token, num: old.data().num, again: true });
-      const num = await assignNum(cohort, name);
+      const num = await assignNum(cohort, name, kind, answers['고칠 게임']);
       try {
         await ref.create({ cohort, cohortInput, num, numInput, name, kind, answers, nphotos, ready: nphotos === 0,
           photos: [], done: false, created: FieldValue.serverTimestamp() });
