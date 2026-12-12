@@ -33,6 +33,7 @@
    - 이기는 법: 보스 물리치기 / 지는 법: HP(100)이 0이 되면 끝
    - v2: 죽을 때까지 단계가 끝없이 이어지고 점점 어려워짐 · 5분마다 보스 · 결정화 늑대/강화된 결정화 늑대 · 필살 베기
    - v3: 적 체력 크게 늘림(검이 셀수록 적도 튼튼) · 보스 체력 늘림 · 새 적 「결정 골렘」(결정 껍질을 먼저 깨야 해요)
+   - v4: 100강까지 강화 · 성공 확률은 +0에서 100%, 한 번 강화할 때마다 1%씩 줄어요 · 새 검 9개(20~100강, 50강부터 보석 큰 검) · 10강마다 🔒 안전 단계
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -41,8 +42,10 @@ const DIFF = 0.7;                 // 쉬움
 const START_GEMS = 8;             // 처음 광물
 const GACHA_COST = 5;             // 용광로 뽑기 값
 const BOSS_HP = 300;               // v3: 140 → 300 (너무 쉽게 죽어서)
-const enhCost = (lv) => 2 + lv;   // 강화 값
-const enhChance = (lv) => J.clamp(0.95 - lv * 0.065 + G.chance, 0.2, 0.95);
+const MAX_LV = 100;                // v4: 100강까지!
+const enhCost = (lv) => lv < 20 ? 2 + lv : 22 + Math.floor((lv - 20) * 0.5);   // 강화 값 (20강부터는 천천히 올라요)
+const enhChance = (lv) => J.clamp(1 - lv * 0.01 + G.chance, 0.01, 1);          // v4: 한 번 강화할 때마다 1%씩 줄어요 (+0 → 100%, +99 → 1%)
+const safeLv = (lv) => Math.floor(lv / 10) * 10;                                 // v4: 10강마다 🔒 안전 단계 (그 밑으로는 안 떨어져요)
 
 /* ---------------- 저장 (최고 기록·해금) ---------------- */
 const SAVE_KEY = 'swordUp_save_v1', SET_KEY = 'swordUp_set_v1';
@@ -98,6 +101,9 @@ const BOSS = [
   'kcckbbbbbbbbkcck', 'kCckbcbbbbcbkcCk', '.kkkbbbbbbbbkkk.', '...kbbbbbbbbk...', '...kdk....kdk...', '...kkk....kkk...'];
 const SWORD = ['...kk...', '..kLLk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kLBk..',
   'kkkkkkkk', 'kyyyyyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kyyk..', '...kk...'];
+// v4: 50강부터 넓은 칼날 + 보석 박힌 큰 검 (o = 보석 색, y = 날개 손잡이 색)
+const SWORD2 = ['...kk...', '..kLLk..', '.kLLBBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '.kLooBk.', '.kLooBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '..kLBk..',
+  'kyykkyyk', 'kyyooyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kook..', '...kk...'];
 const HAMMER = ['kkkkkkkk', 'kgllllgk', 'kddddddk', 'kkkkkkkk', '...kk...', '...nk...', '...nk...', '...nk...', '...nk...', '...nk...', '...kk...'];
 const ICON = {
   gem: ['..kkkk..', '.kCCcck.', 'kCCcccck', 'kkkkkkkk', '.kcccbk.', '..kcbk..', '...kk...'],
@@ -118,6 +124,16 @@ const TIERS = [
   { min: 8, name: '보랏빛 마검', B: '#a855f7', L: '#f3e8ff', glow: 'rgba(168,85,247,.55)' },
   { min: 11, name: '불꽃 검', B: '#ef4444', L: '#fecaca', glow: 'rgba(239,68,68,.55)' },
   { min: 14, name: '전설의 황금 검', B: '#f59e0b', L: '#fef08a', glow: 'rgba(250,204,21,.7)' },
+  // v4: 100강까지 새 검들
+  { min: 20, name: '얼음 수정 검', B: '#06b6d4', L: '#ecfeff', glow: 'rgba(6,182,212,.6)' },
+  { min: 30, name: '번개 검', B: '#eab308', L: '#ffffff', glow: 'rgba(234,179,8,.6)' },
+  { min: 40, name: '숲의 정령 검', B: '#16a34a', L: '#bbf7d0', glow: 'rgba(22,163,74,.55)' },
+  { min: 50, name: '용의 검', B: '#b91c1c', L: '#fca5a5', glow: 'rgba(185,28,28,.6)', o: '#facc15', y: '#78350f', big: 1 },
+  { min: 60, name: '어둠의 마검', B: '#312e81', L: '#a5b4fc', glow: 'rgba(67,56,202,.6)', o: '#e879f9', y: '#1e1b4b', big: 1 },
+  { min: 70, name: '별빛 검', B: '#0ea5e9', L: '#fef9c3', glow: 'rgba(14,165,233,.6)', o: '#fde047', y: '#e2e8f0', big: 1 },
+  { min: 80, name: '무지개 검', B: '#ec4899', L: '#a7f3d0', glow: 'rgba(236,72,153,.6)', o: '#38bdf8', y: '#facc15', big: 1 },
+  { min: 90, name: '우주 검', B: '#1e293b', L: '#c4b5fd', glow: 'rgba(124,58,237,.7)', o: '#22d3ee', y: '#7c3aed', big: 1 },
+  { min: 100, name: '신의 검', B: '#f59e0b', L: '#ffffff', glow: 'rgba(253,224,71,.85)', o: '#ef4444', y: '#fde047', big: 1 },
 ];
 const tierOf = (lv) => { let t = 0; TIERS.forEach((x, i) => { if (lv >= x.min) t = i; }); return t; };
 
@@ -147,8 +163,10 @@ function tool(key, map, pal, hx, hy, s, rot, gx, gy) {
   ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(hx, hy); ctx.rotate(rot);
   ctx.drawImage(c, -gx * s, -gy * s, c.width * s, c.height * s); ctx.restore();
 }
-const swordPal = (lv, fire) => { const t = TIERS[tierOf(lv)]; return fire ? palWith({ B: '#f97316', L: '#fde047' }) : palWith({ B: t.B, L: t.L }); };
-const swordKey = (lv, fire) => 'sword' + (fire ? 'F' : tierOf(lv));
+const swordPal = (lv, fire) => { const t = TIERS[tierOf(lv)]; const p = palWith({ B: t.B, L: t.L }); if (t.o) p.o = t.o; if (t.y) p.y = t.y;
+  if (fire) { p.B = '#f97316'; p.L = '#fde047'; } return p; };
+const swordMap = (lv) => TIERS[tierOf(lv)].big ? SWORD2 : SWORD;
+const swordKey = (lv, fire) => 'sword' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' : '') : tierOf(lv));
 const icon = (k, x, y, s) => spr('ic_' + k, ICON[k], PAL, x, y, s, { ay: 0.5 });
 
 /* ---------------- 그리기 도우미 ---------------- */
@@ -265,6 +283,7 @@ function clang(x, y) {
 function doEnhance() {
   if (G.anim || G.settings) return;
   const cost = enhCost(G.lv), L = forgeL();
+  if (G.lv >= MAX_LV) { J.pop(L.ax, L.fy - 120 * L.u, '벌써 최강 100강이에요!', { size: 22, color: '#f59e0b', life: 1.3 }); J.sfx.chord([1047, 1319, 1568], 0.05, 0.3, 'triangle', 0.05); J.sparkle(L.ax, L.fy - 70 * L.u, '#fde047'); return; }
   if (G.minerals < cost) { noGem(L.ax, L.fy - 60); return; }
   G.minerals -= cost; G.anim = { type: 'enh', t: 0, hits: 0 }; G.didEnh = true; J.sfx.click();
 }
@@ -272,7 +291,7 @@ function noGem(x, y) { J.pop(x, y, '광물이 모자라요! 출격해서 모아�
 function resolveEnhance() {
   const L = forgeL(), x = L.ax, y = L.fy - 60 * L.u;
   let ch = enhChance(G.lv); const luck = G.items.luck > 0;
-  if (luck) { G.items.luck--; ch = Math.min(0.98, ch + 0.2); }
+  if (luck) { G.items.luck--; ch = Math.min(1, ch + 0.2); }
   if (Math.random() < ch) {
     const oldT = tierOf(G.lv); G.lv++;
     J.sfx.chord([523, 659, 784, 1047], 0.07, 0.45, 'square', 0.07);          // 따란!
@@ -281,18 +300,32 @@ function resolveEnhance() {
     burst(x, y, { n: 30, color: ['#facc15', '#fff', TIERS[tierOf(G.lv)].B], speed: 300, shape: 'star', size: 6, life: 0.8 });
     J.pop(x, y - 40, `따란! +${G.lv} 성공!`, { size: 30, color: '#f59e0b', life: 1.3 });
     J.addScore(10 * G.lv, x, y - 4, { noCombo: true });
-    if (tierOf(G.lv) > oldT) { banner(TIERS[tierOf(G.lv)].name + ' 완성!', '검 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B); J.confetti(); }
+    if (G.lv >= MAX_LV) {          // v4: 100강 달성!
+      banner('100강! 신의 검 완성!', '최강의 대장장이가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.6);
+      J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.07); J.sfx.chord([1047, 1568, 2093], 0.08, 1.2, 'triangle', 0.05, 0.45);
+      for (let i = 0; i < 6; i++) burst(x + J.rand(-80, 80), y + J.rand(-60, 30), { n: 24, color: ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#fff'], speed: 380, shape: 'star', size: 7, life: 1.1 });
+      J.addScore(5000, x, y - 30, { noCombo: true });
+    } else if (tierOf(G.lv) > oldT) { banner(TIERS[tierOf(G.lv)].name + ' 완성!', '검 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B); J.confetti(); }
+    if (G.lv % 10 === 0 && G.lv < MAX_LV) {          // v4: 🔒 안전 단계
+      J.pop(x, y - 80, `🔒 +${G.lv} 안전 단계!`, { size: 22, color: '#2563eb', life: 1.6 });
+      J.sfx.chord([784, 988, 1175], 0.06, 0.35, 'triangle', 0.05, 0.3);
+      burst(x, y, { n: 22, color: ['#60a5fa', '#dbeafe', '#fff'], speed: 220, shape: 'star', size: 5, life: 0.9 });
+    }
     G.maxLvRun = Math.max(G.maxLvRun, G.lv);
     if (G.lv > SAVE.maxLv) { SAVE.maxLv = G.lv; saveAll(); }
   } else if (G.items.shield > 0) {
     G.items.shield--;
     J.sfx.tone(600, 0.15, 'square', 0.06, 900); burst(x, y, { n: 20, color: ['#60a5fa', '#fff'], speed: 200, size: 5 });
     J.pop(x, y - 40, '실패! 보호 부적이 지켜 줬어요', { size: 19, color: '#2563eb', life: 1.4 });
+  } else if (G.lv % 10 === 0 && G.lv >= 10) {          // v4: 안전 단계에서는 안 떨어져요
+    J.sfx.tone(700, 0.15, 'triangle', 0.06, 900); burst(x, y, { n: 18, color: ['#60a5fa', '#fff'], speed: 200, size: 5 }); shk(0.2);
+    J.pop(x, y - 40, `실패! 🔒 +${G.lv} 안전 단계라 그대로예요`, { size: 18, color: '#2563eb', life: 1.4 });
   } else if (G.lv >= 3 && Math.random() < 0.25) {
-    G.lv = 0; J.sfx.tone(330, 0.6, 'sawtooth', 0.08, 70); J.sfx.noise(0.3, 0.1, 600);
+    const to = safeLv(G.lv);
+    G.lv = to; J.sfx.tone(330, 0.6, 'sawtooth', 0.08, 70); J.sfx.noise(0.3, 0.1, 600);
     J.flash('hurt', 0.8); shk(0.8); J.hitstop(0.12);
     burst(x, y, { n: 34, color: ['#9ca3af', '#4b5563', '#fff', '#111'], speed: 330, gravity: 600, size: 6, life: 0.9 });
-    J.pop(x, y - 40, '와장창! 처음(+0)으로…', { size: 26, color: '#ef4444', life: 1.5 });
+    J.pop(x, y - 40, to ? `와장창! 🔒 +${to}로…` : '와장창! 처음(+0)으로…',{ size: 26, color: '#ef4444', life: 1.5 });
   } else {
     G.lv = Math.max(0, G.lv - 1); J.sfx.tone(260, 0.3, 'square', 0.07, 120); shk(0.4); J.flash('hurt', 0.4);
     burst(x, y, { n: 14, color: ['#9ca3af', '#111'], speed: 180, gravity: 400 });
@@ -595,7 +628,7 @@ function drawStick(ctx, x, fy, s, armA, toolKind, walk, lv, fire) {
   if (toolKind === 'hammer') tool('hammer', HAMMER, PAL, hx, hy, s * 0.9, armA + Math.PI / 2, 4, 8);
   else if (toolKind === 'sword') {
     if (fire) J.glow(hx + Math.cos(armA) * 10 * s, hy + Math.sin(armA) * 10 * s, 14 * s, 'rgba(249,115,22,.5)');
-    tool(swordKey(lv, fire), SWORD, swordPal(lv, fire), hx, hy, s * 0.8, armA + Math.PI / 2, 4, 16.5);
+    tool(swordKey(lv, fire), swordMap(lv),swordPal(lv, fire), hx, hy, s * 0.8, armA + Math.PI / 2, 4, 16.5);
   }
 }
 function drawForgeScene(ctx, L, o) {
@@ -619,9 +652,16 @@ function drawForgeScene(ctx, L, o) {
   drawAnvil(ctx, L.ax, fy, u);
   // 모루 위 검
   const lv = o.lv, t = TIERS[tierOf(lv)], bob = Math.sin(J.t * 2.4) * 3, sy2 = fy - 62 * u + bob;
-  J.glow(L.ax, sy2, (30 + lv * 4) * u, t.glow);
-  spr(swordKey(lv), SWORD, swordPal(lv), L.ax, sy2, 3.2 * u, { ay: 0.5, rot: Math.PI / 2 });
-  if (lv >= 8 && SET.hq && Math.random() < 0.2) J.sparkle(L.ax + J.rand(-30, 30) * u, sy2 + J.rand(-8, 8), t.L);
+  J.glow(L.ax, sy2, (30 + Math.min(lv, 25) * 4) * u, t.glow);
+  if (lv >= 50) {          // v4: 50강부터 검 둘레를 도는 빛 구슬 (10강마다 1개씩 늘어요)
+    const n = Math.floor(lv / 10) - 3;
+    for (let i = 0; i < n; i++) { const a = J.t * 1.6 + i * Math.PI * 2 / n, ox = Math.cos(a) * 62 * u, oy = Math.sin(a) * 22 * u;
+      ctx.fillStyle = '#111'; ctx.fillRect(L.ax + ox - 5, sy2 + oy - 5, 10, 10);
+      ctx.fillStyle = lv >= 100 ? `hsl(${(J.t * 120 + i * 60) % 360},90%,60%)` : (t.o || t.L); ctx.fillRect(L.ax + ox - 3, sy2 + oy - 3, 6, 6); }
+  }
+  if (lv >= MAX_LV) J.glow(L.ax, sy2, 120 * u, `hsla(${(J.t * 90) % 360},90%,65%,.45)`);
+  spr(swordKey(lv), swordMap(lv), swordPal(lv), L.ax, sy2, 3.2 * u, { ay: 0.5, rot: Math.PI / 2 });
+  if (lv >= 8 && SET.hq && Math.random() < (lv >= 50 ? 0.45 : 0.2)) J.sparkle(L.ax + J.rand(-30, 30) * u, sy2 + J.rand(-8, 8), t.L);
   tx('+' + lv, L.ax, sy2 - 38 * u, 30 * u, '#fff', 'center', { stroke: '#111', sw: 6 });
   // 대장장이 졸라맨
   drawStick(ctx, L.sx, fy, 4.4 * u, o.arm, 'hammer', false);
@@ -641,7 +681,7 @@ function drawHud(ctx) {
   tx(`${Math.ceil(G.hp)}/${G.maxHp}`, 48 + bw + 8, y + 16, 12, '#111', 'left');
   icon('gem', W - 90, y + 16, 2.4); tx('' + G.minerals, W - 74, y + 16, 16, '#0e7490', 'left');
   const t = TIERS[tierOf(G.lv)];
-  spr(swordKey(G.lv), SWORD, swordPal(G.lv), 26, y + 40, 1, { ay: 0.5, rot: Math.PI / 2 });
+  spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), 26, y + 40, 1, { ay: 0.5, rot: Math.PI / 2 });
   tx(`+${G.lv} ${t.name}`, 42, y + 39, 13, '#111', 'left');
   tx(`${G.stage}단계`, W - 20, y + 39, 13, '#475569', 'right');
   if (G.scene === 'battle' && !G.boss) {          // 보스까지 남은 시간
@@ -663,16 +703,22 @@ function drawForge(ctx) {
   if (G.items.luck > 0) { icon('luck', L.ax - 50 * u, L.fy - 100 * u + Math.sin(J.t * 3) * 3, 2.4 * u); }
   if (G.items.shield > 0) { icon('shield', L.ax + 50 * u, L.fy - 100 * u + Math.cos(J.t * 3) * 3, 2.4 * u); }
   // 강화 정보
-  const ch = Math.round(Math.min(0.98, enhChance(G.lv) + (G.items.luck > 0 ? 0.2 : 0)) * 100);
-  tx(`성공 확률 ${ch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''}`, W / 2, L.info, 17, ch >= 70 ? '#15803d' : ch >= 45 ? '#b45309' : '#dc2626');
-  tx(G.lv >= 3 ? '실패하면 -1강, 가끔은 처음(+0)으로!' : '실패하면 -1강이 돼요', W / 2, L.info + 22, 13, '#475569');
+  const ch = Math.round(Math.min(1, enhChance(G.lv) + (G.items.luck > 0 ? 0.2 : 0)) * 100), sl = safeLv(G.lv);
+  if (G.lv >= MAX_LV) {
+    tx('👑 100강 최강 검이에요!', W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
+    tx('이제 몬스터를 마음껏 베어요', W / 2, L.info + 22, 13, '#475569');
+  } else {
+    tx(`성공 확률 ${ch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 100강`, W / 2, L.info, 17, ch >= 70 ? '#15803d' : ch >= 45 ? '#b45309' : '#dc2626');
+    tx(G.lv >= 10 && G.lv % 10 === 0 ? `🔒 안전 단계! 실패해도 +${G.lv} 그대로예요`
+      : G.lv >= 3 ? `실패하면 -1강, 가끔은 ${sl ? '🔒 +' + sl : '처음(+0)'}으로!` : '실패하면 -1강이 돼요', W / 2, L.info + 22, 13, '#475569');
+  }
   // 인벤토리
   const keys = Object.keys(G.items);
   keys.forEach((k, i) => { const p = flyTarget(k); pxBox(p.x - 24 * u, p.y - 20 * u, 48 * u, 40 * u, '#fff', 2);
     icon(k, p.x - 6 * u, p.y, 2.6 * u); tx('' + G.items[k], p.x + 14 * u, p.y + 8 * u, 13, G.items[k] ? '#111' : '#9ca3af'); });
   // 버튼
   const busy = !!a, cost = enhCost(G.lv);
-  btn(W * 0.05, L.r1, W * 0.56, L.bh, '🔨 강화하기', '#fde68a', doEnhance, { sub: `광물 ${cost}개`, off: busy || G.minerals < cost, size: 20 });
+  btn(W * 0.05, L.r1, W * 0.56, L.bh, G.lv >= MAX_LV ? '👑 최강!' : '🔨 강화하기', '#fde68a', doEnhance, { sub: G.lv >= MAX_LV ? '100강 달성' : `광물 ${cost}개`, off: busy || G.minerals < cost || G.lv >= MAX_LV, size: 20 });
   btn(W * 0.65, L.r1, W * 0.3, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST });
   btn(W * 0.05, L.r2, W * 0.42, L.bh, '⚔ 출격', '#111', sortie, { col: '#fff', sub: STAGES[G.stage].boss ? '보스에게!' : `${G.stage}단계로`, off: busy, size: 22 });
   btn(W * 0.79, L.r2, W * 0.16, L.bh, '⚙', '#fff', () => { G.settings = true; J.sfx.click(); }, { size: 24, off: busy });
@@ -771,7 +817,7 @@ function drawBattle(ctx) {
     if (full) J.glow(x + bw / 2, y + bh / 2, 46 + Math.sin(J.t * 8) * 6, 'rgba(250,204,21,.55)');
     btn(x, y, bw, bh, '', full ? '#fef08a' : '#f3f4f6', doSpecial, { off: !full });
     ctx.fillStyle = full ? '#facc15' : '#bfdbfe'; const fh = (bh - 10) * G.power / 100; ctx.fillRect(x + 5, y + bh - 5 - fh, 6, fh);
-    spr(swordKey(G.lv), SWORD, swordPal(G.lv), x + bw / 2 + 4, y + bh / 2 - 4, 1.5, { ay: 0.5, rot: 0.785, alpha: full ? 1 : 0.45 });
+    spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x + bw / 2 + 4, y + bh / 2 - 4, 1.5, { ay: 0.5, rot: 0.785, alpha: full ? 1 : 0.45 });
     tx(full ? '필살!' : Math.floor(G.power) + '%', x + bw / 2 + 4, y + bh - 10, 12, full ? '#b45309' : '#64748b');
     tx('Q', x + bw - 8, y + 9, 11, '#94a3b8'); }
   // 위험 경고
@@ -989,7 +1035,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검을 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 결정화 대왕이 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v3 업데이트: 적과 보스가 훨씬 튼튼해졌어요 · 새 적 결정 골렘 등장!',
+  update_note: 'v4 업데이트: 100강까지 강화! 확률은 1%씩 줄어요 · 새 검 9개 · 10강마다 안전 단계',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {

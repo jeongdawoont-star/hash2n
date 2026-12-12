@@ -38,7 +38,9 @@ import * as THREE from 'three';
 /* ================= 학생 맞춤 영역 (06번 황성윤 「Run」) =================
    기획서: 3D · 달리기 · 탑을 올라가며 좀비와 장애물을 피해 꼭대기 의자까지!
    주인공 노란 옷 소년 · 좀비 초록 · 방망이 갈색 · 배경 검은색 · 주로 빨강
-   v2 카드: "너무 어려워요" → 목숨 3개·좀비 느리게·하트 아이템 / 새 적: 탑 벽을 타고 쫓아오는 왕문어 */
+   v2 카드: "너무 어려워요" → 목숨 3개·좀비 느리게·하트 아이템 / 새 적: 탑 벽을 타고 쫓아오는 왕문어
+   v3 카드: "좀비가 보이게 해주세요" → 카메라를 탑 바깥·위로 빼서 더 멀리 보이게 · 좀비 몸 밝게 + 발밑 초록 빛
+            · 머리 위 경고 표시(탑 뒤에 있어도 보여요) · 오른쪽 좀비 레이더 · 가까워지면 "크르릉" 소리 */
 const C = {
   hero: 0xfacc15, zombie: 0x4ade80, bat: 0x8b5a2b, red: 0xef4444,
   runSpeed: 10,        // 달리는 속도 (v2: 11 → 10)
@@ -88,6 +90,8 @@ const SFX = {
   splat() { J.sfx.noise(0.25, 0.18, 450); J.sfx.tone(300, 0.22, 'triangle', 0.07, 90); },
   squeal() { J.sfx.tone(800, 0.18, 'square', 0.05, 1300); J.sfx.tone(1000, 0.2, 'square', 0.04, 600, 0.12); },
   heart() { J.sfx.chord([659, 880, 1175], 0.06, 0.3, 'square', 0.06); },
+  // v3 좀비가 다가올 때 "크르릉"
+  growl() { J.sfx.tone(120, 0.32, 'sawtooth', 0.05, 75); J.sfx.tone(180, 0.22, 'square', 0.025, 110, 0.06); },
 };
 J.sfx.lose = SFX.loser;   // 게임 끝 소리를 "루저~" 로 바꿔요
 
@@ -100,7 +104,7 @@ function paintSky(a, b) {
   gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); skyTex.needsUpdate = true;
 }
 scene.background = skyTex;
-scene.fog = new THREE.Fog(0x14081f, 16, 58);
+scene.fog = new THREE.Fog(0x14081f, 24, 80);   // v3: 안개를 멀리 밀어서 좀비가 더 잘 보여요
 const camera = new THREE.PerspectiveCamera(64, 1, 0.1, 220);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -117,9 +121,11 @@ const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color:
 const M = {
   skin: mat(0xffd7a8), hoodie: mat(C.hero, { emissive: 0x3a2a00 }), pants: mat(0x1e3a8a), shoe: mat(0xdc2626), hair: mat(0x3b2412),
   dark: mat(0x111111), redStripe: mat(C.red, { emissive: 0x550000 }),
-  zSkin: mat(C.zombie, { emissive: 0x0a2a10 }), zSkin2: mat(0x84cc16, { emissive: 0x1a2a05 }),
-  zShirt: mat(0x475569), zShirt2: mat(0x7c2d12), zShirt3: mat(0x581c87), zPants: mat(0x3f2a1d), zHair: mat(0x1c1917),
-  zEye: new THREE.MeshBasicMaterial({ color: 0xff2222 }),
+  // v3: 좀비 몸이 어둠 속에서도 보이게 스스로 빛나요
+  zSkin: mat(C.zombie, { emissive: 0x1f7a32 }), zSkin2: mat(0x84cc16, { emissive: 0x3f6a0a }),
+  zShirt: mat(0x64748b, { emissive: 0x1e293b }), zShirt2: mat(0xc2410c, { emissive: 0x4a1a05 }), zShirt3: mat(0x7e22ce, { emissive: 0x2e0a50 }),
+  zPants: mat(0x5b3a26, { emissive: 0x1a0f08 }), zHair: mat(0x1c1917),
+  zEye: new THREE.MeshBasicMaterial({ color: 0xff4040 }),
   bat: mat(C.bat, { roughness: 0.5 }), batGrip: mat(0x1f1209),
   gold: mat(0xfbbf24, { metalness: 0.6, roughness: 0.3, emissive: 0x5a3a00 }),
   stone: mat(0x3b3340, { roughness: 0.95 }), rail: mat(C.red, { emissive: 0x660000, roughness: 0.4 }),
@@ -258,6 +264,29 @@ function buildZombie(o = {}) {
   R.armL.rotation.x = R.armR.rotation.x = -1.45;
   g.add(R.armL, R.armR, R.legL, R.legR);
   R.head = head; g.userData = R; return g;
+}
+// v3: 좀비 머리 위 경고 표시 (캔버스로 그린 좀비 얼굴 + 아래 화살표, 탑 뒤에 있어도 보여요)
+const ZMK_TEX = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(64, 54, 46, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 7; g.strokeStyle = '#ef4444'; g.stroke();
+  g.fillStyle = '#ef4444'; g.beginPath(); g.moveTo(46, 98); g.lineTo(82, 98); g.lineTo(64, 124); g.closePath(); g.fill();
+  g.fillStyle = '#4ade80'; g.fillRect(36, 28, 56, 52);                     // 얼굴
+  g.fillStyle = '#166534'; g.fillRect(36, 28, 56, 8); g.fillRect(40, 20, 22, 10); // 머리카락
+  g.fillStyle = '#ff2222'; g.fillRect(44, 44, 13, 9); g.fillRect(71, 44, 13, 9);  // 빨간 눈
+  g.fillStyle = '#fff'; g.fillRect(47, 46, 4, 3); g.fillRect(74, 46, 4, 3);
+  g.fillStyle = '#111'; g.fillRect(46, 64, 36, 8);                          // 입
+  g.fillStyle = '#fff'; g.fillRect(52, 64, 6, 5); g.fillRect(68, 64, 6, 5);
+  g.strokeStyle = '#14532d'; g.lineWidth = 3; g.strokeRect(36, 28, 56, 52);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const ZMK_MAT = new THREE.SpriteMaterial({ map: ZMK_TEX, depthTest: false, depthWrite: false, transparent: true, fog: false });
+const ZRING_MAT = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const ZRING_GEO = new THREE.RingGeometry(0.45, 0.75, 24);
+function addZombieMarks(mesh) {
+  const mk = new THREE.Sprite(ZMK_MAT); mk.position.y = 2.75; mk.scale.set(0.95, 0.95, 1); mk.renderOrder = 20; mk.visible = false; mesh.add(mk);
+  const rg = new THREE.Mesh(ZRING_GEO, ZRING_MAT); rg.rotation.x = -Math.PI / 2; rg.position.y = 0.04; rg.scale.setScalar(1.3); mesh.add(rg);
+  return { mk, rg };
 }
 function buildBatModel() {
   const g = new THREE.Group();
@@ -444,6 +473,7 @@ let cards = null, cardSel = 0, cardT = 0;
 let oct = null, octDone = {}, octWins = 0, inkT = 0, inkBlobs = [], curSpd = C.runSpeed;   // v2 왕문어
 const camBase = new THREE.Vector3(), lookBase = new THREE.Vector3(), camT = new THREE.Vector3(), lookT = new THREE.Vector3();
 let camSnap = true;
+let growlT = -9, radarBlip = 0;   // v3 좀비 레이더
 const $id = (k) => document.getElementById(k) || { classList: { remove() {}, add() {} }, set innerHTML(v) {} };
 const lanes = [-1.3, 0, 1.3];
 const ENEMY = { walk: 1, zig: 1, hop: 1, barrel: 1, spike: 1, shock: 1, tent: 1 };
@@ -466,6 +496,7 @@ function addObj(type, s, l, ex = {}) {
   else if (type === 'tent') { mesh = buildTentArm(); o.chase = true; o.h = 0.75; o.r = 0.7; o.ds = 1.9; o.off = 1.8; o.tt = 0; o.active = false; }
   else if (type === 'ink') { mesh = buildInk(); o.h = 0.3; o.r = 0.8; o.ds = 0.75; }
   else { mesh = buildItem(type); o.item = true; o.y = 0.9; o.h = 1.4; o.r = 0.95; o.ds = 1.0; }
+  if (ZOMBIE[type]) Object.assign(o, addZombieMarks(mesh));   // v3: 머리 위 표시 + 발밑 빛
   Object.assign(o, ex); o.mesh = mesh; scene.add(mesh); objs.push(o); placeObj(o); return o;
 }
 function placeObj(o) { pathPos(o.s, o.lx, o.y, o.mesh.position); o.mesh.rotation.y = heading(o.s) + (o.chase ? 0 : Math.PI); }
@@ -496,6 +527,7 @@ function knock(o) {
     J.burst(p.x, p.y, { n: 16, color: ['#e879f9', '#fbcfe8', '#fff'] }); J.shake(0.3);
     J.addScore(20, p.x, p.y); return;
   }
+  if (o.mk) { o.mk.visible = false; o.rg.visible = false; }
   const th = o.s / C.Rc, N = new THREE.Vector3(Math.cos(th), 0, Math.sin(th)), T = new THREE.Vector3(-Math.sin(th), 0, Math.cos(th));
   o.fly = { t: 0, v: N.multiplyScalar(J.rand(7, 11)).addScaledVector(T, J.rand(3, 7)).add(tmpV.set(0, J.rand(8, 12), 0)), spin: J.rand(8, 14) * (Math.random() < 0.5 ? -1 : 1) };
   const p = toScreen(o.mesh.position);
@@ -935,6 +967,32 @@ function drawInk(ctx) {
   }
   ctx.restore();
 }
+// v3: 오른쪽 위 좀비 레이더 — 탑 뒤에 숨은 좀비도 어느 칸에서 오는지 보여요
+function drawRadar(ctx) {
+  if (phase === 'card' || phase === 'sit') return;
+  const w = 62, h = 150, x0 = J.W - w - 10, y0 = 96, y1 = y0 + h, RANGE = 46;
+  radarBlip = Math.max(0, radarBlip - (J.dt || 0.016));
+  J.roundRect(x0, y0 - 18, w, h + 30, 12, 'rgba(0,0,0,.6)', radarBlip > 0 ? '#86efac' : 'rgba(74,222,128,.55)');
+  ctx.fillStyle = '#86efac'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('좀비 레이더', x0 + w / 2, y0 - 8);
+  const colX = (l) => x0 + w / 2 + (l / 1.6) * (w / 2 - 10);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+  for (const l of lanes) { ctx.beginPath(); ctx.moveTo(colX(l), y0); ctx.lineTo(colX(l), y1); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(239,68,68,.18)'; ctx.fillRect(x0 + 3, y1 - h * 14 / RANGE, w - 6, h * 14 / RANGE);   // 가까운 구역
+  for (const o of objs) {
+    if (!ZOMBIE[o.type] || o.fly) continue;
+    const ahead = o.s - sp; if (ahead < 0 || ahead > RANGE) continue;
+    const zx = colX(o.lx), zy = y1 - ahead / RANGE * h, s = ahead < 14 ? 6 + Math.sin(J.t * 14) * 1.2 : 5;
+    ctx.fillStyle = o.type === 'zig' ? '#fb923c' : o.type === 'hop' ? '#a3e635' : '#4ade80';
+    ctx.fillRect(zx - s, zy - s, s * 2, s * 2);
+    ctx.fillStyle = '#ff2222'; ctx.fillRect(zx - s * 0.6, zy - s * 0.3, s * 0.45, s * 0.4); ctx.fillRect(zx + s * 0.15, zy - s * 0.3, s * 0.45, s * 0.4);
+    ctx.strokeStyle = '#052e16'; ctx.lineWidth = 1.5; ctx.strokeRect(zx - s, zy - s, s * 2, s * 2);
+  }
+  if (boss) { const bx = colX(boss.lx), by = y1 - Math.min(RANGE, boss.s - sp) / RANGE * h; ctx.fillStyle = '#a855f7'; ctx.fillRect(bx - 9, by - 9, 18, 18); ctx.fillStyle = '#fbbf24'; ctx.fillRect(bx - 9, by - 13, 18, 4); }
+  const px = colX(lx);   // 나 (노란 옷)
+  ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, y1 - 4); ctx.lineTo(px - 7, y1 + 7); ctx.lineTo(px + 7, y1 + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
 function keyCap(ctx, x, y, dir, on) {
   J.roundRect(x - 22, y - 22, 44, 44, 9, on ? '#ef4444' : 'rgba(15,23,42,.85)', '#fff');
   ctx.save(); ctx.translate(x, y); ctx.rotate(dir); ctx.fillStyle = '#fff';
@@ -1007,8 +1065,8 @@ J.start({
   id: 'run-06', title: 'Run', desc: '타워를 올라가며 장애물과 좀비를 피해 타워 끝까지 올라가요!',
   author: '06번 황성윤', lives: C.lives, stars: [600, 1400, 2400],
   sound: { sfx: 'retro', bgm: 'tense' },
-  howto: ['⬅️ ➡️ 방향키(또는 끌기)로 좀비를 피해요', '⬆️·스페이스(또는 톡)로 점프! 가시·통을 넘어요', '🏏 방망이를 2번 연속 먹으면 5초 무적!', '🐙 문어가 쫓아오면 방망이를 먹어 던져요!'],
-  update_note: 'v2 업데이트: 목숨 3개로 쉬워졌어요 · 왕문어가 쫓아와요!',
+  howto: ['⬅️ ➡️ 방향키(또는 끌기)로 좀비를 피해요', '⬆️·스페이스(또는 톡)로 점프! 가시·통을 넘어요', '🏏 방망이를 2번 연속 먹으면 5초 무적!', '🐙 문어가 쫓아오면 방망이를 먹어 던져요!', '📡 오른쪽 레이더로 좀비가 오는 칸을 봐요'],
+  update_note: 'v3 업데이트: 좀비가 잘 보여요! 머리 위 표시 · 좀비 레이더가 생겼어요',
   theme: { bg1: '#050505', bg2: '#3b0606', accent: '#ef4444' },
   init() {
     for (const p of projs) scene.remove(p.mesh); projs = []; pend = [];
@@ -1020,7 +1078,7 @@ J.start({
     $id('cards').classList.remove('show');
     sp = 0; lx = 0; py = 0; vy = 0; lean = 0; stage = 0; phase = 'run'; half = false; zMult = 1; spawnT = 1.2; distAcc = 0; playT = 0;
     invT = 0; slowT = 0; swingT = 0; ringT = 0; lastBat = -99; shield = false;
-    kills = 0; maxCombo = 0; won = false; statsDone = false; danger = 0; sitT = 0; deadT = 0;
+    kills = 0; maxCombo = 0; won = false; statsDone = false; danger = 0; sitT = 0; deadT = 0; growlT = -9; radarBlip = 0;
     up = { speed: 0, bat: 0, jump: 0, magnet: false };
     boy.rotation.set(0, 0, 0);
     B.crown.visible = localStorage.getItem(SAVE_CLEAR) === '1';
@@ -1088,6 +1146,20 @@ J.start({
       if (ZOMBIE[o.type]) animZombie(o, dt * slow);
       if (o.s + (o.off || 0) * 2 < sp - 8) { scene.remove(o.mesh); objs.splice(i, 1); continue; }
       const ahead = o.s + (o.off || 0) - sp;
+      if (o.mk) {   // v3: 앞에 있는 좀비는 머리 위 표시가 깜빡이고, 가까워지면 "크르릉"
+        o.mk.visible = ahead > 1.2 && ahead < 46;
+        const near = ahead < 14;
+        o.mk.scale.setScalar((near ? 1.15 : 0.95) * (1 + Math.sin(J.t * (near ? 14 : 6) + o.ph) * 0.12));
+        o.rg.scale.setScalar(1.3 + Math.sin(J.t * 8 + o.ph) * 0.15);
+        if (!o.seen && ahead < 16 && ahead > 0) {
+          o.seen = true;
+          if (playT - growlT > 0.9) {
+            growlT = playT; SFX.growl();
+            const p = toScreen(o.mesh.position, 3.2); radarBlip = 0.35;
+            J.pop(p.x, p.y, '좀비!', { size: 18, color: '#86efac', life: 0.6 });
+          }
+        }
+      }
       if (ENEMY[o.type] && ahead > 0 && ahead < 9 && Math.abs(o.lx - lx) < 0.95 && invT <= 0) danger = 1;
       const hitV = py < o.y + o.h && py + 1.7 > o.y;
       if (o.type === 'tent' && !o.active) continue;
@@ -1137,7 +1209,7 @@ J.start({
     ctx.clearRect(-50, -50, J.W + 100, J.H + 100);
     placeCamera();
     renderer.render(scene, camera);
-    if (J.state === 'play' || J.state === 'pause') { drawInk(ctx); drawHudExtra(ctx); drawGauge(ctx); drawBossBar(ctx); drawOctBar(ctx); drawTutorial(ctx); }
+    if (J.state === 'play' || J.state === 'pause') { drawInk(ctx); drawHudExtra(ctx); drawGauge(ctx); drawBossBar(ctx); drawOctBar(ctx); drawRadar(ctx); drawTutorial(ctx); }
     if (J.state === 'count') drawGauge(ctx);
     if (J.state === 'end' && !statsDone) fillStats();
   },
@@ -1149,7 +1221,8 @@ setupDemo();   // 시작 화면 뒤에서 소년이 좀비에게 쫓기며 달�
 function placeCamera() {
   if (J.state === 'title') { pathPos(sp + 5.5, -6.5, 2.6, camT); pathPos(sp - 1, 0.5, 1.2, lookT); }
   else if (phase === 'sit') { pathPos(sp + 5.5, -1.5, 2.6, camT); pathPos(sp, 0, 1.3, lookT); }
-  else { pathPos(sp - 6.5, lx * 0.4 - 1.2, 3.6 + py * 0.4, camT); pathPos(sp + 7, lx * 0.3, 1.2, lookT); }
+  // v3: 카메라를 탑 바깥쪽·위로 빼서 길 앞쪽(좀비가 오는 곳)이 더 멀리 보여요
+  else { pathPos(sp - 4.8, lx * 0.35 - 3.4, 4.6 + py * 0.4, camT); pathPos(sp + 9, lx * 0.3 + 0.4, 1.0, lookT); }
   const k = camSnap ? 1 : 1 - Math.exp(-(J.dt || 0.016) * 8);
   camBase.lerp(camT, k); lookBase.lerp(lookT, k); camSnap = false;
   const sh = J.fx.shake * J.fx.shake * 0.5;
