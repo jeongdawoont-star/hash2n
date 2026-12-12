@@ -54,6 +54,7 @@
    - v25: 화살 필살기는 궁수만, 검 필살기는 검사만(검 칸·활 칸 따로 장착, 칸마다 검/활 표시) · 검기가 부딪힌 적에게 진짜 피해(공격력×0.9, 치명타 ×1.5)
   - v26: 번개 구슬 약하게 — 피해 절반(공격력×3+10) · 8마리 → 5마리 · 보스 피해 2배 → 1배 · 기절 0.5초
    - v27: 유도 화살 · 화살 폭풍 잠금 — 뽑기·상자에서 안 나오고 강화·장착 불가, 칸에 쇠사슬+자물쇠 그림, 누르면 "철컥" 소리
+   - v28: 진행 상황 저장 — 검·활·갑옷·반지 강화, 광물, 아이템, 뽑기권, 필살기, 단계를 5초마다 자동 저장 · 다시 켜면 이어서 · 설정 「처음부터」로 지우기
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -81,6 +82,52 @@ const SAVE_KEY = 'swordUp_save_v1', SET_KEY = 'swordUp_set_v1';
 let SAVE = Object.assign({ maxLv: 0, clears: 0, plays: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
 let SET = Object.assign({ sound: true, fx: true, shake: true, hq: true }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
 const saveAll = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (e) {} };
+
+/* ---------------- v28: 진행 상황 저장 (검·활·갑옷·반지 강화, 광물, 아이템, 뽑기권, 필살기, 카드 능력, 단계) ----------------
+   - 5초마다 · 대장간에 돌아올 때 · 게임이 끝날 때 · 창을 닫을 때 저장돼요
+   - 다시 켜면 대장간에서 이어서 해요 (HP가 0이 되면 단계만 1단계로, 장비는 그대로)
+   - 설정 창 「처음부터」를 두 번 누르면 저장을 지워요 */
+const PROG_KEY = 'swordUp_prog_v1';
+const PROG_NUM = ['lvS', 'lvB', 'minerals', 'armorLv', 'ringLv', 'atk', 'chance', 'splash', 'crit', 'maxHp', 'maxLvRun'];
+const PROG_OBJ = ['items', 'tk', 'sk'], PROG_STR = ['gear', 'skEqS', 'skEqB'], PROG_FLAG = ['didEnh', 'didBattle', 'didGear', 'didShop', 'didSk'];
+let PROG = (() => { try { return JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); } catch (e) { return null; } })();
+function saveProg(opt = {}) {
+  if (!G) return;
+  const p = { stage: opt.stage || G.stage, t: Date.now() };
+  PROG_NUM.concat(PROG_OBJ, PROG_STR, PROG_FLAG).forEach((k) => { p[k] = G[k]; });
+  if (G.cls === 'archer') p.lvB = G.lv; else p.lvS = G.lv;          // 지금 쓰는 무기 단계도 넣어요
+  PROG = p; try { localStorage.setItem(PROG_KEY, JSON.stringify(p)); } catch (e) {}
+  G.saveT = 0; if (opt.show) G.saveFx = 1.8;
+}
+function loadProg() {
+  const p = PROG; if (!p || typeof p !== 'object') return false;
+  PROG_NUM.forEach((k) => { if (typeof p[k] === 'number' && isFinite(p[k])) G[k] = p[k]; });
+  G.lvS = J.clamp(Math.max(G.lvS, SAVE.clears > 0 ? 1 : 0), 0, MAX_LV); G.lvB = J.clamp(Math.max(G.lvB, SAVE.clears > 0 ? 1 : 0), 0, MAX_LV);
+  PROG_OBJ.forEach((k) => { if (p[k] && typeof p[k] === 'object') G[k] = Object.assign({}, G[k], p[k]); });
+  PROG_STR.forEach((k) => { if (typeof p[k] === 'string') G[k] = p[k]; });
+  PROG_FLAG.forEach((k) => { if (p[k]) G[k] = true; });
+  if (+p.stage >= 1) G.stage = Math.floor(+p.stage);
+  G.lv = G.cls === 'archer' ? G.lvB : G.lvS; G.hp = G.maxHp; G.maxLvRun = Math.max(G.maxLvRun, G.lvS, G.lvB);
+  return true;
+}
+function resetProg() {
+  try { localStorage.removeItem(PROG_KEY); } catch (e) {}
+  PROG = null; newGame(); G.settings = false;
+  J.sfx.tone(600, 0.15, 'square', 0.05, 200); J.sfx.noise(0.2, 0.05, 1500); J.flash('hurt', 0.4); shk(0.3);
+  burst(J.W / 2, J.H * 0.45, { n: 30, color: ['#111', '#94a3b8', '#fff'], speed: 300, size: 5, life: 0.7 });
+  banner('처음부터 다시!', '저장을 지웠어요. 0강부터 새로 해요', '#475569');
+}
+// v28: 저장 표시 — 도트 플로피 디스크
+const SAVE_IC = ['kkkkkkkkk.', 'kbkwwwkbbk', 'kbkwwdkbbk', 'kbkwwwkbbk', 'kbbkkkbbbk', 'kbbbbbbbbk', 'kbwwwwwwbk', 'kbwkkkkwbk', 'kbwwwwwwbk', 'kkkkkkkkkk'];
+function drawSaveFx(ctx) {
+  if (!(G.saveFx > 0)) return;
+  const a = Math.min(1, G.saveFx / 0.4), k = Math.min(1, (1.8 - G.saveFx) / 0.25), x = 14, y = 110 - (1 - k) * 12;
+  ctx.save(); ctx.globalAlpha = a; pxBox(x, y, 132, 30, '#fff', 3); ctx.restore();
+  spr('ic_save', SAVE_IC, PAL, x + 18, y + 15, 2, { ay: 0.5, alpha: a, rot: Math.sin(J.t * 10) * 0.08 * (1 - k) });
+  ctx.save(); ctx.globalAlpha = a; tx('저장했어요', x + 80, y + 15, 13, '#1d4ed8'); ctx.restore();
+}
+addEventListener('pagehide', () => { if (G && !G.over && J.state !== 'title') saveProg(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && J.state !== 'title') saveProg(); });
 
 /* ---------------- 도트 그림 (팔레트 문자열 맵) ---------------- */
 const PAL = { k: '#111111', w: '#ffffff', g: '#9ca3af', d: '#4b5563', l: '#e5e7eb', c: '#22d3ee', C: '#cffafe', b: '#2563eb', B: '#60a5fa',
@@ -1013,6 +1060,7 @@ function updBoss(b, dt) {
 function endGame(won) {
   if (G.over) return; G.over = true;
   SAVE.plays++; SAVE.maxLv = Math.max(SAVE.maxLv, G.maxLvRun); SAVE.bestStage = Math.max(SAVE.bestStage || 0, G.stage); saveAll();
+  saveProg({ stage: 1 });          // v28: 장비·광물은 그대로 저장, 다음 판은 1단계부터
   const s = J.score, grade = s >= 5000 ? 'S' : s >= 2500 ? 'A' : s >= 1000 ? 'B' : 'C';
   const m = Math.floor(G.battleT / 60), sec = Math.floor(G.battleT % 60);
   const msg = `등급 ${grade} · HP가 다 떨어졌어요\n`
@@ -1562,10 +1610,11 @@ function pickCard(i) {
   c.fn(); J.sfx.power(); J.flash('gold', 0.6); J.sparkle(J.W / 2, J.H * 0.45, '#facc15');
   G.cards = null; G.stage++; G.hp = Math.min(G.maxHp, G.hp + 80); G.scene = 'forge';
   banner(`${c.ic} ${c.name}!`, `HP +80 회복 · ${STAGES[G.stage].boss ? '이제 보스예요!' : G.stage + '단계 준비'}`);
+  saveProg({ show: true }); J.sfx.tone(1320, 0.05, 'square', 0.03, 0, 0.35);          // v28: 대장간에 오면 저장
 }
 function drawSettings(ctx) {
   ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(0, 0, J.W, J.H);
-  const w = Math.min(320, J.W - 40), h = 330, x = (J.W - w) / 2, y = (J.H - h) / 2;
+  const w = Math.min(320, J.W - 40), h = 400, x = (J.W - w) / 2, y = Math.max(8, (J.H - h) / 2);
   pxBox(x, y, w, h, '#fff', 6); tx('⚙ 설정', J.W / 2, y + 30, 22);
   const rows = [['sound', '음량', '켜기', '끄기'], ['fx', '이펙트', '많이', '적게'], ['shake', '화면 흔들림', '켜기', '끄기'], ['hq', '화질', '높게', '낮게']];
   rows.forEach(([k, name, on, off], i) => {
@@ -1573,7 +1622,16 @@ function drawSettings(ctx) {
     btn(x + w - 120, ry, 100, 40, SET[k] ? on : off, SET[k] ? '#bbf7d0' : '#e5e7eb', () => {
       SET[k] = !SET[k]; if (k === 'sound') J.setMuted(!SET.sound); saveAll(); J.sfx.click(); }, { size: 15 });
   });
-  btn(x + w / 2 - 70, y + h - 60, 140, 44, '닫기', '#111', () => { G.settings = false; J.sfx.click(); }, { col: '#fff' });
+  // v28: 저장 지우고 처음부터 (두 번 눌러야 지워져요)
+  const ry = y + 62 + 4 * 54, ask = G.resetAsk > 0;
+  tx('💾 저장', x + 24, ry + 12, 16, '#111', 'left');
+  tx(PROG ? `검 +${PROG.lvS || 0} · 활 +${PROG.lvB || 0}` : '아직 없어요', x + 24, ry + 32, 11, '#64748b', 'left');
+  btn(x + w - 120, ry, 100, 40, ask ? '정말요?' : '처음부터', ask ? '#fca5a5' : '#e5e7eb', () => {
+    if (G.resetAsk > 0) { G.resetAsk = 0; resetProg(); return; }
+    G.resetAsk = 3; J.sfx.tone(440, 0.08, 'square', 0.04); J.sfx.tone(330, 0.1, 'square', 0.04, 0, 0.09); shk(0.12);
+  }, { size: 15 });
+  if (ask) tx('한 번 더 누르면 저장이 지워져요', J.W / 2, ry + 52, 11, '#b91c1c');
+  btn(x + w / 2 - 70, y + h - 60, 140, 44, '닫기', '#111', () => { G.settings = false; G.resetAsk = 0; J.sfx.click(); }, { col: '#fff' });
 }
 function drawBanners() {
   for (const b of G.banners) {
@@ -1604,6 +1662,10 @@ function drawTitle(ctx) {
   const shine = (J.t * 0.6) % 1.6; if (shine < 1) J.sparkle(W / 2 - size * 2.6 + shine * size * 5.2, cy - size * 0.3, '#fff');
   tx('SWORD UP! · 결정화 몬스터 대소동', W / 2, cy + size * 0.75, 14, '#111', 'center', { stroke: '#fff', sw: 4 });
   if (SAVE.maxLv || SAVE.clears) tx(`🏆 최고 +${SAVE.maxLv} · ${SAVE.bestStage || 1}단계 · 보스 ${SAVE.clears}번${SAVE.clears ? ' · +1 검 해금!' : ''}`, W / 2, cy + size * 0.75 + 24, 13, '#b45309', 'center', { stroke: '#fff', sw: 3 });
+  if (PROG && (PROG.lvS || PROG.lvB || PROG.stage > 1)) {          // v28: 저장된 진행 보여 주기
+    const py = cy + size * 0.75 + 46; spr('ic_save', SAVE_IC, PAL, W / 2 - 92, py, 1.8, { ay: 0.5 });
+    tx(`이어하기: 검 +${PROG.lvS || 0} · 활 +${PROG.lvB || 0} · ${PROG.stage || 1}단계`, W / 2 + 8, py, 13, '#1d4ed8', 'center', { stroke: '#fff', sw: 3 });
+  }
 }
 
 /* ---------------- 업데이트 ---------------- */
@@ -2823,11 +2885,21 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 처음엔 🏹 부채 화살만 있고, 나머지는 뽑기로 모아요 (일반·영웅·전설)', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v27 업데이트: 유도 화살과 화살 폭풍이 잠겼어요! 뽑기에서 안 나와요',
+  update_note: 'v28 업데이트: 진행 상황이 저장돼요! 다시 켜도 강화가 그대로예요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
-  init() { newGame(); },
+  init() {
+    newGame();
+    if (loadProg() && J.state !== 'title') {          // v28: 저장된 진행 불러오기 (시작 화면 뒤 배경 준비 때는 조용히)
+      G.saveFx = 1.8; banner('이어서 해요!', `검 +${G.lvS} · 활 +${G.lvB} · 광물 ${G.minerals} · ${G.stage}단계`, '#2563eb');
+      J.sfx.chord([784, 988, 1319], 0.06, 0.35, 'square', 0.05);
+      setTimeout(() => { if (G) J.sparkle(J.W / 2, J.H * 0.36, '#60a5fa'); }, 50);
+    } else if (!PROG) saveProg();
+  },
   update(dt) {
     updCommon(dt);
+    if (G.saveFx > 0) G.saveFx -= dt;          // v28: 저장 표시 · 5초마다 자동 저장
+    if (G.resetAsk > 0) G.resetAsk -= dt;
+    G.saveT = (G.saveT || 0) + dt; if (G.saveT >= 5 && !G.over) saveProg();
     if (G.scene === 'forge') updForge(dt);
     else if (G.scene === 'battle') updBattle(dt);
     else if (G.scene === 'cards' && G.cards) { ['1', '2', '3'].forEach((k, i) => { if (J.pressed(k)) pickCard(i); }); }
@@ -2870,6 +2942,7 @@ J.start({
     if (G.skp && G.scene === 'forge') { UI = []; drawSkillPanel(ctx); }          // v10: 필살기 창
     if (G.shop && G.scene === 'forge') { UI = []; drawShop(ctx); }          // v14: 상점
     drawBanners();
+    drawSaveFx(ctx);          // v28
     if (G.settings) drawSettings(ctx);
   },
 });
