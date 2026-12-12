@@ -34,7 +34,7 @@
 <script>
 /* ================= 학생 맞춤 영역 (07번 이루안 기획서) =================
    게임 이름: 졸리비 버거킹
-   주인공: 요리사 모자를 쓴 독수리 졸리비 (왼쪽 가운데)  ← v4: 꿀벌 → 독수리
+   주인공: 요리사 모자를 쓴 드래곤 졸리비 (왼쪽 가운데)  ← v4: 꿀벌 → 독수리 · v7: 독수리 → 드래곤 + 보스 때 친구 드래곤
    먹을 것: 🍔 햄버거 → 100개 먹으면 이겨요
    적: 🍕 피자(닿으면 아파요) · 🥦 채소(10개 먹으면 끝) · 👑 버거킹(닿으면 아파요)
    아이템: ❤️ 하트(목숨 +1) + 🍯 꿀 방패 · 🧲 자석 · ⭐ 점수 두 배 · v4: 짜장면·라면(무적)
@@ -82,12 +82,12 @@ const curSpeed = () => Math.min(190 + S.stage * 22 + S.time * 1.1, 360) * DIFF *
 
 J.start({
   id: 'jollibee-burgerking', title: '졸리비 버거킹',
-  desc: '밤이 되자 버거킹 대왕이 햄버거를 다 가져가려 해요!<br>요리사 독수리 졸리비가 먼저 100개를 먹어요!',
+  desc: '밤이 되자 버거킹 대왕이 햄버거를 다 가져가려 해요!<br>요리사 드래곤 졸리비가 먼저 100개를 먹어요!',
   author: '07번 이루안', lives: 2, stars: [600, 1400, 2400],   // v6: 두 번 맞아야 끝나요
   sound: { sfx: 'heavy', bgm: 'epic' },
   joystick: false,
-  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피해요. 두 번 맞으면 끝!', '🥦 채소 10개 먹어도 끝나요', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!', '🌆 100개를 먹으면 2부! 1000개를 먹으면 진짜 승리예요'],
-  update_note: 'v6 업데이트: 피자는 두 번 맞아야 끝나요! 100개 뒤 2부(1000개)와 피자 대마왕·핫도그 미사일이 나와요!',
+  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피해요. 두 번 맞으면 끝!', '🥦 채소 10개 먹어도 끝나요', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!', '🐲 보스가 나오면 파란 친구 드래곤이 불을 뿜어 도와줘요!', '🌆 100개를 먹으면 2부! 1000개를 먹으면 진짜 승리예요'],
+  update_note: 'v7 업데이트: 졸리비가 드래곤이 됐어요! 보스가 나오면 친구 드래곤이 불을 뿜어 도와줘요!',
   theme: { bg1: '#070b2a', bg2: '#25205e', accent: '#ef4444' },
   init() {
     S = {
@@ -101,6 +101,7 @@ J.start({
       invinc: 0, noodleFirst: true,                                                // v4: 짜장면·라면 무적
       rewards: [], winWait: 0,                                                     // v5: 보스 보상 황금 햄버거 10개
       pboss: null, pbossIdx: 0, part2: false,                                      // v6: 2부 · 피자 대마왕
+      ally: null, fires: [], allyDmg: 0,                                           // v7: 친구 드래곤
       bee: { x: J.W * 0.24, y: J.H * 0.48, vy: 0, r: 20, tilt: 0, chomp: 0, flapT: 0, hurtT: 0 },
       mids: Array.from({ length: 9 }, (_, i) => ({ x: i * 150 + J.rand(-20, 20), k: Math.random(), w: J.rand(55, 90), h: J.rand(50, 110) })),
       fogs: Array.from({ length: 4 }, () => ({ x: J.rand(0, J.W), y: J.rand(J.H * 0.45, J.H * 0.8), w: J.rand(120, 220) })),
@@ -151,6 +152,8 @@ J.start({
     if (S.ice) updIceBoss(dt);
     if (S.boss) updBoss(dt);
     if (S.pboss) updPBoss(dt);
+    updAlly(dt);                                     // v7: 친구 드래곤
+    if (J.state !== 'play') return;
     updBeams(dt);
     updRewards(dt);
     if (S.winWait > 0 && (S.winWait -= dt) <= 0) { S.rewards = []; goPart2(); }   // v6: 혹시 못 먹어도 2부로
@@ -172,6 +175,7 @@ J.start({
     for (const b of S.beams) drawBeam(ctx, b);
     for (const r of S.rewards) drawReward(ctx, r);
     for (const s of S.shots) drawPizzaShot(ctx, s);
+    drawAlly(ctx);                                   // v7: 친구 드래곤 · 불덩이
     const bee = S.bee, blink = J.invuln > 0 && Math.floor(J.t * 16) % 2;
     if (S.pizzaGun > 0) J.glow(bee.x, bee.y, 64, 'rgba(244,114,182,.45)');
     if (S.dbl > 0) J.glow(bee.x, bee.y, 60, 'rgba(250,204,21,.45)');
@@ -374,7 +378,7 @@ function eatBurger(e) {
   if (S.burgers >= 50 && !S.iceDone && !S.ice && S.stage < 4) startIceBoss();
   if (S.burgers % 10 === 0 && S.stage < 4) { J.pop(J.W / 2, J.H * 0.34, `햄버거 ${S.burgers}개!`, { size: 32, color: '#fbbf24', life: 1.2 }); J.flash('gold', 0.35); }
   if (S.stage === 4 && S.boss && !S.boss.dying) {
-    S.boss.hp = Math.max(0, GOAL - S.burgers);
+    S.boss.hp = Math.max(0, GOAL - S.burgers - S.allyDmg);   // v7: 친구 드래곤 불꽃만큼 더 줄어요
     S.beams.push({ x: S.bee.x + 20, y: S.bee.y, t: 0 });
     J.sfx.shoot();
   } else if (S.stage < 4 && S.burgers >= TH[S.stage]) openCards(S.stage + 1);
@@ -509,6 +513,7 @@ function startStage(n) {
   S.banner = { text: n === 4 ? '보스 등장!' : n === 5 ? '2부 시작!' : `${n}단계!`, sub: STAGES[n].name, t: 0, tip: STAGES[n].sub };
   J.shake(0.5); J.flash('gold', 0.7);
   if (n === 4) {
+    S.allyDmg = 0;
     S.boss = { x: J.W + 140, y: J.H * 0.45, r: 70, hp: GOAL - S.burgers, max: GOAL - S.burgers, t: 0, mode: 'enter', atkT: 1.5, pat: 0, hitT: 0, dying: 0, boomT: 0, warnT: 0, warnY: 0 };
     J.sfx.explode(); J.shake(1); J.flash('hurt', 0.8);
   }
@@ -957,103 +962,229 @@ function rr(ctx, x, y, w, h, r) {
 function ell(ctx, x, y, rx, ry, rot = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); }
 const INK = '#1c1206';
 
-// v4: 주인공이 꿀벌에서 요리사 모자를 쓴 독수리 졸리비로 바뀌었어요 (오른쪽을 봐요)
+// v7: 주인공이 독수리에서 요리사 모자를 쓴 드래곤 졸리비로 바뀌었어요 (오른쪽을 봐요)
+//     o.pal 로 색을 바꾸면 친구 드래곤도 같은 그림으로 그려요
+const PAL_ME = { b1: '#f87171', b2: '#b91c1c', belly: '#fde68a', w1: '#fb923c', w2: '#9a3412', horn: '#fef3c7', spike: '#fbbf24' };
+const PAL_ALLY = { b1: '#5eead4', b2: '#0f766e', belly: '#ccfbf1', w1: '#60a5fa', w2: '#1e3a8a', horn: '#e0f2fe', spike: '#a5f3fc' };
 function drawBee(ctx, x, y, s, o) {
+  const P = o.pal || PAL_ME, hat = o.hat !== false;
   ctx.save(); ctx.translate(x, y); ctx.rotate(o.tilt || 0);
   const br = 1 + Math.sin(o.t * 3.2) * 0.04;
   ctx.scale(s * br, s / br);
   ctx.globalAlpha = o.alpha ?? 1;
   ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = INK;
+  const bodyGrad = (y0, y1) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, P.b1); g.addColorStop(1, P.b2); return g; };
   // 빨간 망토 (해금)
   if (o.cape) {
     ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(-2, -6);
     ctx.quadraticCurveTo(-30, -12 + Math.sin(o.t * 8) * 4, -50, 0 + Math.sin(o.t * 8 + 1) * 6);
     ctx.quadraticCurveTo(-30, 10, 0, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // 큰 날개 (위아래로 힘차게 퍼덕)
+  // 박쥐 같은 드래곤 날개 (위아래로 힘차게 퍼덕)
   const wf = Math.sin(o.t * (o.flap ? 20 : 7));
+  const wsc = 0.15 + (wf * 0.5 + 0.5) * 0.95 - (wf < -0.6 ? 0.5 : 0);
   const wing = (wx, wy, dark) => {
-    ctx.save(); ctx.translate(wx, wy); ctx.scale(1, 0.15 + (wf * 0.5 + 0.5) * 0.95 - (wf < -0.6 ? 0.5 : 0));
-    ctx.beginPath(); ctx.moveTo(8, 2);
-    ctx.quadraticCurveTo(0, -30, -18, -42);
-    ctx.lineTo(-27, -40); ctx.lineTo(-23, -34);
-    ctx.lineTo(-34, -32); ctx.lineTo(-28, -26);
-    ctx.lineTo(-38, -22); ctx.lineTo(-30, -16);
-    ctx.lineTo(-38, -9); ctx.quadraticCurveTo(-16, 3, 8, 2); ctx.closePath();
+    ctx.save(); ctx.translate(wx, wy); ctx.scale(1, wsc);
+    ctx.beginPath(); ctx.moveTo(8, 2); ctx.lineTo(-4, -42);
+    ctx.quadraticCurveTo(-12, -30, -22, -36);
+    ctx.quadraticCurveTo(-26, -22, -36, -24);
+    ctx.quadraticCurveTo(-34, -10, -44, -8);
+    ctx.quadraticCurveTo(-20, 4, 8, 2); ctx.closePath();
     const g = ctx.createLinearGradient(0, 0, -30, -40);
-    g.addColorStop(0, dark ? '#5b3412' : '#8b5a2b'); g.addColorStop(1, dark ? '#2f1a08' : '#4a2a0e');
+    g.addColorStop(0, dark ? P.w2 : P.w1); g.addColorStop(1, dark ? '#1c1206' : P.w2);
     ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.6; ctx.stroke();
-    ell(ctx, -4, -12, 10, 7, -0.7); ctx.fillStyle = dark ? '#7a4a1c' : '#b07a3e'; ctx.fill();   // 어깨 깃털
-    ctx.strokeStyle = 'rgba(28,18,6,.55)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    ctx.moveTo(-14, -20); ctx.lineTo(-26, -33); ctx.moveTo(-16, -14); ctx.lineTo(-30, -22); ctx.moveTo(-16, -7); ctx.lineTo(-31, -11); ctx.stroke();
+    ctx.strokeStyle = dark ? 'rgba(28,18,6,.6)' : P.b2; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (const [bx, by] of [[-4, -42], [-22, -36], [-36, -24], [-44, -8]]) { ctx.moveTo(6, 0); ctx.lineTo(bx, by); }
+    ctx.stroke();
+    ctx.fillStyle = P.horn; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-4, -42); ctx.lineTo(-1, -50); ctx.lineTo(-9, -43); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = 3;
   };
-  wing(-10, -4, true);
-  // 하얀 꼬리 깃털
-  ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(-26, 2);
-  ctx.lineTo(-48, -4); ctx.lineTo(-44, 3); ctx.lineTo(-50, 8); ctx.lineTo(-44, 12); ctx.lineTo(-48, 18); ctx.lineTo(-26, 14); ctx.closePath();
-  ctx.fill(); ctx.lineWidth = 2.4; ctx.stroke();
-  // 몸통 (갈색 깃털)
+  wing(-8, -4, true);
+  // 꼬리 (살랑살랑 · 끝은 뾰족한 삽 모양)
+  const tw = Math.sin(o.t * 5) * 5, tx = -52, ty = -2 + tw * 1.4;
+  ctx.beginPath(); ctx.moveTo(-24, -1); ctx.quadraticCurveTo(-40, 3 + tw, tx, ty); ctx.quadraticCurveTo(-40, 13 + tw, -22, 14); ctx.closePath();
+  ctx.fillStyle = bodyGrad(-6, 16); ctx.fill(); ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tx + 5, ty); ctx.lineTo(tx - 5, ty - 10); ctx.lineTo(tx - 13, ty + 1); ctx.lineTo(tx - 4, ty + 9); ctx.closePath();
+  ctx.fillStyle = P.spike; ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
+  // 등 가시
+  ctx.fillStyle = P.spike; ctx.lineWidth = 2;
+  for (const [sx, sy] of [[-27, -1], [-19, -7], [-9, -10], [1, -9]]) { ctx.beginPath(); ctx.moveTo(sx - 5, sy + 5); ctx.lineTo(sx, sy - 7); ctx.lineTo(sx + 5, sy + 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // 몸통 (비늘)
   ell(ctx, -8, 6, 24, 16, -0.08);
-  const gb = ctx.createLinearGradient(0, -10, 0, 24); gb.addColorStop(0, '#9a6230'); gb.addColorStop(1, '#5b3412');
-  ctx.fillStyle = gb; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-  ctx.strokeStyle = 'rgba(28,18,6,.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
-  for (const [fx, fy] of [[-18, 4], [-10, 10], [-20, 13], [-4, 15]]) { ctx.moveTo(fx - 4, fy - 2); ctx.quadraticCurveTo(fx, fy + 3, fx + 4, fy - 2); }
-  ctx.stroke(); ctx.strokeStyle = INK;
-  // 노란 발톱
-  ctx.lineWidth = 3.4; ctx.strokeStyle = '#ca8a04';
-  ctx.beginPath(); ctx.moveTo(-12, 20); ctx.lineTo(-13, 28); ctx.moveTo(-2, 20); ctx.lineTo(-1, 28); ctx.stroke();
-  ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.beginPath();
-  for (const fx of [-13, -1]) { ctx.moveTo(fx - 4, 31); ctx.lineTo(fx, 28); ctx.lineTo(fx + 4, 31); ctx.moveTo(fx, 28); ctx.lineTo(fx + 1, 32); }
-  ctx.stroke(); ctx.lineWidth = 3;
-  // 요리사 앞치마(빨간 하트)
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(16, 4); ctx.lineTo(13, 18); ctx.lineTo(2, 19); ctx.closePath(); ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
-  drawHeartPath(ctx, 8, 11, 4); ctx.fillStyle = '#ef4444'; ctx.fill();
+  ctx.fillStyle = bodyGrad(-10, 24); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  ctx.save(); ell(ctx, -8, 6, 24, 16, -0.08); ctx.clip();
+  ell(ctx, -3, 15, 19, 9, -0.1); ctx.fillStyle = P.belly; ctx.fill();          // 배 비늘판
+  ctx.strokeStyle = 'rgba(28,18,6,.3)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (const bx of [-15, -8, -1, 6]) { ctx.moveTo(bx, 7); ctx.quadraticCurveTo(bx + 2, 15, bx, 24); }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  for (const [px, py] of [[-22, 0], [-14, -3], [-24, 7], [-6, -4]]) { ell(ctx, px, py, 3, 2); ctx.fill(); }
+  ctx.restore(); ctx.strokeStyle = INK;
+  // 짧고 튼튼한 다리 + 하얀 발톱
+  for (const lx of [-16, -2]) {
+    rr(ctx, lx - 4, 15, 9, 12, 4); ctx.fillStyle = P.b2; ctx.fill(); ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = P.horn; ctx.lineWidth = 1.4;
+    for (const cx of [-3, 1, 5]) { ctx.beginPath(); ctx.moveTo(lx + cx - 2, 26); ctx.lineTo(lx + cx, 31); ctx.lineTo(lx + cx + 2, 26); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  }
   ctx.lineWidth = 3;
-  // 하얀 머리
-  ell(ctx, 13, -9, 16, 15);
-  const gh = ctx.createRadialGradient(8, -15, 3, 13, -9, 18); gh.addColorStop(0, '#ffffff'); gh.addColorStop(1, '#e2e8f0');
+  // 요리사 앞치마(빨간 하트) · 친구 드래곤은 노란 목도리
+  if (hat) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(16, 4); ctx.lineTo(13, 18); ctx.lineTo(2, 19); ctx.closePath(); ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
+    drawHeartPath(ctx, 8, 11, 4); ctx.fillStyle = '#ef4444'; ctx.fill();
+    ctx.lineWidth = 3;
+  }
+  // 뿔 (머리 뒤로)
+  ctx.fillStyle = P.horn; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(2, -16); ctx.quadraticCurveTo(-6, -22, -14, -26); ctx.quadraticCurveTo(-6, -16, 3, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8, -19); ctx.quadraticCurveTo(2, -30, -6, -36); ctx.quadraticCurveTo(2, -22, 12, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 3;
+  // 목 + 머리
+  ell(ctx, 5, -2, 9, 12, 0.5); ctx.fillStyle = bodyGrad(-12, 10); ctx.fill(); ctx.stroke();
+  ell(ctx, 12, -11, 14, 12.5);
+  const gh = ctx.createRadialGradient(8, -17, 3, 12, -11, 17); gh.addColorStop(0, P.b1); gh.addColorStop(1, P.b2);
   ctx.fillStyle = gh; ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(-7, 0); ctx.lineTo(-1, 2); ctx.lineTo(-5, 6); ctx.lineTo(2, 5); ctx.closePath(); ctx.fill();
-  // 노란 갈고리 부리 (먹을 때 쩍!)
+  ell(ctx, 5, -2, 7, 9, 0.5); ctx.fillStyle = bodyGrad(-12, 10); ctx.fill();          // 목 이음새 가리기
+  if (o.scarf) {
+    ell(ctx, 4, 1, 9, 4.5, 0.4); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2, 2); ctx.quadraticCurveTo(-14, 4 + Math.sin(o.t * 9) * 4, -22, 0 + Math.sin(o.t * 9 + 1) * 5);
+    ctx.lineTo(-20, 7); ctx.quadraticCurveTo(-12, 8, -2, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.lineWidth = 3;
+  }
+  // 긴 주둥이 (먹을 때 쩍! 하고 벌어져요)
   const open = o.chomp > 0 ? 0.25 + o.chomp * 1.6 : 0;
   ctx.lineWidth = 2.4;
-  ctx.save(); ctx.translate(24, -6); ctx.rotate(open * 0.6);
-  ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12, 2); ctx.quadraticCurveTo(8, 6, 0, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.translate(20, -4); ctx.rotate(open * 0.6);
+  ctx.fillStyle = P.b2; ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(15, 1); ctx.quadraticCurveTo(13, 7, 0, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(8, 1); ctx.lineTo(10, -3); ctx.lineTo(12, 1); ctx.closePath(); ctx.fill();
   ctx.restore();
-  if (open > 0) { ell(ctx, 28, -4, 5, 2 + open * 4); ctx.fillStyle = '#7f1d1d'; ctx.fill(); }
-  ctx.save(); ctx.translate(24, -6); ctx.rotate(-open * 0.35);
-  const gk = ctx.createLinearGradient(0, -8, 0, 4); gk.addColorStop(0, '#fde047'); gk.addColorStop(1, '#f59e0b');
-  ctx.fillStyle = gk; ctx.beginPath(); ctx.moveTo(-2, -7); ctx.quadraticCurveTo(12, -9, 17, -1); ctx.quadraticCurveTo(18, 4, 14, 5);
-  ctx.quadraticCurveTo(13, 1, 9, 1); ctx.lineTo(-1, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#78350f'; ell(ctx, 5, -4, 1.4, 1); ctx.fill();
+  if (open > 0) {
+    ell(ctx, 28, -3, 6, 2 + open * 4); ctx.fillStyle = '#7f1d1d'; ctx.fill();
+    if (o.fire) {                                     // 친구 드래곤: 입에서 불꽃이 나와요
+      ell(ctx, 42, -3, 16, 10); ctx.fillStyle = 'rgba(251,146,60,.35)'; ctx.fill();
+      for (let i = 0; i < 3; i++) { ell(ctx, 36 + i * 7, -3, 8 - i * 2, 5 - i); ctx.fillStyle = ['#f97316', '#fbbf24', '#fef3c7'][i]; ctx.fill(); }
+    }
+  }
+  ctx.save(); ctx.translate(20, -6); ctx.rotate(-open * 0.35);
+  ctx.fillStyle = bodyGrad(-10, 4); ctx.beginPath(); ctx.moveTo(-5, -8); ctx.quadraticCurveTo(10, -10, 17, -3); ctx.quadraticCurveTo(19, 3, 14, 4);
+  ctx.lineTo(-3, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(10, 3); ctx.lineTo(12, 8); ctx.lineTo(14, 3); ctx.closePath(); ctx.fill(); ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = INK; ell(ctx, 13, -3, 1.4, 1); ctx.fill(); ell(ctx, 9, -4, 1.2, 0.9); ctx.fill();   // 콧구멍
   ctx.restore();
-  // 눈 (용감한 눈썹)
+  // 눈 (용감한 눈썹 · 드래곤 눈동자)
   const blink = Math.sin(o.t * 1.7) > 0.97;
   ctx.lineWidth = 2.6;
   if (o.hurt) {
-    ctx.beginPath(); ctx.moveTo(11, -16); ctx.lineTo(18, -9); ctx.moveTo(18, -16); ctx.lineTo(11, -9); ctx.stroke();
-  } else if (blink) { ctx.beginPath(); ctx.moveTo(10, -12); ctx.lineTo(19, -12); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(10, -18); ctx.lineTo(17, -11); ctx.moveTo(17, -18); ctx.lineTo(10, -11); ctx.stroke();
+  } else if (blink) { ctx.beginPath(); ctx.moveTo(9, -14); ctx.lineTo(18, -14); ctx.stroke(); }
   else {
-    ell(ctx, 15, -12, 5.5, 6.5); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
-    ell(ctx, 16.6, -11.5, 3.2, 4); ctx.fillStyle = '#1c1917'; ctx.fill();
-    ell(ctx, 17.6, -13.2, 1.2, 1.2); ctx.fillStyle = '#fff'; ctx.fill();
+    ell(ctx, 14, -14, 5.5, 6.5); ctx.fillStyle = '#fef9c3'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    ell(ctx, 15.6, -13.5, 2, 4.4); ctx.fillStyle = '#1c1917'; ctx.fill();
+    ell(ctx, 16.8, -15.4, 1.2, 1.2); ctx.fillStyle = '#fff'; ctx.fill();
   }
-  ctx.strokeStyle = '#a16207'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(9, -20); ctx.lineTo(21, -17); ctx.stroke(); ctx.strokeStyle = INK;
-  ell(ctx, 10, -3, 3.5, 2.3); ctx.fillStyle = 'rgba(244,114,182,.6)'; ctx.fill();
+  ctx.strokeStyle = P.w2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(20, -19); ctx.stroke(); ctx.strokeStyle = INK;
+  ell(ctx, 9, -5, 3.5, 2.3); ctx.fillStyle = 'rgba(244,114,182,.6)'; ctx.fill();
   // 요리사 모자
-  const hatC = o.gold ? '#fde047' : '#ffffff', hatS = o.gold ? '#f59e0b' : '#e2e8f0';
-  ctx.save(); ctx.translate(5, 6);
-  ctx.lineWidth = 2.6;
-  rr(ctx, -6, -32, 26, 9, 3); ctx.fillStyle = hatS; ctx.fill(); ctx.stroke();
-  ctx.fillStyle = hatC;
-  ctx.beginPath(); ctx.arc(-3, -38, 8, Math.PI * 0.5, Math.PI * 1.6); ctx.arc(7, -44, 10, Math.PI * 1.05, Math.PI * 1.95); ctx.arc(18, -38, 8, Math.PI * 1.4, Math.PI * 0.5);
-  ctx.lineTo(-3, -31); ctx.closePath(); ctx.fill(); ctx.stroke();
-  if (o.gold) { ctx.fillStyle = '#ef4444'; ell(ctx, 7, -36, 2.5, 2.5); ctx.fill(); }
-  ctx.restore();
+  if (hat) {
+    const hatC = o.gold ? '#fde047' : '#ffffff', hatS = o.gold ? '#f59e0b' : '#e2e8f0';
+    ctx.save(); ctx.translate(4, 4);
+    ctx.lineWidth = 2.6;
+    rr(ctx, -6, -32, 26, 9, 3); ctx.fillStyle = hatS; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hatC;
+    ctx.beginPath(); ctx.arc(-3, -38, 8, Math.PI * 0.5, Math.PI * 1.6); ctx.arc(7, -44, 10, Math.PI * 1.05, Math.PI * 1.95); ctx.arc(18, -38, 8, Math.PI * 1.4, Math.PI * 0.5);
+    ctx.lineTo(-3, -31); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (o.gold) { ctx.fillStyle = '#ef4444'; ell(ctx, 7, -36, 2.5, 2.5); ctx.fill(); }
+    ctx.restore();
+  }
   // 앞 날개
-  wing(-4, -2, false);
+  wing(-2, -2, false);
   ctx.restore();
+}
+
+/* ---------------------------------------------------------- v7: 🐲 보스가 나오면 친구 드래곤이 도와줘요 */
+function bossNow() { const b = S.ice || S.boss || S.pboss; return b && !b.dying && b.mode !== 'enter' ? b : null; }
+function startAlly() {
+  const bee = S.bee;
+  S.ally = { x: -70, y: J.clamp(bee.y - 90, 110, gy() - 40), t: 0, mode: 'in', fireT: 1.2, mouth: 0 };
+  J.pop(J.W * 0.35, J.H * 0.28, '친구 드래곤이 도와주러 왔어요!', { size: 26, color: '#5eead4', life: 1.8 });
+  J.sfx.chord([587, 740, 880, 1175], 0.07, 0.4, 'triangle', 0.07); J.sfx.power();
+  J.flash('gold', 0.5); J.shake(0.3);
+  J.burst(40, S.ally.y, { n: 24, shape: 'star', color: ['#5eead4', '#60a5fa', '#fde047', '#fff'], speed: 260, gravity: 0, size: 6, life: 0.8 });
+}
+function updAlly(dt) {
+  const b = bossNow(), bee = S.bee;
+  if (b && !S.ally) startAlly();
+  const a = S.ally;
+  if (a) {
+    a.t += dt; a.mouth = Math.max(0, a.mouth - dt);
+    if (a.mode !== 'out' && !S.ice && !S.boss && !S.pboss) {
+      a.mode = 'out';
+      J.pop(a.x, a.y - 44, '잘했어요! 또 만나요!', { size: 20, color: '#99f6e4' });
+      J.sfx.chord([1175, 880, 740], 0.07, 0.3, 'triangle', 0.06);
+      J.burst(a.x, a.y, { n: 16, shape: 'star', color: ['#5eead4', '#fde047', '#fff'], speed: 200, gravity: 0, size: 5, life: 0.6 });
+    }
+    const out = a.mode === 'out';
+    const tx = out ? -140 : bee.x - 34, ty = out ? -90 : J.clamp(bee.y + (bee.y > J.H * 0.5 ? -95 : 95), 115, gy() - 40);
+    a.x = J.lerp(a.x, tx, dt * (out ? 1.6 : 2.6)); a.y = J.lerp(a.y, ty + Math.sin(a.t * 3) * 8, dt * 3);
+    if (a.mode === 'in' && a.t > 1) a.mode = 'help';
+    if (out && (a.x < -90 || a.y < -60)) S.ally = null;
+    if (a.mode === 'help' && b) {
+      a.fireT -= dt;
+      if (a.fireT <= 0) { a.fireT = b === S.boss ? 2.6 : 1.7; allyFire(a); }
+      // 가까이 온 피자·채소·핫도그는 꼬리로 탁! 막아 줘요
+      for (let i = S.ents.length - 1; i >= 0; i--) {
+        const e = S.ents[i];
+        if (e.delay > 0 || e.type === 'burger' || e.type === 'item') continue;
+        if (Math.hypot(e.x - a.x, e.y - a.y) < e.r + 30) {
+          S.ents.splice(i, 1); S.kills++;
+          J.burst(e.x, e.y, { n: 16, color: ['#5eead4', '#fde047', '#f97316', '#fff'], speed: 220 });
+          J.sfx.tone(520, 0.08, 'square', 0.05, 260); J.shake(0.12);
+          J.addScore(10, e.x, e.y - 10, { noCombo: true });
+          if (Math.random() < 0.4) J.pop(e.x, e.y - 28, '친구가 막았어요!', { size: 16, color: '#99f6e4' });
+        }
+      }
+    }
+  }
+  // 친구 드래곤의 불덩이 (보스에게 날아가요)
+  for (let i = S.fires.length - 1; i >= 0; i--) {
+    const f = S.fires[i]; f.t += dt;
+    const tb = bossNow();
+    if (!tb || f.t > 3) { J.smoke(f.x, f.y); S.fires.splice(i, 1); continue; }
+    const dx = tb.x - f.x, dy = tb.y - f.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 50) { S.fires.splice(i, 1); allyHit(tb, f.x, f.y); continue; }
+    const sp = 520 + f.t * 300;
+    f.x += (dx / d) * sp * dt; f.y += (dy / d) * sp * dt;
+    if (Math.random() < 0.7) J.burst(f.x, f.y, { n: 1, color: ['#f97316', '#fbbf24', '#ef4444'], speed: 40, gravity: -60, size: 5, life: 0.35 });
+  }
+}
+function allyFire(a) {
+  a.mouth = 0.45;
+  S.fires.push({ x: a.x + 34, y: a.y - 4, t: 0 });
+  J.sfx.tone(240, 0.25, 'sawtooth', 0.06, 110); J.sfx.tone(700, 0.12, 'triangle', 0.04, 1100);
+  J.burst(a.x + 36, a.y - 4, { n: 10, color: ['#f97316', '#fbbf24', '#fef3c7'], speed: 160, gravity: 0, size: 5, life: 0.4 });
+}
+function allyHit(b, x, y) {
+  J.burst(x, y, { n: 26, color: ['#f97316', '#fbbf24', '#ef4444', '#fff'], speed: 300, size: 6, life: 0.6 });
+  J.sfx.explode(); J.shake(0.3); J.flash('gold', 0.25);
+  J.pop(b.x - 20, b.y - 95, '친구 불꽃!', { size: 22, color: '#fdba74' });
+  if (b === S.ice) { for (let k = 0; k < 3 && S.ice && S.ice.hp > 0 && !S.ice.dying; k++) hitIceBoss(x, y); }
+  else if (b === S.pboss) hitPBoss(x, y);
+  else if (b === S.boss) {
+    S.allyDmg++; b.hp = Math.max(0, GOAL - S.burgers - S.allyDmg); b.hitT = 0.15;
+    J.pop(b.x, b.y - 70, '-1', { color: '#fdba74', size: 28 });
+    if (b.hp <= 0 && !b.dying) { b.dying = 1.8; b.boomT = 0; S.bossDying = true; J.flash('white', 0.9); J.hitstop(0.2); J.pop(J.W / 2, J.H * 0.35, '대왕을 물리쳤어요!', { size: 34, color: '#fde047', life: 1.8 }); }
+  }
+}
+function drawAlly(ctx) {
+  for (const f of S.fires) {
+    J.glow(f.x, f.y, 30, 'rgba(251,146,60,.55)');
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(J.t * 9);
+    for (let i = 0; i < 3; i++) { ell(ctx, 0, 0, 14 - i * 4, 11 - i * 3); ctx.fillStyle = ['#ef4444', '#f97316', '#fef3c7'][i]; ctx.fill(); }
+    ctx.restore();
+  }
+  const a = S.ally; if (!a) return;
+  J.glow(a.x, a.y, 52, 'rgba(94,234,212,.3)');
+  drawBee(ctx, a.x, a.y, 0.82, { t: J.t + 1.3, tilt: Math.sin(a.t * 2) * 0.08, chomp: a.mouth, flap: 1, pal: PAL_ALLY, hat: false, scarf: true, fire: true });
+  if (a.mode === 'in') J.text('친구 드래곤', a.x, a.y - 46, { size: 14, color: '#99f6e4' });
 }
 // v4: 짜장면 · 라면 그릇
 function drawNoodle(ctx, kind) {
