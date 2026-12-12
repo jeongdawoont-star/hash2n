@@ -74,7 +74,7 @@
     <h2>누구인가요?</h2>
     <div class="row">
       <div><label class="q req">반</label><select id="cohort"><option>1차</option><option>2차</option><option>3차</option><option>4차</option></select></div>
-      <div><label class="q req">번호</label><input id="num" type="number" inputmode="numeric" min="1" max="99" placeholder="예) 3"></div>
+      <div><label class="q">번호</label><input id="num" type="number" inputmode="numeric" min="1" max="99" placeholder="몰라도 돼요"></div>
     </div>
     <label class="q req">이름</label><input id="name" type="text" maxlength="10" placeholder="예) 지호">
     <label class="q req">무엇을 내나요?</label>
@@ -446,7 +446,7 @@ async function post(body, label) {
 
 $('#send').onclick = async () => {
   const who = { cohort: $('#cohort').value, num: $('#num').value.trim(), name: $('#name').value.trim() };
-  if (!who.num || !who.name) return say('번호와 이름을 써 주세요.', 'err');
+  if (!who.name) return say('이름을 써 주세요.', 'err');
   const { answers, missing } = collect();
   if (missing.length) return say('아직 안 쓴 칸이 있어요: ' + missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : ''), 'err');
   const slots = kind() === 'plan' ? ['앞면', '뒷면', '그림'] : ['카드', '그림'];
@@ -457,7 +457,8 @@ $('#send').onclick = async () => {
     say('보내는 중이에요...');
     // 같은 token 으로 보내서, 몇 번을 다시 눌러도 한 번만 저장됨. 끊기면 남은 사진만 이어서 보냄
     if (!draft.sent.id) {
-      draft.sent.id = (await post({ action: 'submit', token: draft.token, kind: kind(), ...who, answers, nphotos: files.length }, '')).id;
+      const r = await post({ action: 'submit', token: draft.token, kind: kind(), ...who, answers, nphotos: files.length }, '');
+      draft.sent.id = r.id; draft.sent.num = r.num;   // 번호는 서버가 선착순으로 정해 줌
       save(true);
     }
     for (let i = draft.sent.photos; i < files.length; i++) {
@@ -467,7 +468,7 @@ $('#send').onclick = async () => {
     }
     clearTimeout(saveTimer); forgetDraft();
     $('#app').classList.add('hide'); $('#done').classList.remove('hide');
-    $('#doneMsg').textContent = `${who.cohort} ${who.num}번 ${who.name} · ${kind() === 'plan' ? '기획서' : '업그레이드 카드'}${files.length ? ' + 사진 ' + files.length + '장' : ''}`;
+    $('#doneMsg').textContent = `${who.cohort} ${draft.sent.num ? +draft.sent.num + '번 ' : ''}${who.name} · ${kind() === 'plan' ? '기획서' : '업그레이드 카드'}${files.length ? ' + 사진 ' + files.length + '장' : ''}`;
     window.scrollTo(0, 0);
   } catch (e) {
     say(e.message + '. 쓴 내용은 저장돼 있어요. ' + (e instanceof Fixable ? '고친 뒤 ' : '') + '제출하기를 다시 눌러 주세요.', 'err');

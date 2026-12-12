@@ -35,6 +35,23 @@ const clean = (v, n = MAX_TEXT) => String(v ?? '').replace(/[\u0000-\u0008\u000b
 const isTeacher = (k) => !!process.env.AFTERSCHOOL_KEY && k === process.env.AFTERSCHOOL_KEY;
 const boardRef = (cohort) => db.collection(BOARD).doc(cohort);
 const skey = (num) => 's' + String(num).padStart(2, '0');
+const isSample = (v) => /샘플|예시/.test((v && v.name) || '');
+
+// 번호는 학생이 쓴 값과 상관없이 선착순으로 준다. 같은 반에 같은 이름이 있으면 그 번호, 없으면 샘플을 뺀 다음 번호.
+// 동시에 여러 명이 내도 겹치지 않게 현황판 문서로 트랜잭션을 건다.
+async function assignNum(cohort, name) {
+  return db.runTransaction(async (tx) => {
+    const ref = boardRef(cohort);
+    const d = await tx.get(ref);
+    const real = Object.entries((d.exists && d.data().students) || {}).filter(([, v]) => !isSample(v));
+    const same = real.find(([, v]) => v.name === name);
+    if (same) return same[0].slice(1);
+    const n = real.reduce((m, [k]) => Math.max(m, Number(k.slice(1)) || 0), 0) + 1;
+    const sid = String(n).padStart(2, '0');
+    tx.set(ref, { students: { [skey(sid)]: { name, stage: '접수', stageAt: Date.now() } }, updated: Date.now() }, { merge: true });
+    return sid;
+  });
+}
 
 // 학생 제출 소식을 현황판에 바로 반영 (실패해도 제출은 성공으로 둔다)
 async function boardTouch(cohort, num, fields) {
@@ -72,27 +89,30 @@ export default async function handler(req, res) {
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
 
     if (b.action === 'submit') {
-      const cohort = clean(b.cohort, 4), num = clean(b.num, 3).replace(/\D/g, ''), name = clean(b.name, 12).replace(/[\\/:*?"<>|\s]/g, '');
+      const cohort = clean(b.cohort, 4), numInput = clean(b.num, 3).replace(/\D/g, ''), name = clean(b.name, 12).replace(/[\\/:*?"<>|\s]/g, '');
       const kind = b.kind === 'card' ? 'card' : 'plan';
-      if (!/^\d차$/.test(cohort) || !num || !name) return res.status(400).json({ ok: false, error: '반·번호·이름을 확인해 주세요' });
+      if (!/^\d차$/.test(cohort) || !name) return res.status(400).json({ ok: false, error: '반·이름을 확인해 주세요' });
       const token = String(b.token || '');
       if (!/^[A-Za-z0-9_-]{12,40}$/.test(token)) return res.status(400).json({ ok: false, error: '페이지를 새로 고쳐 주세요' });
       const nphotos = Math.max(0, Math.min(MAX_PHOTOS, Number(b.nphotos) || 0));
       const answers = {};
       for (const [k, v] of Object.entries(b.answers || {}).slice(0, 60)) answers[clean(k, 40)] = clean(Array.isArray(v) ? v.join(', ') : v);
       const ref = db.collection(SUBS).doc(token);
+      const old = await ref.get();                       // 같은 제출을 다시 누름 → 처음 받은 번호 그대로
+      if (old.exists) return res.json({ ok: true, id: token, num: old.data().num, again: true });
+      const num = await assignNum(cohort, name);
       try {
-        await ref.create({ cohort, num: num.padStart(2, '0'), name, kind, answers, nphotos, ready: nphotos === 0,
+        await ref.create({ cohort, num, numInput, name, kind, answers, nphotos, ready: nphotos === 0,
           photos: [], done: false, created: FieldValue.serverTimestamp() });
       } catch (e) {
-        if (e.code === 6 || /already exists/i.test(e.message)) return res.json({ ok: true, id: token, again: true });
+        if (e.code === 6 || /already exists/i.test(e.message)) return res.json({ ok: true, id: token, num, again: true });
         throw e;
       }
       const now = Date.now();
       await boardTouch(cohort, num, kind === 'plan'
         ? { name, plan: now, stage: nphotos ? '사진 받는 중' : '접수', stageAt: now }
         : { name, cards: FieldValue.increment(1), cardAt: now, stage: nphotos ? '사진 받는 중' : '수정 접수', stageAt: now });
-      return res.json({ ok: true, id: token });
+      return res.json({ ok: true, id: token, num });
     }
     if (b.action === 'photo') {
       const data = String(b.data || '');

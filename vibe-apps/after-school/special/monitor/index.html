@@ -234,6 +234,7 @@ const WORK = ['제작 중', '검사 중', '고치는 중', '배포 중'];
 const isWork = st => WORK.some(w => (st || '').startsWith(w));
 const kindOf = st => !st || st === '미제출' ? '' : st === '완성' ? 'done' : st === '실패' ? 'bad' : isWork(st) ? 'work' : 'wait';
 const ICON = { '': '📝', wait: '⏳', work: '⚙️', bad: '⚠️', done: '🎉' };
+const isSample = s => /샘플|예시/.test((s && s.name) || '');
 
 // QR 카드 PNG(제목 띠 + QR + 주소)에서 QR 부분만 크게 보이게 잘라 보여 줌 (배포_및_QR.make_qr_card 크기 기준)
 function fitQR(img) {
@@ -295,7 +296,8 @@ setInterval(() => {                     // 8초마다 받아 오는 사이에도
 function card(cid, k, s) {
   const sid = k.slice(1), kind = kindOf(s.stage), stage = s.stage || '미제출';
   const fresh = seen && !seen.has(k) ? ' new' : '';
-  const qr = s.live ? `../${cid}/qr/${sid}_qr.png?v=${s.live}` : '';
+  const sample = isSample(s);   // 샘플은 번호 대신 「샘플」, QR은 0차 배포본(s.qr) 그림
+  const qr = s.live ? (s.qr || `../${cid}/qr/${sid}_qr.png`) + `?v=${s.live}` : '';
   const title = s.live ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || '게임')}</a> · v${s.live}` : (s.plan ? '기획서 받음' : '아직 안 냈어요');
   const face = qr
     ? `<div class="qrbox"><img src="${qr}" alt="" onload="fitQR(this)"></div>`
@@ -303,7 +305,7 @@ function card(cid, k, s) {
   const chips = [s.plan ? '📝 ' + hm(s.plan) : '', s.photos ? '📷 ' + s.photos : '', s.cards ? '🔧 ' + s.cards + '건' : ''].filter(Boolean);
   return `<div class="nc ${kind}${fresh}">
     <div class="bar"></div>
-    <div class="top"><div class="no">${esc(+sid)}</div><div><div class="nm">${esc(s.name)}</div><div class="gt">${title}</div></div></div>
+    <div class="top"><div class="no"${sample ? ' style="width:auto;padding:0 8px;font-size:13px"' : ''}>${sample ? '샘플' : esc(+sid)}</div><div><div class="nm">${esc(s.name)}</div><div class="gt">${title}</div></div></div>
     ${face}
     ${progHTML(k, s)}
     <div class="bot">${progress(s) || s.stage === '완성' ? '<span></span>' : `<span class="st">${esc(stage)}${s.ver && (isWork(stage) || kind === 'wait') ? ' v' + s.ver : ''} <span class="ago">${s.stageAt ? ago(s.stageAt) : ''}</span></span>`}
@@ -320,10 +322,11 @@ function draw(b) {
   $('#rows').innerHTML = list.map(([k, s]) => card(cid, k, s)).join('');
   seen = new Set(list.map(([k]) => k));
   $('#empty').classList.toggle('hide', list.length > 0);
-  $('#nPlan').textContent = list.filter(([, s]) => s.plan || s.live).length;
-  $('#nCard').textContent = list.reduce((n, [, s]) => n + (s.cards || 0), 0);
-  $('#nWork').textContent = list.filter(([, s]) => isWork(s.stage)).length;
-  $('#nDone').textContent = list.filter(([, s]) => s.live).length;
+  const real = list.filter(([, s]) => !isSample(s));   // 위쪽 숫자는 샘플 빼고 셈
+  $('#nPlan').textContent = real.filter(([, s]) => s.plan || s.live).length;
+  $('#nCard').textContent = real.reduce((n, [, s]) => n + (s.cards || 0), 0);
+  $('#nWork').textContent = real.filter(([, s]) => isWork(s.stage)).length;
+  $('#nDone').textContent = real.filter(([, s]) => s.live).length;
   if (!$('#cert').classList.contains('hide')) certRefresh();
 }
 
@@ -339,7 +342,7 @@ const cLoad = () => { cst = Object.assign({ pick: {}, off: {}, edit: {} }, JSON.
 const cSave = () => localStorage.setItem(cstKey(), JSON.stringify(cst));
 
 function certStudents() {        // [{k, id, name, title, url, live}] 번호순
-  return Object.entries((board && board.students) || {}).sort(([a], [c]) => a.localeCompare(c)).map(([k, s]) => {
+  return Object.entries((board && board.students) || {}).filter(([, s]) => !isSample(s)).sort(([a], [c]) => a.localeCompare(c)).map(([k, s]) => {
     const e = cst.edit[k] || {};
     return { k, id: k.slice(1), name: e.name || s.name || '', title: e.title || s.title || '', url: s.url || '', live: !!(s.live && s.url),
              orig: { name: s.name || '', title: s.title || '' } };
