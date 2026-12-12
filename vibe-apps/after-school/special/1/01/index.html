@@ -47,6 +47,7 @@
    - v15: 200강까지! 새 검·활 10가지(110~200강) · 150강부터 날개 달린 전설 무기 · 100강부터 무지개 구슬 두 겹 · 100강 돌파 축하
    - v18: 검·활 따로따로 강화(G.lvS·G.lvB) · 화살은 같은 줄 적을 모두 관통 · 검기는 처음 닿은 적에서 부서져요 · 새 아이템 「얼음 결정」(4초 꽁꽁)·「무적 별」(6초 무적) · 폭탄 공격력 크게(30+강화×8)
    - v19: 화살이 날아가며 닿는 적을 모두 꿰뚫어요(줄이 달라도) · 대장간·화면에 검/활 단계 따로 표시 · 새 아이템 「번개 구슬」(6)·「광물 자석」(7) · 폭탄 더 세게(60+강화×14, 충격파) · 활 필살기 3개 추가(부채 화살·저격 화살·번개 사슬 화살)
+   - v20: 활 필살기 3개 더(얼음 화살 — 9발·꽁꽁 / 유도 화살 — 10발이 적을 쫓아감·처음부터 / 불사조 화살 — 불새가 꿰뚫으며 맞는 곳마다 폭발)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -405,7 +406,8 @@ function newGame() {
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
-    sk: { wave: 1, arrow: 1, fan: 1 }, skEq: 'arrow', skSel: 'arrow', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
+    sk: { wave: 1, arrow: 1, fan: 1, homing: 1 },          // v20: 유도 화살도 처음부터
+ skEq: 'arrow', skSel: 'arrow', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -1750,6 +1752,10 @@ const SKI = {
   fan: ['k...k...k', 'ek..e..ke', '.ak.a.ka.', '..akaka..', '...aaa...', '....f....', '...fwf...', '..ff.ff..', '.kk...kk.'],
   snipe: ['....k....', '..kkekk..', '.ke.a.ek.', '.k..a..k.', 'keaawaaek', '.k..a..k.', '.ke.a.ek.', '..kkekk..', '....k....'],
   chain: ['....kkkkk', '.....keek', '....keaek', '..kkak.kk', '..eak....', '.kfe.....', 'kfek.....', '.kfe.....', '..k......'],
+  // v20: 새 활 필살기 — 얼음 화살 · 유도 화살 · 불사조 화살
+  icearw: ['.k..e..k.', '..kewek..', '.keaaaek.', 'ewawkwawe', '.keaaaek.', '..kewek..', '.k.kak.k.', '...kfk...', '..kf.fk..'],
+  homing: ['...kkkkk.', '..keeeeak', '.kak...kk', 'kak.....k', 'ka..kk...', 'ka..kak..', 'kak.kwak.', '.kakkaak.', '..kkkkkk.'],
+  phoenix: ['k.......k', 'ek.....ke', 'aek...kea', 'faekkkeaf', '.fkawakf.', '..kaaak..', '...kfk...', '..kf.fk..', '.kf...fk.'],
 };
 const SKILLS = [
   { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 0, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
@@ -1769,6 +1775,9 @@ const SKILLS = [
   { id: 'fan', name: '부채 화살', desc: '화살 15발이 부채처럼 퍼져 모두 꿰뚫어요', rare: 1, a: '#0ea5e9', e: '#e0f2fe', f: '#075985' },          // v19
   { id: 'snipe', name: '저격 화살', desc: '조준해서 거대 화살로 한 줄을 뚫어요', rare: 2, a: '#dc2626', e: '#fee2e2', f: '#7f1d1d' },          // v19
   { id: 'chain', name: '번개 사슬 화살', desc: '번개 화살이 맞으면 옆 적 3마리로 튀어요', rare: 3, a: '#facc15', e: '#fefce8', f: '#a16207' },          // v19
+  { id: 'icearw', name: '얼음 화살', desc: '얼음 화살 9발! 맞은 적이 3초 꽁꽁', rare: 1, a: '#38bdf8', e: '#f0f9ff', f: '#0369a1' },          // v20
+  { id: 'homing', name: '유도 화살', desc: '화살 10발이 적을 쫓아가 맞혀요', rare: 2, a: '#a855f7', e: '#f3e8ff', f: '#581c87' },          // v20
+  { id: 'phoenix', name: '불사조 화살', desc: '불사조가 날며 맞는 곳마다 펑 터져요', rare: 3, a: '#f97316', e: '#fde047', f: '#b91c1c' },          // v20
 ];
 const SK = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 const RARE = [{ n: '기본', col: '#64748b' }, { n: '희귀', col: '#2563eb' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
@@ -1842,7 +1851,7 @@ function castSkill(id) {
     G.skx.push({ type: 'arrowrain', id, t: 0, drops, sx: L.px + 34 * u, sy: L.gy - 50 * u, dmg: base * 0.9,
       big: { at: drops[drops.length - 1].at + 0.35, x: L.px + 30, go: false, hit: new Set(), bossHit: false, dmg: base * 2.2 } });
     J.sfx.tone(900, 0.35, 'triangle', 0.05, 2400); J.sfx.noise(0.3, 0.05, 5000);          // 슈우웅~ 하늘로
-  } else if (id === 'fan' || id === 'snipe' || id === 'chain') {          // v19: 새 활 필살기 — 모두 꿰뚫는 필살 화살
+  } else if (id === 'fan' || id === 'snipe' || id === 'chain' || id === 'icearw' || id === 'homing' || id === 'phoenix') {          // v19: 새 활 필살기 — 모두 꿰뚫는 필살 화살
     const p = bowStart(), list = [], aim = (m) => { const q = monMid(m); return Math.max(-1.1, Math.min(1.1, Math.atan2(q.y - p.y, q.x - p.x))); };
     const A = (o) => list.push(Object.assign({ x: p.x, y: p.y, sp: 1500, sc: 3.2, col: S.a, hit: new Set(), bossHit: false, go: false, n: 0, trail: [] }, o));
     let aimAt = null;
@@ -1855,12 +1864,25 @@ function castSkill(id) {
       const ang = Math.max(-1.1, Math.min(1.1, Math.atan2(aimAt.y - p.y, aimAt.x - p.x)));
       A({ at: 0.7, ang, sp: 2600, sc: 7, dmg: base * 4.5, big: true });
       J.sfx.tone(600, 0.7, 'sine', 0.04, 1800); J.pop(L.px + 60, L.gy - 130 * u, '조준…', { size: 22, color: '#dc2626', life: 0.7 });
+    } else if (id === 'icearw') {          // v20: 얼음 화살 9발 — 위·가운데·아래 3줄로 쏘고, 맞은 적은 꽁꽁
+      for (let i = 0; i < 9; i++) A({ at: (i % 3) * 0.14 + Math.floor(i / 3) * 0.03, ang: -0.32 + Math.floor(i / 3) * 0.32 + J.rand(-0.04, 0.04), sp: 1300, dmg: base * 0.85, frz: 3, sc: 3.4 });
+      J.sfx.tone(2600, 0.4, 'sine', 0.05, 1200); J.sfx.chord([1319, 1760, 2093], 0.04, 0.35, 'triangle', 0.04);
+      J.pop(L.px + 60, L.gy - 130 * u, '얼어라!', { size: 26, color: '#0284c7', life: 0.9 });
+    } else if (id === 'homing') {          // v20: 유도 화살 10발 — 위로 솟았다가 적을 쫓아가요
+      for (let i = 0; i < 10; i++) A({ at: i * 0.07, ang: -1.1 + (i % 5) * 0.12, sp: 950, dmg: base * 1.0, homing: true, life: 0, sc: 3 });
+      J.sfx.tone(800, 0.5, 'triangle', 0.04, 1600); J.sfx.chord([784, 988, 1175], 0.03, 0.3, 'square', 0.035);
+      J.pop(L.px + 60, L.gy - 130 * u, '쫓아가!', { size: 26, color: '#7e22ce', life: 0.9 });
+    } else if (id === 'phoenix') {          // v20: 불사조 화살 — 거대한 불새가 꿰뚫으며 맞는 곳마다 폭발
+      A({ at: 0.35, ang: -0.04, sp: 900, sc: 6, dmg: base * 2.4, phoenix: true, boom: new Set() });
+      J.sfx.tone(180, 0.9, 'sawtooth', 0.07, 90); J.sfx.noise(0.9, 0.06, 900); J.sfx.chord([523, 659, 784, 1047], 0.06, 0.7, 'triangle', 0.05);
+      J.pop(L.px + 60, L.gy - 140 * u, '불사조여!!', { size: 32, color: '#ea580c', life: 1.1 });
+      burst(p.x, p.y, { n: 30, color: ['#f97316', '#fde047', '#ef4444', '#fff'], speed: 300, gravity: -200, shape: 'star', size: 6, life: 0.7 });
     } else {          // 번개 사슬 화살 5발
       const tg = G.mons.slice().sort(() => Math.random() - 0.5).slice(0, 5);
       for (let i = 0; i < 5; i++) A({ at: i * 0.12, ang: tg[i] ? aim(tg[i]) : -0.3 + i * 0.15, dmg: base * 1.3, chain: 3 });
       J.sfx.noise(0.3, 0.06, 3000); J.sfx.chord([988, 1319], 0.04, 0.25, 'square', 0.04);
     }
-    G.skx.push({ type: 'sharrows', id, t: 0, list, zaps: [], aimAt, sx: p.x, sy: p.y });
+    G.skx.push({ type: 'sharrows', id, t: 0, list, zaps: [], booms: [], aimAt, sx: p.x, sy: p.y });
   }
 }
 
@@ -2153,25 +2175,44 @@ const SKFX = {
           else { J.sfx.tone(J.rand(1300, 1900), 0.07, 'triangle', 0.035, 600); J.sfx.noise(0.05, 0.03, 6000); } }
         if (a.done) continue; alive = true;
         a.trail.unshift({ x: a.x, y: a.y }); if (a.trail.length > 6) a.trail.pop();
+        if (a.homing) { a.life += dt;          // v20: 유도 화살 — 0.25초 뒤부터 아직 안 맞힌 가장 가까운 적을 쫓아가요
+          if (a.life > 0.25) { let tg = null, best = 1e9; const b = liveBoss();
+            for (const m of G.mons) { if (a.hit.has(m)) continue; const q = monMid(m), d = Math.hypot(q.x - a.x, q.y - a.y); if (d < best) { best = d; tg = q; } }
+            if (!tg && b && !a.bossHit) { const bb = bossBox(b); tg = { x: b.x, y: bb.y + bb.h / 2 }; }
+            if (tg) { let d = Math.atan2(tg.y - a.y, tg.x - a.x) - a.ang; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; a.ang += J.clamp(d, -7 * dt, 7 * dt); a.sp = Math.min(1500, a.sp + 600 * dt); } }
+          if (a.life > 3) a.done = true; }
+        if (a.phoenix && Math.floor(a.x / 40) !== Math.floor((a.x + Math.cos(a.ang) * a.sp * dt) / 40)) {          // 불꽃 날갯짓
+          burst(a.x - 40 * u, a.y + J.rand(-30, 30) * u, { n: 4, color: ['#f97316', '#fde047', '#ef4444'], speed: 90, gravity: -220, size: 6, life: 0.5 });
+          if (Math.random() < 0.3) J.sfx.noise(0.1, 0.03, 900); }
         a.x += Math.cos(a.ang) * a.sp * dt; a.y += Math.sin(a.ang) * a.sp * dt;
-        const R = (a.big ? 34 : 10) * u;
+        const R = (a.big ? 34 : a.phoenix ? 40 : 10) * u;
         for (const m of G.mons.slice()) { if (a.hit.has(m)) continue; const bx = monBox(m);
           if (a.x > bx.x - R && a.x < bx.x + bx.w + R && a.y > bx.y - R && a.y < bx.y + bx.h + R) {
             a.hit.add(m); a.n++; const p = monMid(m); skHit(m, a.dmg * Math.max(0.6, 1 - (a.n - 1) * 0.08));
             burst(p.x, p.y, { n: a.big ? 18 : 10, color: [a.col, '#fff', '#111'], speed: 260, shape: 'star', size: 5, life: 0.45 }); J.sfx.tone(1500 + a.n * 120, 0.05, 'square', 0.03, 2400);
             if (a.n >= 3 && a.n % 3 === 0) J.pop(p.x, p.y - 50, `${a.n}마리 관통!`, { size: 18, color: a.col, life: 0.7 });
+            if (a.frz && G.mons.includes(m)) { m.frz = a.frz;          // v20: 얼음 화살 — 꽁꽁
+              burst(p.x, p.y, { n: 10, color: ['#bae6fd', '#fff', '#38bdf8'], speed: 160, shape: 'star', size: 4, life: 0.5 }); J.sfx.tone(2400, 0.06, 'triangle', 0.03, 3000); }
+            if (a.phoenix) {          // v20: 불사조 화살 — 맞은 곳에서 불꽃 폭발 (주변 적도 한 번씩)
+              J.sfx.explode(); shk(0.35); J.flash('gold', 0.25);
+              burst(p.x, p.y, { n: 22, color: ['#f97316', '#fde047', '#ef4444', '#fff'], speed: 320, gravity: -150, shape: 'star', size: 6, life: 0.6 });
+              f.booms.push({ x: p.x, y: p.y, t: 0 });
+              for (const o of G.mons.slice()) { if (o === m || a.boom.has(o)) continue; const q = monMid(o);
+                if (Math.hypot(q.x - p.x, q.y - p.y) < 110 * u) { a.boom.add(o); skHit(o, a.dmg * 0.6); } } }
             if (a.chain && !a.zapped) { a.zapped = true;          // 번개가 옆 적 3마리로 튀어요
               const nb = G.mons.filter((o) => o !== m).sort((o1, o2) => Math.abs(o1.x - m.x) - Math.abs(o2.x - m.x)).slice(0, a.chain), pts = [p];
               for (const o of nb) { const q = monMid(o); pts.push(q); skHit(o, a.dmg * 0.7); burst(q.x, q.y, { n: 12, color: ['#facc15', '#fff', '#60a5fa'], speed: 240, shape: 'star', size: 4, life: 0.4 }); }
               f.zaps.push({ pts, t: 0, seed: Math.random() * 99 }); J.sfx.noise(0.2, 0.08, 3000); J.sfx.tone(1800, 0.15, 'sawtooth', 0.04, 400); shk(0.25); } } }
         const b = liveBoss(); if (b && !a.bossHit) { const bb = bossBox(b);
-          if (a.x > bb.x - R && a.x < bb.x + bb.w + R && a.y > bb.y - R && a.y < bb.y + bb.h + R) { a.bossHit = true; skBoss(a.dmg * (a.big ? 1.5 : 1), a.col); if (a.big) { shk(0.6); J.hitstop(0.08); } } }
+          if (a.x > bb.x - R && a.x < bb.x + bb.w + R && a.y > bb.y - R && a.y < bb.y + bb.h + R) { a.bossHit = true; skBoss(a.dmg * (a.big || a.phoenix ? 1.5 : 1), a.col); if (a.big || a.phoenix) { shk(0.6); J.hitstop(0.08); }
+            if (a.phoenix) { J.sfx.explode(); f.booms.push({ x: a.x, y: a.y, t: 0 }); burst(a.x, a.y, { n: 30, color: ['#f97316', '#fde047', '#ef4444', '#fff'], speed: 360, gravity: -150, shape: 'star', size: 7, life: 0.7 }); } } }
         for (const s of G.shards.slice()) if (Math.abs(s.x - a.x) < R + 20 && Math.abs(s.y - a.y) < R + 30) breakShard(s);
         if (SET.hq && Math.random() < 0.5) burst(a.x, a.y, { n: 2, color: [a.col, '#fff'], speed: 40, size: a.big ? 5 : 3, life: 0.3, gravity: 0 });
         if (a.x > J.W + 80 || a.y < -80 || a.y > J.H + 80) a.done = true;
       }
       for (let i = f.zaps.length - 1; i >= 0; i--) { f.zaps[i].t += dt; if (f.zaps[i].t > 0.35) f.zaps.splice(i, 1); }
-      return !alive && !f.zaps.length;
+      for (let i = f.booms.length - 1; i >= 0; i--) { f.booms[i].t += dt; if (f.booms[i].t > 0.45) f.booms.splice(i, 1); }          // v20
+      return !alive && !f.zaps.length && !f.booms.length;
     },
     draw(ctx, f) {
       const u = U();
@@ -2187,17 +2228,48 @@ const SKFX = {
         for (let j = 0; j < a.trail.length; j++) { const p = a.trail[j]; ctx.globalAlpha = 0.45 * (1 - j / a.trail.length); ctx.strokeStyle = a.col; ctx.lineWidth = (a.big ? 18 : 5) * u * (1 - j / a.trail.length) + 1;
           ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - Math.cos(a.ang) * (a.big ? 90 : 34) * u, p.y - Math.sin(a.ang) * (a.big ? 90 : 34) * u); ctx.stroke(); }
         ctx.restore();
-        J.glow(a.x, a.y, (a.big ? 70 : 24) * u, a.col + '88');
-        spr('skarw' + a.col, ARROW, palWith({ B: a.col, L: '#ffffff' }), a.x, a.y, a.sc * u, { ay: 0.5, rot: a.ang });
+        J.glow(a.x, a.y, (a.big ? 70 : a.phoenix ? 110 : 24) * u, a.col + '88');
+        if (a.phoenix) drawPhoenix(ctx, a, u, f.t);          // v20: 불사조 날개
+        if (a.frz) { ctx.save(); ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; const s = 9 * u;          // v20: 얼음 결정 반짝
+          for (let k = 0; k < 3; k++) { const r = k * Math.PI / 3 + f.t * 6; ctx.beginPath(); ctx.moveTo(a.x - Math.cos(r) * s, a.y - Math.sin(r) * s); ctx.lineTo(a.x + Math.cos(r) * s, a.y + Math.sin(r) * s); ctx.stroke(); } ctx.restore(); }
+        if (!a.phoenix) spr('skarw' + a.col, ARROW, palWith({ B: a.col, L: '#ffffff' }), a.x, a.y, a.sc * u, { ay: 0.5, rot: a.ang });
       }
       for (const z of f.zaps) { const al = 1 - z.t / 0.35; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (let i = 1; i < z.pts.length; i++) { const A = z.pts[0], B = z.pts[i], seg = [];
           for (let j = 0; j <= 6; j++) { const k = j / 6; seg.push([J.lerp(A.x, B.x, k) + (j && j < 6 ? Math.sin(z.seed + i * 3 + j * 2.1 + Math.floor(z.t * 30)) * 14 : 0), J.lerp(A.y, B.y, k) + (j && j < 6 ? Math.cos(z.seed + j * 1.7) * 12 : 0)]); }
           for (const [w, c] of [[9, 'rgba(96,165,250,.55)'], [4, '#facc15'], [1.5, '#fff']]) { ctx.globalAlpha = al; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); seg.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); } }
         ctx.restore(); }
+      for (const b of f.booms) { const k = b.t / 0.45, r = (30 + k * 100) * u; ctx.save();          // v20: 불사조 폭발 고리
+        ctx.globalAlpha = 1 - k; ctx.lineWidth = 10 * (1 - k) + 2; ctx.strokeStyle = '#111'; ctx.beginPath(); ctx.arc(b.x, b.y, r + 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 8 * (1 - k) + 1; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(253,224,71,' + (0.5 * (1 - k)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, r * 0.6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     },
   },
 };
+// v20: 불사조 화살 — 화살 위로 불꽃 날개·머리·꼬리를 벡터로 그려요 (날갯짓)
+function drawPhoenix(ctx, a, u, t) {
+  const fl = Math.sin(t * 16) * 0.5 + 0.5, S = 46 * u;
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.ang); ctx.lineJoin = 'round';
+  for (const sgn of [-1, 1]) {          // 위·아래 날개 (바깥 검정 → 주황 → 노랑)
+    const lift = (0.55 + fl * 0.6) * sgn;
+    [['#111', 1.12], ['#ef4444', 1], ['#f97316', 0.78], ['#fde047', 0.5]].forEach(([c, k]) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-S * 0.1, 0);
+      ctx.quadraticCurveTo(-S * 0.5 * k, S * lift * 1.3 * k, -S * 1.5 * k, S * lift * 1.1 * k);
+      ctx.lineTo(-S * 1.1 * k, S * lift * 0.7 * k); ctx.lineTo(-S * 1.35 * k, S * lift * 0.55 * k);
+      ctx.lineTo(-S * 0.9 * k, S * lift * 0.3 * k); ctx.closePath(); ctx.fill(); });
+  }
+  for (let i = 0; i < 3; i++) {          // 꼬리 불꽃 3갈래
+    const yy = (i - 1) * 12 * u + Math.sin(t * 20 + i) * 4 * u;
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(-S * 0.4, 0); ctx.quadraticCurveTo(-S * 1.3, yy * 1.4, -S * 2.1, yy * 2.2); ctx.quadraticCurveTo(-S * 1.2, yy * 0.6 + 5 * u, -S * 0.4, 4 * u); ctx.fill();
+    ctx.fillStyle = i === 1 ? '#fde047' : '#f97316'; ctx.beginPath(); ctx.moveTo(-S * 0.45, 0); ctx.quadraticCurveTo(-S * 1.25, yy * 1.3, -S * 1.95, yy * 2.05); ctx.quadraticCurveTo(-S * 1.2, yy * 0.6 + 3 * u, -S * 0.45, 2 * u); ctx.fill();
+  }
+  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(S * 0.05, 0, 13 * u, 0, Math.PI * 2); ctx.fill();          // 머리 · 볏 · 눈 · 부리
+  ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(S * 0.05, 0, 10 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(S * 0.0, -9 * u); ctx.lineTo(-S * 0.35, -22 * u - fl * 6 * u); ctx.lineTo(-S * 0.1, -6 * u); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(S * 0.1, -5 * u, 5 * u, 5 * u); ctx.fillStyle = '#111'; ctx.fillRect(S * 0.15, -4 * u, 2.5 * u, 3 * u);
+  ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(S * 0.25, -4 * u); ctx.lineTo(S * 0.55, 0); ctx.lineTo(S * 0.25, 5 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
 function updSkills(dt) {
   if (G.cut) { G.cut.t += dt; if (G.cut.t > 0.8) G.cut = null; }
   for (let i = G.auras.length - 1; i >= 0; i--) { G.auras[i].t += dt; if (G.auras[i].t > 0.3) G.auras.splice(i, 1); }
@@ -2584,8 +2656,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v19 업데이트: 검·활 단계를 따로 보여 줘요 · 화살은 닿는 적을 모두 꿰뚫어요 · 새 아이템 번개 구슬·광물 자석 · 폭탄이 2배 세졌어요 · 활 필살기 3개 추가!',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살·유도 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v20 업데이트: 활 필살기 3개 추가! 얼음 화살·유도 화살·불사조 화살 (유도 화살은 처음부터 있어요)',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
