@@ -52,6 +52,7 @@
    - v22: 부채 화살이 기본 — 처음부터 Q 필살기로 장착 · 활 기본 공격도 양옆 하늘색 화살 2발이 퍼짐(관통·40% 피해)
    - v24: 필살기 등급을 일반·영웅·전설 3가지로(영웅 보라 테두리·전설 반짝 금 테두리) · 처음에는 부채 화살 하나만 풀려 있어요(나머지는 뽑기)
    - v25: 화살 필살기는 궁수만, 검 필살기는 검사만(검 칸·활 칸 따로 장착, 칸마다 검/활 표시) · 검기가 부딪힌 적에게 진짜 피해(공격력×0.9, 치명타 ×1.5)
+  - v26: 번개 구슬 약하게 — 피해 절반(공격력×3+10) · 8마리 → 5마리 · 보스 피해 2배 → 1배 · 기절 0.5초
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -216,7 +217,7 @@ const BAG_SLOTS = ['potion', 'bomb', 'fire', 'ice', 'star', 'bolt', 'magnet'];  
 const ICE_T = 4, STAR_T = 6, MAG_T = 12;
 const bombDmg = () => Math.round(60 + G.lv * 14 + G.atk * 6);          // v19: 폭탄 공격력 더 크게! (v18: 30 + 강화×8)
 const ITEM_INFO = {
-  bolt: { name: '번개 구슬', desc: '적 8마리에 번개 쾅!' }, magnet: { name: '광물 자석', desc: `${MAG_T}초 광물 2배` },
+  bolt: { name: '번개 구슬', desc: '적 5마리에 번개 쾅!' }, magnet: { name: '광물 자석', desc: `${MAG_T}초 광물 2배` },
   ice: { name: '얼음 결정', desc: `모든 적 ${ICE_T}초 꽁꽁` }, star: { name: '무적 별', desc: `${STAR_T}초 동안 안 아파요` },
   potion: { name: '회복 물약', desc: 'HP +' + POTION_HEAL }, shield: { name: '보호 부적', desc: '실패해도 그대로' },
   luck: { name: '행운 클로버', desc: '다음 강화 +20%' }, bomb: { name: '결정 폭탄', desc: '모든 적 펑!' }, fire: { name: '불꽃 검기', desc: '8초 공격 2배' },
@@ -845,10 +846,11 @@ function useItem(k) {
     for (let i = 0; i < 8; i++) burst(J.rand(0, J.W), J.rand(J.H * 0.2, J.H * 0.75), { n: 6, color: ['#e0f2fe', '#fff', '#7dd3fc'], speed: 90, gravity: 60, shape: 'star', size: 5, life: 1 });
     J.pop(J.W / 2, J.H * 0.4, '꽁꽁! ❄ ' + ICE_T + '초', { size: 44, color: '#0284c7', life: 1.1 });
   } else if (k === 'bolt') {          // v19: 번개 구슬 — 가장 튼튼한 적 8마리 + 보스에게 번개가 쾅!
-    const d = Math.ceil(dmgNow() * 6 + 20), tg = G.mons.slice().sort((a, b) => b.hp - a.hp).slice(0, 8), xs = [];
-    for (const m of tg) { const bx = monBox(m), my = bx.y + bx.h / 2; xs.push(m.x); m.stun = Math.max(m.stun || 0, 1); hitMon(m, d, m.x, my, true);
+    // v26: 번개 구슬 약하게 — 피해 절반(×6+20 → ×3+10) · 8마리 → 5마리 · 보스 2배 → 1배 · 기절 1초 → 0.5초
+    const d = Math.ceil(dmgNow() * 3 + 10), tg = G.mons.slice().sort((a, b) => b.hp - a.hp).slice(0, 5), xs = [];
+    for (const m of tg) { const bx = monBox(m), my = bx.y + bx.h / 2; xs.push(m.x); m.stun = Math.max(m.stun || 0, 0.5); hitMon(m, d, m.x, my, true);
       burst(m.x, my, { n: 16, color: ['#facc15', '#fff', '#60a5fa', '#111'], speed: 300, shape: 'star', size: 5, life: 0.5 }); J.pop(m.x, bx.y - 12, '' + d, { size: 22, color: '#ca8a04', life: 0.7 }); }
-    const b = liveBoss(); if (b) { xs.push(b.x); hitBoss(b, d * 2); J.pop(b.x, bossBox(b).y - 20, '보스 -' + d * 2, { size: 28, color: '#ca8a04', life: 1 }); }
+    const b = liveBoss(); if (b) { xs.push(b.x); hitBoss(b, d); J.pop(b.x, bossBox(b).y - 20, '보스 -' + d, { size: 28, color: '#ca8a04', life: 1 }); }
     while (xs.length < 4) xs.push(J.rand(L.px + 120, J.W - 30));
     G.boltFx = { t: 0, xs: xs.map((x) => ({ x, seed: Math.random() * 99 })) };
     J.sfx.noise(0.5, 0.12, 2200); J.sfx.tone(120, 0.5, 'sawtooth', 0.09, 50); J.sfx.chord([988, 1319, 1976], 0.04, 0.3, 'square', 0.05, 0.05);
@@ -2788,7 +2790,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 처음엔 🏹 부채 화살만 있고, 나머지는 뽑기로 모아요 (일반·영웅·전설)', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v25 업데이트: 화살 필살기는 궁수만, 검 필살기는 검사만 써요! 검기 공격력도 세졌어요',
+  update_note: 'v26 업데이트: 번개 구슬이 약해졌어요! 이제 적 5마리에게만 떨어져요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
