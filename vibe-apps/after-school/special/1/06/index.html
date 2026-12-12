@@ -40,11 +40,15 @@ import * as THREE from 'three';
    주인공 노란 옷 소년 · 좀비 초록 · 방망이 갈색 · 배경 검은색 · 주로 빨강
    v2 카드: "너무 어려워요" → 목숨 3개·좀비 느리게·하트 아이템 / 새 적: 탑 벽을 타고 쫓아오는 왕문어
    v3 카드: "좀비가 보이게 해주세요" → 카메라를 탑 바깥·위로 빼서 더 멀리 보이게 · 좀비 몸 밝게 + 발밑 초록 빛
-            · 머리 위 경고 표시(탑 뒤에 있어도 보여요) · 오른쪽 좀비 레이더 · 가까워지면 "크르릉" 소리 */
+            · 머리 위 경고 표시(탑 뒤에 있어도 보여요) · 오른쪽 좀비 레이더 · 가까워지면 "크르릉" 소리
+   v4 카드: "좀비가 느려지게 해줘요" → 좀비 걷기·옆걸음·뛰기 모두 느리게 · 반 넘어도 조금만 빨라짐
+            · 시작할 때 "좀비가 느려졌어요!" 알림 + 느린 소리 */
 const C = {
   hero: 0xfacc15, zombie: 0x4ade80, bat: 0x8b5a2b, red: 0xef4444,
   runSpeed: 10,        // 달리는 속도 (v2: 11 → 10)
   hard: 1.0,           // 좀비 수·속도 배율 (v2: 1.3 → 1.0, 보통)
+  zSlow: 0.55,         // v4: 좀비 걷는 속도 배율 (1 → 0.55, 거의 반으로 느리게)
+  halfBoost: 1.1,      // v4: 반 넘었을 때 좀비 빨라지는 정도 (1.25 → 1.1)
   lives: 3,            // 목숨 (v2: 1 → 3)
   stageLen: 300,       // 한 단계 길이 (m)
   bossHp: 8,           // 좀비 왕 체력 (v2: 10 → 8)
@@ -1066,7 +1070,7 @@ J.start({
   author: '06번 황성윤', lives: C.lives, stars: [600, 1400, 2400],
   sound: { sfx: 'retro', bgm: 'tense' },
   howto: ['⬅️ ➡️ 방향키(또는 끌기)로 좀비를 피해요', '⬆️·스페이스(또는 톡)로 점프! 가시·통을 넘어요', '🏏 방망이를 2번 연속 먹으면 5초 무적!', '🐙 문어가 쫓아오면 방망이를 먹어 던져요!', '📡 오른쪽 레이더로 좀비가 오는 칸을 봐요'],
-  update_note: 'v3 업데이트: 좀비가 잘 보여요! 머리 위 표시 · 좀비 레이더가 생겼어요',
+  update_note: 'v4 업데이트: 좀비가 느려졌어요! 이제 더 쉽게 피할 수 있어요',
   theme: { bg1: '#050505', bg2: '#3b0606', accent: '#ef4444' },
   init() {
     for (const p of projs) scene.remove(p.mesh); projs = []; pend = [];
@@ -1084,6 +1088,12 @@ J.start({
     B.crown.visible = localStorage.getItem(SAVE_CLEAR) === '1';
     $id('runStats').innerHTML = '';
     applyStage(0); updateTrack(0); placePlayer(); camSnap = true;
+    // v4: 시작하자마자 "좀비가 느려졌어요!" 알림 + 느릿느릿 내려가는 소리 + 초록 반짝이
+    pend.push({ t: 0.6, fn: () => {
+      banner('🐢 좀비가 느려졌어요!', '#86efac', 30);
+      J.sfx.tone(523, 0.25, 'square', 0.05, 392); J.sfx.tone(392, 0.4, 'square', 0.05, 262, 0.25);
+      J.sparkle(J.W / 2, J.H * 0.36, '#86efac'); J.flash('gold', 0.25);
+    } });
   },
   resize: resize3d,
   update(dt) {
@@ -1110,7 +1120,7 @@ J.start({
     inkT = Math.max(0, inkT - dt);
 
     if (phase === 'run') {
-      if (!half && sp >= 1.5 * L) { half = true; zMult = 1.25; banner('반 넘었어요! 좀비가 빨라져요!', '#ef4444', 28); J.flash('hurt', 0.5); J.sfx.tone(200, 0.6, 'sawtooth', 0.08, 80); }
+      if (!half && sp >= 1.5 * L) { half = true; zMult = C.halfBoost; banner('반 넘었어요! 좀비가 빨라져요!', '#ef4444', 28); J.flash('hurt', 0.5); J.sfx.tone(200, 0.6, 'sawtooth', 0.08, 80); }
       if (sp >= (stage + 1) * L) { openCards(); return; }
       if (!octDone[stage] && C.octDur[stage] > 0 && sp >= (stage + 0.15) * L) startOct();
       if ((spawnT -= dt) <= 0) { spawn(); spawnT = Math.max(0.55, (1.1 - stage * 0.12 - Math.min(0.2, playT * 0.003)) / C.hard * (oct && !oct.leaving ? 1.5 : 1)); }
@@ -1130,12 +1140,12 @@ J.start({
         if (o.fly.t > 1.6) { scene.remove(o.mesh); objs.splice(i, 1); }
         continue;
       }
-      const zf = ZOMBIE[o.type] ? zMult * C.hard : 1;
+      const zf = ZOMBIE[o.type] ? zMult * C.hard * C.zSlow : 1;
       o.s += o.vs * zf * slow * dt;
-      if (o.type === 'zig') o.lx = J.clamp(o.base + Math.sin(playT * 2.4 + o.ph) * 1.3, -1.6, 1.6);
+      if (o.type === 'zig') o.lx = J.clamp(o.base + Math.sin(playT * 1.7 + o.ph) * 1.3, -1.6, 1.6);   // v4: 옆걸음도 느리게
       if (o.type === 'hop') {
         o.hopT += dt * slow;
-        if (o.hopT > 0.9) { o.hopT = 0; o.from = o.lx; o.to = J.pick(lanes); }
+        if (o.hopT > 1.25) { o.hopT = 0; o.from = o.lx; o.to = J.pick(lanes); }
         const k = Math.min(1, o.hopT / 0.6); o.lx = J.lerp(o.from, o.to, k); o.y = Math.sin(Math.PI * k) * 1.1;
       }
       if (o.type === 'barrel') o.mesh.userData.roll.rotation.x += -o.vs * slow * dt * 2;
@@ -1143,7 +1153,7 @@ J.start({
       if (o.type === 'tent') { tentUpdate(o, dt); if (o.dead) { scene.remove(o.mesh); objs.splice(i, 1); continue; } }
       if (o.type === 'gem' && up.magnet && Math.abs(o.s - sp) < 7) { o.s = J.lerp(o.s, sp, dt * 6); o.lx = J.lerp(o.lx, lx, dt * 6); }
       placeObj(o);
-      if (ZOMBIE[o.type]) animZombie(o, dt * slow);
+      if (ZOMBIE[o.type]) animZombie(o, dt * slow, 4.5);   // v4: 다리도 느릿느릿
       if (o.s + (o.off || 0) * 2 < sp - 8) { scene.remove(o.mesh); objs.splice(i, 1); continue; }
       const ahead = o.s + (o.off || 0) - sp;
       if (o.mk) {   // v3: 앞에 있는 좀비는 머리 위 표시가 깜빡이고, 가까워지면 "크르릉"
