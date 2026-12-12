@@ -37,6 +37,7 @@
    - v5: 내 체력 대폭 늘림(HP 300 · 물약·회복도 커짐) · 새 보스 「결정 드래곤」(대왕과 번갈아 와요) · 새 적 「결정 박쥐」(하늘에서 휙)
    - v6: 적 체력 대폭 늘림(2.2배) · 보스 체력 늘림 · 새 적 「결정 기사」(방패를 들면 거의 안 아파요, 대왕이 불러요)
    - v7: 적들이 더 빨리 와요(1.35배) · 보스도 빨라짐 · 새 보스 「결정 거미 여왕」(점프 내려찍기·거미줄) · 새 적 「결정 거미」(줄을 바꾸며 빨리 와요)
+   - v11: 보스가 1분마다 와요(5분 → 1분) · 보스 체력 증가는 완만하게 · 3·2·1 경고음과 빨간 번쩍임
    - v8: 넉백 없앰(베어도 적이 뒤로 안 밀려요, 부딪힌 적은 붙어서 깨물어요) · 새 보스 「결정 해골 마왕」(순간이동 지팡이 내려치기·결정 구슬·해골 부르기, 첫 보스로 등장) · 새 적 「결정 해골」(뼈다귀를 던지고, 쓰러져도 한 번 다시 일어나요)
    - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
    - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
@@ -287,8 +288,8 @@ const CRYSTAL = ['#22d3ee', '#cffafe', '#ffffff', '#111111'];
 const PURPLE = ['#a855f7', '#f3e8ff', '#ffffff', '#111111'];
 
 /* ---------------- 단계 ---------------- */
-// v2: 단계가 끝없이 이어져요. 5분마다 결정화 대왕이 쳐들어와요.
-const BOSS_EVERY = 300;
+// v2: 단계가 끝없이 이어져요. v11: 1분마다 보스가 쳐들어와요 (300 → 60초)
+const BOSS_EVERY = 60;
 const THEMES = [
   { name: '하얀 들판', bg: ['#ffffff', '#f1f5f9'], far: '#eef2f6', mid: '#d1d5db', deco: 'hill' },
   { name: '결정 동굴', bg: ['#f8fbff', '#dbeafe'], far: '#e0ecfb', mid: '#93c5fd', deco: 'crystal' },
@@ -498,7 +499,7 @@ function sortie() {
 }
 function spawnBoss() {
   G.bossN++; G.nextBoss += BOSS_EVERY; G.bossWarn = false;
-  const hp = Math.round(BOSS_HP * (1 + (G.bossN - 1) * 0.8) * (1 + G.lv * 0.12));
+  const hp = Math.round(BOSS_HP * (1 + (G.bossN - 1) * 0.3) * (1 + G.lv * 0.12));   // v11: 자주 오니까 체력은 조금씩만 (0.8 → 0.3)
   const kind = ['king', 'lich', 'dragon', 'queen'][G.bossN % 4];          // v8: 해골 마왕 → 결정 드래곤 → 거미 여왕 → 결정화 대왕 차례로
   G.boss = { x: J.W + 120, y: 0, hp, max: hp, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, n: G.bossN, kind, yo: 0, alpha: 1, name: kind === 'dragon' ? '결정 드래곤' : kind === 'queen' ? '결정 거미 여왕' : kind === 'lich' ? '결정 해골 마왕' : '결정화 대왕' };
   banner(`보스 등장! Lv.${G.bossN}`, G.boss.name + (kind === 'dragon' ? '이 날아왔어요!' : kind === 'queen' ? '이 기어 왔어요!' : kind === 'lich' ? '이 나타났어요!' : '이 쳐들어왔어요!'), '#dc2626');
@@ -790,8 +791,9 @@ function updBoss(b, dt) {
       J.addScore(800 * b.n, b.x, bb.y, { noCombo: true }); addFly('gem', b.x, bb.y + bb.h / 2, 20 + b.n * 5);
       J.confetti(); J.flash('gold', 1); shk(1); J.hitstop(0.2); J.sfx.win();
       G.kills++; G.bossKills++; G.boss = null; G.hp = Math.min(G.maxHp, G.hp + 120); addPower(100);
+      G.nextBoss = Math.max(G.nextBoss, G.battleT + BOSS_EVERY); G.bossWarn = false; G.bossBeep = 0;   // v11: 쓰러뜨리고 1분 뒤 다음 보스
       SAVE.clears++; saveAll();
-      banner(`${b.name || '결정화 대왕'} Lv.${b.n} 처치!`, 'HP +120 · 5분 뒤 더 센 보스가 와요!', '#f59e0b');
+      banner(`${b.name || '결정화 대왕'} Lv.${b.n} 처치!`, 'HP +120 · 1분 뒤 더 센 보스가 와요!', '#f59e0b');
     }
   }
 }
@@ -1369,10 +1371,12 @@ function updBattle(dt) {
       if (isWolf(m.type) && m.st !== 'run') { m.st = 'run'; m.s = 0; }
     }
   }
-  // v2: 5분마다 보스
+  // v2: 5분마다 보스 → v11: 1분마다 보스
   if (!G.boss && !G.over) {
     if (!G.bossWarn && G.nextBoss - G.battleT < 10) { G.bossWarn = true; banner('보스가 곧 와요!', '10초 남았어요', '#dc2626'); J.sfx.tone(440, 0.2, 'square', 0.06); J.sfx.tone(440, 0.2, 'square', 0.06, 0, 0.3); }
-    if (G.battleT >= G.nextBoss) spawnBoss();
+    { const left = G.nextBoss - G.battleT, k = Math.ceil(left);          // v11: 3·2·1 경고음 + 빨간 번쩍임
+      if (left > 0 && k <= 3 && k !== G.bossBeep) { G.bossBeep = k; J.sfx.tone(520 + (3 - k) * 160, 0.15, 'square', 0.07); J.flash('hurt', 0.25); shk(0.15); J.pop(J.W / 2, J.H * 0.38, String(k), { size: 64, color: '#dc2626' }); } }
+    if (G.battleT >= G.nextBoss) { G.bossBeep = 0; J.sfx.chord([196, 247, 294], 0.06, 0.45, 'sawtooth', 0.07); J.flash('hurt', 0.6); shk(0.5); spawnBoss(); }
   }
   updWave(dt); updSkills(dt);
   if (J.pressed('q') || J.pressed('Q') || J.pressed('4')) doSpecial();
@@ -1926,8 +1930,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 5분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v10 업데이트: 새 필살기 12개! 대장간 「📜 필살기」에서 뽑고 강화해요. 벨 때마다 검기가 날아가요',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v11 업데이트: 이제 보스가 1분마다 와요! 3·2·1 경고가 울리면 준비해요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
