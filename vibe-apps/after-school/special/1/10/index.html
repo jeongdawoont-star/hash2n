@@ -48,7 +48,9 @@ const C = {
   heartDrop: 0.25,          // 적을 해치우면 하트가 나올 확률 (기획서: 2.5 → 25%)
   powerDrop: 0.10,          // 파워업 아이템이 나올 확률
   speed: 6.2,               // 전사 걷는 속도
-  stageKills: [12, 16, 20], // 단계마다 해치울 고블린 수 (보통 난이도)
+  stageKills: [10, 10, 10], // v2: 고블린 10마리마다 다음 레벨로!
+  itemMaxR: 17.2,           // v2: 아이템은 돌 울타리 안쪽(전사가 닿는 곳)에만 떨어져요
+  magnet: 3.2,              // v2: 가까운 아이템은 전사에게 끌려와요
   bossHp: 70,
   arena: 19,
 };
@@ -420,7 +422,7 @@ function startStage(i) {
   stage = i; stageKills = 0; stageTime = 0; spawnT = 1.2; mode = 'fight';
   applyTheme(i);
   if (i < 3) {
-    showBanner(`${i + 1}단계!`, STAGES[i].name);
+    showBanner(`레벨 ${i + 1}!`, STAGES[i].name);
     J.sfx.power(); J.flash('gold', 0.5);
   } else {
     mode = 'bossIntro'; modeT = 0;
@@ -462,8 +464,13 @@ function dropItem(x, z, forceKind) {
     else if (r < up.heart + C.powerDrop) kind = J.pick(['flame', 'boots', 'shield']);
     else return;
   }
-  const b = buildItem(kind); b.g.position.set(x, 0, z); scene.add(b.g);
-  items.push({ kind, b, x, z, t: 0 });
+  // v2 버그 고침: 맵 끝 돌 사이에 끼지 않게 안쪽으로 톡 튀어 들어와요
+  const r = Math.hypot(x, z), sx = x, sz = z;
+  let fly = 0;
+  if (r > C.itemMaxR) { x *= C.itemMaxR / r; z *= C.itemMaxR / r; fly = 0.45; }
+  const b = buildItem(kind); b.g.position.set(sx, 0, sz); scene.add(b.g);
+  items.push({ kind, b, x, z, sx, sz, fly, flyMax: fly, t: 0 });
+  if (fly) { const p = toScreen(sx, 1, sz); J.burst(p.x, p.y, { n: 8, color: [ITEMS[kind].css, '#fff'], speed: 120, size: 5, life: 0.4 }); J.sfx.tone(660, 0.08, 'triangle', 0.04, 990); }
 }
 
 // ---------- 다치기: 고블린에 닿으면 목숨 ½
@@ -555,8 +562,10 @@ function hitBoss(dmg) {
 function stageClear() {
   mode = 'clearing'; modeT = 0;
   J.addScore(100 * (stage + 1), J.W / 2, J.H / 2 - 40, { noCombo: true });
-  showBanner(`${stage + 1}단계 클리어!`, '잘했어요, 용감한 전사!');
+  showBanner(`레벨 ${stage + 2}로 올라가요!`, `고블린 ${C.stageKills[stage]}마리를 해치웠어요!`);
   J.sfx.win(); J.flash('gold', 0.8); J.confetti();
+  { const p = toScreen(P.x, 2.6, P.z); J.sparkle(p.x, p.y, '#fde047'); J.burst(p.x, p.y, { n: 30, color: ['#fde047', '#a5b4fc', '#fff'], speed: 260, shape: 'star' }); }
+  addRing(P.x, P.z, 0xfde047, 8, 0.6); addRing(P.x, P.z, 0x818cf8, 5, 0.45);
   for (const e of [...enemies]) { const p = toScreen(e.x, 1, e.z); J.burst(p.x, p.y, { n: 14, color: ['#a78bfa', '#fff'] }); scene.remove(e.b.g); }
   enemies = [];
   for (const s of shots) scene.remove(s.m); shots = [];
@@ -738,7 +747,7 @@ function drawStageBar(ctx) {
   const need = C.stageKills[stage], k = Math.min(1, stageKills / need);
   J.roundRect(x - 4, y - 4, w + 8, 30, 12, 'rgba(15,23,42,.8)', '#4338ca');
   J.roundRect(x, y, Math.max(0.01, w * k), 22, 9, '#6366f1');
-  J.text(`${stage + 1}단계 ${STAGES[stage].name} · 고블린 ${Math.min(stageKills, need)}/${need}`, J.W / 2, y + 11, { size: 14, color: '#fff' });
+  J.text(`레벨 ${stage + 1} ${STAGES[stage].name} · 고블린 ${Math.min(stageKills, need)}/${need}`, J.W / 2, y + 11, { size: 14, color: '#fff' });
 }
 function drawControls(ctx) {
   const d = dpad(), pt = J.input.pointer;
@@ -830,6 +839,7 @@ J.start({
   sound: { sfx: 'heavy', bgm: 'epic' },
   howto: ['⬅️⬆️⬇️➡️ 방향키(화면 오른쪽 아래)로 움직여요', '가까이 가면 칼을 휘둘러요 · Space/🌪️ 회오리 베기', '고블린에 닿으면 하트 ½ · 💖 하트를 먹으면 +1'],
   theme: { bg1: '#0b1026', bg2: '#1e3a8a', accent: '#facc15' },
+  update_note: 'v2 업데이트: 고블린 10마리마다 레벨 업! 돌 사이에 낀 아이템도 이제 먹을 수 있어요',
   init() {
     clearWorld();
     up = { pow: 1, range: 1, spd: 1, aspd: 1, spinCd: 5, heart: C.heartDrop, list: [] };
@@ -851,7 +861,7 @@ J.start({
     if (dying) dt *= 0.45; // 보스가 쓰러질 때 슬로 모션
     elapsed += dt; stageTime += dt;
     maxCombo = Math.max(maxCombo, J.combo);
-    if (introPending) { introPending = false; showBanner('1단계!', STAGES[0].name); J.sfx.power(); }
+    if (introPending) { introPending = false; showBanner('레벨 1!', STAGES[0].name); J.sfx.power(); }
     // 이동
     const mv = readMove(), spd = C.speed * up.spd * (P.speedT > 0 ? 1.6 : 1);
     P.moving = Math.hypot(mv.x, mv.y) > 0.1;
@@ -931,6 +941,15 @@ J.start({
     // 아이템
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]; it.t += dt;
+      if (it.fly > 0) { // 돌 울타리 쪽에서 안쪽으로 포물선 점프
+        it.fly = Math.max(0, it.fly - dt); const k = 1 - it.fly / it.flyMax;
+        it.b.g.position.set(J.lerp(it.sx, it.x, k), Math.sin(k * Math.PI) * 2, J.lerp(it.sz, it.z, k));
+        if (it.fly === 0) addRing(it.x, it.z, ITEMS[it.kind].color, 2, 0.3);
+      } else {
+        const md = Math.hypot(P.x - it.x, P.z - it.z);
+        if (md < C.magnet && md > 0.01) { const pull = (C.magnet - md + 1) * 3 * dt; it.x += (P.x - it.x) / md * pull; it.z += (P.z - it.z) / md * pull; }
+        it.b.g.position.set(it.x, 0, it.z);
+      }
       it.b.g.visible = !(it.t > 9 && Math.floor(it.t * 10) % 2);
       if (it.t > 12) { scene.remove(it.b.g); items.splice(i, 1); continue; }
       if (Math.hypot(it.x - P.x, it.z - P.z) < 1.2) {
