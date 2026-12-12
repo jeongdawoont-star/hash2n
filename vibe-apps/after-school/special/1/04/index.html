@@ -21,7 +21,8 @@
    주인공: 회색 돌멩이 짱돌  /  적: 울퉁불퉁 돌·하트 돌·삼각형 돌·빛나는 돌·거대한 돌·보스 돌
    규칙 1) 돌 조각 50개 → 적이 더 아프게 때려요   2) 돌 조각 10개마다 능력 카드   3) 돌 조각 100개 → 보스 등장
    v2) 돌 조각 20개마다 12가지 중 하나로 랜덤 진화!  · 75개에 새 맵 「용암 골짜기」 · 보스 체력이 내 힘에 맞춰 늘어나요
-   v3) 진화가 겹쳐요(능력이 모두 함께 작동) · 머리띠·어깨 갑옷·진화 보석·발밑 마법진으로 더 멋있는 짱돌 */
+   v3) 진화가 겹쳐요(능력이 모두 함께 작동) · 머리띠·어깨 갑옷·진화 보석·발밑 마법진으로 더 멋있는 짱돌
+   v4) 보스 패턴 강화(돌비·소용돌이·연속 박치기·충격파) · 진화 100가지 · 새 아이템 「무지개 조각」 1개 = 바로 진화! */
 const CARD_EVERY = 10, ANGRY_AT = 50, BOSS_AT = 100, EVO_EVERY = 20, LAVA_AT = 75;
 const ME = { speed: 235, r: 19, col: ['#f3f4f6', '#9ca3af', '#374151'] };       // 주인공만 회색!
 const BASE = { dmg: 5, fire: 0.5, range: 240, bullet: 6 };                       // 공격력 5 → 보통 적은 한 방
@@ -34,7 +35,7 @@ const FOE = {
   lava:  { name: '용암 돌', hp: 8, grow: true, r: 21, sp: 66, touch: 1, shard: 2, score: 25, col: ['#78716c', '#44403c', '#0c0a09'], shape: 'bumpy', move: 'chase', magma: true },   // v2 새 적: 부서지면 불똥 4개!
 };
 const BOSS = { name: '보스 돌', hp: 400, r: 62, touch: 3, score: 1000, col: ['#fed7aa', '#ea580c', '#431407'] };   // v2: 체력은 내 공격 힘에 맞춰 늘어나요(최소 400)
-const BOSS_SEC = 38;   // 쉬지 않고 맞혀도 약 38초는 버티는 체력
+const BOSS_SEC = 42;   // 쉬지 않고 맞혀도 약 42초는 버티는 체력 (v4: 조금 더 튼튼)
 const STAGES = [
   { name: '1단계', sub: '초록 들판', grass: ['#86efac', '#16a34a'], dark: '#166534', sea: ['#7dd3fc', '#0284c7'], mix: ['rough', 'rough', 'rough', 'rough', 'heart', 'shiny'], every: 1.25 },
   { name: '2단계', sub: '바닷가 언덕', grass: ['#6ee7b7', '#059669'], dark: '#065f46', sea: ['#67e8f9', '#0e7490'], mix: ['rough', 'rough', 'rough', 'tri', 'tri', 'heart', 'shiny'], every: 1.05 },
@@ -54,8 +55,8 @@ const POWER = {
   shield: { icon: '🛡️', name: '돌 방패!', col: '#a5f3fc', time: 10 },
 };
 // v2: 12가지 진화 (돌 조각 20개마다 랜덤으로 하나, 겹치지 않아요)
-const EVOS = [
-  { id: 'fire',    name: '불꽃 돌',   desc: '돌이 불타서 +3 더 아파요',      col: ['#fed7aa', '#f97316', '#7c2d12'], shot: '#fb923c' },
+const EVO_BASE = [
+  { id: 'fire',   name: '불꽃 돌',   desc: '돌이 불타서 +3 더 아파요',      col: ['#fed7aa', '#f97316', '#7c2d12'], shot: '#fb923c' },
   { id: 'ice',     name: '얼음 돌',   desc: '맞은 적이 꽁꽁 느려져요',       col: ['#e0f2fe', '#38bdf8', '#0c4a6e'], shot: '#7dd3fc' },
   { id: 'thunder', name: '번개 돌',   desc: '맞히면 옆 적에게 번개 찌릿!',   col: ['#fef9c3', '#eab308', '#713f12'], shot: '#fde047' },
   { id: 'diamond', name: '다이아 돌', desc: '단단해서 +6 더 아파요',         col: ['#f0fdfa', '#5eead4', '#115e59'], shot: '#99f6e4' },
@@ -68,10 +69,27 @@ const EVOS = [
   { id: 'steel',   name: '강철 돌',   desc: '12초마다 방패가 생겨요',        col: ['#f1f5f9', '#64748b', '#0f172a'], shot: '#cbd5e1' },
   { id: 'star',    name: '별빛 돌',   desc: '돌이 적을 뚫고 지나가요',       col: ['#fefce8', '#facc15', '#a16207'], shot: '#fef08a' },
 ];
+// v4: 진화 100가지! (기본 12가지 × 슈퍼·메가·황금·그림자·무지개·우주·전설·신화 등급) — 등급이 높을수록 힘이 더 세져요
+const EVO_TIER = [
+  {}, { name: '슈퍼' }, { name: '메가' },
+  { name: '황금',   col: ['#fef9c3', '#eab308', '#713f12'], shot: '#fde047' },
+  { name: '그림자', col: ['#c7d2fe', '#4338ca', '#1e1b4b'], shot: '#818cf8' },
+  { name: '무지개', col: ['#fbcfe8', '#ec4899', '#581c87'], shot: '#f9a8d4' },
+  { name: '우주',   col: ['#e0e7ff', '#6366f1', '#020617'], shot: '#a5b4fc' },
+  { name: '전설',   col: ['#ffedd5', '#f97316', '#7c2d12'], shot: '#fdba74' },
+  { name: '신화',   col: ['#ffffff', '#22d3ee', '#164e63'], shot: '#a5f3fc' },
+];
+const EVOS = [];
+for (let t = 0; t < EVO_TIER.length && EVOS.length < 100; t++) for (const b of EVO_BASE) {
+  if (EVOS.length >= 100) break;
+  const T = EVO_TIER[t];
+  EVOS.push(Object.assign({}, b, { no: EVOS.length, tier: t, name: t ? T.name + ' ' + b.name : b.name, desc: t ? b.desc + ' · 힘 +' + t * 2 : b.desc, col: T.col || b.col, shot: T.shot || b.shot }));
+}
+const EVO_SHARD_DROP = { shiny: 0.35, giant: 0.25 };   // v4 새 아이템: 무지개 조각 (먹으면 바로 진화!)
 /* ======================================================================== */
 
 const SAVE_KEY = 'jjangdol_save_04';
-let rec = { best: 0, cleared: false, grade: '-' };
+let rec = { best: 0, cleared: false, grade: '-', dex: [] };
 try { rec = Object.assign(rec, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
 function saveRec(won, grade) {
   rec.best = Math.max(rec.best, shards);
@@ -84,6 +102,8 @@ function saveRec(won, grade) {
 let c;   // 그리기 도구(ctx)
 let me, shots, foes, eshots, items, shards, stage, spawnT, fireT, up, cardUI, pendingCards, boss, bossOn, banner, stats, pw, credits, deco, clouds, demo, dangerT;
 let evo, evoN, evoUI, pendingEvo, usedEvo, bolts, spikeT, steelT;   // v2 진화
+let drops = [], rainbowT = 18;   // v4: 보스 돌비 · 무지개 조각 타이머
+if (!Array.isArray(rec.dex)) rec.dex = [];
 let evos = [];   // v3: 진화가 차곡차곡 겹쳐요 (evo = 가장 최근 진화)
 function has(id) { return evos.some(e => e.id === id); }
 
@@ -91,8 +111,8 @@ J.start({
   id: 'jjangdol-04', title: '짱돌', author: '04번 최민준', lives: 3, stars: [800, 2500, 4500],
   desc: '들판에 돌 군단이 쳐들어왔어요! 회색 돌멩이 짱돌이 돌을 던져 물리쳐요.',
   sound: { sfx: 'heavy', bgm: 'epic' },
-  howto: ['⬅️➡️⬆️⬇️ 방향키나 화면을 끌어서 움직여요', '돌은 가까운 적에게 저절로 날아가요', '돌 조각 10개마다 능력 카드, 20개마다 진화가 겹쳐요!', '돌 조각 100개면 보스가 나와요'],
-  update_note: 'v3 업데이트: 진화가 차곡차곡 겹쳐요 · 머리띠 짱돌로 더 멋있게!',
+  howto: ['⬅️➡️⬆️⬇️ 방향키나 화면을 끌어서 움직여요', '돌은 가까운 적에게 저절로 날아가요', '돌 조각 10개마다 능력 카드, 20개마다 진화가 겹쳐요!', '무지개 조각을 먹으면 바로 진화해요', '돌 조각 100개면 보스가 나와요'],
+  update_note: 'v4 업데이트: 진화 100가지 · 무지개 조각 1개면 바로 진화 · 보스가 훨씬 세졌어요!',
   theme: { bg1: '#14532d', bg2: '#16a34a', accent: '#4ade80' },
   init() {
     me = { x: J.W / 2, y: J.H * 0.55, r: ME.r, vx: 0, vy: 0, step: 0, lookX: 0, lookY: -1, recoil: 0, tilt: 0 };
@@ -102,6 +122,7 @@ J.start({
     pw = { triple: 0, magnet: 0, shield: 0 };
     stats = { kills: 0, maxCombo: 0, time: 0, bossKilled: false, hurt: 0 };
     evo = null; evos = []; evoN = 0; evoUI = null; pendingEvo = 0; usedEvo = []; bolts = []; spikeT = 2.5; steelT = 3;
+    drops = []; rainbowT = 18;
     if (!deco) makeDeco();
   },
   idle(dt) { if (demo) demo.t += dt; },
@@ -140,7 +161,7 @@ J.start({
       const base = Math.atan2(tg.y - me.y, tg.x - me.x);
       const dirs = volley();
       const sp = 470 + up.rng * 25;
-      for (const d of dirs) shots.push({ x: me.x, y: me.y - 4, vx: Math.cos(base + d) * sp, vy: Math.sin(base + d) * sp, r: BASE.bullet + up.rng * 1.6 + evoN * 0.6, go: 0, spin: J.rand(0, 6), tr: [], col: evo ? evo.shot : null, cols: evos.map(e => e.shot), pierce: has('star') ? 2 : 0, hitList: [] });
+      for (const d of dirs) shots.push({ x: me.x, y: me.y - 4, vx: Math.cos(base + d) * sp, vy: Math.sin(base + d) * sp, r: BASE.bullet + up.rng * 1.6 + Math.min(evoN, 8) * 0.6, go: 0, spin: J.rand(0, 6), tr: [], col: evo ? evo.shot : null, cols: evos.slice(-6).map(e => e.shot), pierce: has('star') ? 2 : 0, hitList: [] });
       J.sfx.shoot(); me.recoil = 1;
     }
 
@@ -159,6 +180,18 @@ J.start({
     }
     foes = foes.filter(f => !f.dead);
     if (boss) updateBoss(dt);
+    if (drops.length) updateDrops(dt);
+    if (!bossOn) {   // v4: 가끔 무지개 조각이 들판에 나타나요
+      rainbowT -= dt;
+      if (rainbowT <= 0) {
+        rainbowT = J.rand(22, 30);
+        const rx = J.rand(60, J.W - 60), ry = J.rand(140, J.H - 100);
+        items.push({ kind: 'evo', x: rx, y: ry, vx: 0, vy: 0, t: 0 });
+        J.sfx.chord([1319, 1568, 2093], 0.05, 0.3, 'triangle', 0.06);
+        J.burst(rx, ry, { n: 20, color: ['#f472b6', '#facc15', '#4ade80', '#38bdf8', '#a78bfa'], speed: 160, shape: 'star', gravity: 0 });
+        J.pop(rx, ry - 30, '무지개 조각이 나타났어요!', { size: 17, color: '#f0abfc', life: 1.4 });
+      }
+    }
 
     // ---- 돌 날아가기 · 맞히기
     for (const s of shots) { s.tr.push(s.x, s.y); if (s.tr.length > 10) s.tr.splice(0, 2); s.x += s.vx * dt; s.y += s.vy * dt; s.go += Math.hypot(s.vx, s.vy) * dt; s.spin += dt * 14; }
@@ -211,7 +244,7 @@ J.start({
       it.x += it.vx * dt; it.y += it.vy * dt; it.vx *= 0.9; it.vy *= 0.9;
       const dx = me.x - it.x, dy = me.y - it.y, d = Math.hypot(dx, dy) || 1;
       if (it.t > 0.35 && d < pull) { const sp = 420 + (pull - Math.min(d, pull)) * 2; it.x += dx / d * sp * dt; it.y += dy / d * sp * dt; }
-      if (it.t > 14 && it.kind !== 'shard') { items.splice(i, 1); continue; }
+      if (it.t > (it.kind === 'evo' ? 20 : 14) && it.kind !== 'shard') { items.splice(i, 1); continue; }
       if (d < me.r + 12 && it.t > 0.2) { items.splice(i, 1); pickItem(it); }
     }
   },
@@ -224,6 +257,7 @@ J.start({
     for (const s of shots) drawShot(s);
     for (const f of foes) drawFoe(f);
     if (boss) drawBoss();
+    drawDrops();
     for (const s of eshots) drawEShot(s);
     drawBolts();
     drawMe();
@@ -239,7 +273,9 @@ J.start({
 
 /* ============================== 규칙 도우미 ============================== */
 function fireGap() { return Math.max(0.11, BASE.fire * Math.pow(0.8, up.spd) * (has('wind') ? 0.8 : 1)); }
-function myPower() { return BASE.dmg + up.atk * 5 + evoN + (has('fire') ? 3 : 0) + (has('diamond') ? 6 : 0); }
+function myPower() { return BASE.dmg + up.atk * 5 + evoN + (has('fire') ? 3 : 0) + (has('diamond') ? 6 : 0) + evoBonus(); }
+function evoBonus() { let s = 0; for (const e of evos) s += e.tier * 2; return s; }   // v4: 높은 등급 진화일수록 힘 +
+function uniqEvo(list) { return list.filter((e, i) => list.findIndex(o => o.id === e.id) === i); }   // 같은 능력 그림은 한 번만
 function volley() {
   const twin = has('twin');
   if (pw.triple > 0) return twin ? [-0.38, -0.13, 0.13, 0.38] : [-0.26, 0, 0.26];
@@ -299,10 +335,11 @@ function evoTick(dt) {
 }
 function openEvo() {
   pendingEvo--;
-  const pool = EVOS.filter(e => !has(e.id));   // v3: 이미 가진 진화는 빼고 새 진화를 더해요
+  const pool = EVOS.filter(e => !evos.includes(e));   // v4: 100가지 중 아직 안 한 진화
   if (!pool.length) return;
-  const pick = J.pick(pool);
-  evoUI = { t: 0, pick, done: false, tick: 0, show: 0 };
+  const fresh = pool.filter(e => !has(e.id));          // 새 능력이 더 잘 나와요
+  const pick = fresh.length && Math.random() < 0.6 ? J.pick(fresh) : J.pick(pool);
+  evoUI = { t: 0, pick, done: false, tick: 0, show: J.randi(0, EVOS.length - 1), isNew: false };
   J.sfx.tone(110, 0.3, 'sawtooth', 0.14, 220); J.shake(0.3); J.flash('gold', 0.5);
 }
 function updateEvo(dt) {
@@ -310,10 +347,12 @@ function updateEvo(dt) {
   if (!u.done) {
     const gap = 0.05 + Math.pow(Math.min(1, u.t / 2), 2) * 0.28;   // 점점 느려지는 룰렛
     u.tick -= dt;
-    if (u.tick <= 0 && u.t < 2.1) { u.tick = gap; u.show = (u.show + 1) % EVOS.length; J.sfx.tone(600 + u.show * 40, 0.04, 'square', 0.04); }
+    if (u.tick <= 0 && u.t < 2.1) { u.tick = gap; u.show = J.randi(0, EVOS.length - 1); J.sfx.tone(600 + (u.show % 12) * 40, 0.04, 'square', 0.04); }
     if (u.t >= 2.1) {
       u.done = true; u.doneT = u.t;
-      evo = u.pick; evos.push(evo); evoN++; usedEvo.push(evo.id); spikeT = 1; steelT = 0.5;
+      evo = u.pick; evos.push(evo); evoN++; usedEvo.push(evo.id); spikeT = 1; steelT = 0.5; u.show = evo.no;
+      if (!rec.dex.includes(evo.no)) { rec.dex.push(evo.no); u.isNew = true; try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); } catch (e) {} }
+      if (evo.tier >= 3) { J.sfx.chord([262, 330, 392, 523, 659, 784], 0.04, 0.6, 'sawtooth', 0.05); J.confetti && J.confetti(); }   // 높은 등급: 더 화려하게
       J.sfx.power(); J.sfx.chord([523, 659, 784, 1046, 1319], 0.06, 0.4);
       J.flash('gold', 1); J.shake(0.5); J.punch(1.08); J.hitstop(0.1);
       J.burst(J.W / 2, J.H * 0.45, { n: 60, color: [evo.col[0], evo.col[1], '#fff', '#fde047'], speed: 380, shape: 'star', gravity: 0 });
@@ -392,7 +431,8 @@ function killFoe(f) {
     J.sfx.tone(140, 0.25, 'sawtooth', 0.1, 60);
   }
   if (f.d.glow) { J.pop(f.x, f.y - 30, '반짝! 돌 조각 5개', { color: '#86efac', size: 20 }); J.sfx.chord([784, 988, 1319], 0.05, 0.25); }
-  if (!f.d.heart && Math.random() < 0.06 + (big ? 0.3 : 0)) items.push({ kind: J.pick(Object.keys(POWER)), x: f.x, y: f.y, vx: 0, vy: 0, t: 0 });
+  if (!bossOn && Math.random() < (EVO_SHARD_DROP[f.type] || 0.02)) { items.push({ kind: 'evo', x: f.x, y: f.y, vx: J.rand(-60, 60), vy: -80, t: 0 }); J.sfx.chord([1319, 1760], 0.05, 0.25, 'triangle', 0.06); }
+  else if (!f.d.heart && Math.random() < 0.06 + (big ? 0.3 : 0)) items.push({ kind: J.pick(Object.keys(POWER)), x: f.x, y: f.y, vx: 0, vy: 0, t: 0 });
 }
 function pickItem(it) {
   if (it.kind === 'shard') {
@@ -405,6 +445,13 @@ function pickItem(it) {
     if (J.lives < J.maxLives) { J.heal(1); J.pop(me.x, me.y - 36, '목숨 +1', { color: '#f9a8d4', size: 24 }); }
     else { J.addScore(50, me.x, me.y - 30, { noCombo: true }); J.sfx.power(); }
     J.burst(me.x, me.y, { n: 16, color: ['#f472b6', '#fbcfe8', '#fff'], speed: 160, gravity: -50, shape: 'star' });
+  } else if (it.kind === 'evo') {   // v4 새 아이템: 무지개 조각 1개 = 바로 진화!
+    pendingEvo++;
+    J.sfx.power(); J.sfx.chord([784, 988, 1175, 1568], 0.05, 0.35, 'triangle', 0.08);
+    J.flash('gold', 0.7); J.punch(1.06); J.shake(0.25); J.hitstop(0.06);
+    J.addScore(100, me.x, me.y - 24, { noCombo: true });
+    J.pop(me.x, me.y - 48, '무지개 조각! 바로 진화!', { size: 22, color: '#f0abfc', life: 1.3 });
+    J.burst(me.x, me.y, { n: 34, color: ['#f472b6', '#facc15', '#4ade80', '#38bdf8', '#a78bfa', '#fff'], speed: 280, shape: 'star', gravity: 0 });
   } else {
     const p = POWER[it.kind]; pw[it.kind] = p.time;
     J.sfx.power(); J.flash('gold', 0.5); J.punch(1.04);
@@ -500,11 +547,11 @@ function sayJjangdol() {
 function summonBoss() {
   bossOn = true;
   for (const f of foes) { J.smoke(f.x, f.y); J.burst(f.x, f.y, { n: 8, color: f.d.col, speed: 120 }); }
-  foes = []; eshots = [];
+  foes = []; eshots = []; drops = []; items = items.filter(it => it.kind !== 'evo');
   // v2: 보스 체력 = 내 1초 공격 힘 × 38초 (최소 400) → 강해져도 금방 안 쓰러져요
   const dps = myPower() * volley().length * (has('star') ? 1.5 : 1) / fireGap();
   const hp = Math.round(Math.max(BOSS.hp, dps * BOSS_SEC) / 10) * 10;
-  boss = { x: J.W / 2, y: -100, r: BOSS.r, hp, max: hp, t: 0, mode: 'enter', cd: 1.5, pat: 0, hitT: 0, seed: lumps(14), tx: 0, ty: 0, poison: 0, pt: 0, rage: false };
+  boss = { x: J.W / 2, y: -100, r: BOSS.r, hp, max: hp, t: 0, mode: 'enter', cd: 1.5, pat: 0, hitT: 0, seed: lumps(14), tx: 0, ty: 0, poison: 0, pt: 0, rage: false, again: 0, spiral: 0, st: 0, sa: 0, dashes: 1 };
   setStage(STAGES.length - 1); sayJjangdol(); J.shake(1); J.flash('hurt', 1);
   J.pop(J.W / 2, J.H * 0.42, '짱돌!!', { size: 64, color: '#fb923c', life: 2 });
 }
@@ -521,39 +568,95 @@ function updateBoss(dt) {
   if (b.mode === 'enter') { b.y = J.lerp(b.y, 170, dt * 1.6); if (b.t > 2.2) { b.mode = 'fight'; J.shake(0.6); J.sfx.explode(); } return; }
   if (b.mode === 'fight') {
     b.x = J.lerp(b.x, J.W / 2 + Math.sin(b.t * 0.7) * J.W * 0.28, dt * 2); b.y = J.lerp(b.y, 170 + Math.sin(b.t * 1.3) * 30, dt * 2);
+    if (b.again > 0) { b.again -= dt; if (b.again <= 0) bossAim(b, half ? 7 : 5, 300); }   // v4: 두 번째 연속 발사
+    if (b.spiral > 0) {                                        // v4 패턴: 소용돌이 돌
+      b.spiral -= dt; b.st -= dt;
+      if (b.st <= 0) {
+        b.st = b.rage ? 0.05 : 0.07; b.sa += 0.33;
+        const arms = half ? 3 : 2;
+        for (let k = 0; k < arms; k++) { const a = b.sa + k / arms * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 7, col: '#c084fc' }); }
+        if (Math.random() < 0.3) J.sfx.tone(900 + Math.random() * 300, 0.03, 'triangle', 0.03);
+      }
+    }
     b.cd -= dt;
-    if (b.cd <= 0) {
-      const p = b.pat++ % (half ? 4 : 3);
-      b.cd = b.rage ? 1.1 : half ? 1.5 : 2.1;
-      if (p === 0) {                                           // 패턴 1: 동그랗게 돌 뿌리기
-        const n = half ? 18 : 14, off = J.rand(0, 1);
-        for (let k = 0; k < n; k++) { const a = (k + off) / n * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, r: 8, col: '#fb923c' }); }
+    if (b.cd <= 0 && b.spiral <= 0) {
+      const p = b.pat++ % (half ? 6 : 5);
+      b.cd = b.rage ? 0.85 : half ? 1.2 : 1.6;                // v4: 쉬는 시간이 짧아졌어요
+      if (p === 0) {                                           // 패턴 1: 동그랗게 돌 뿌리기 (화나면 두 겹)
+        const n = half ? 22 : 16, off = J.rand(0, 1);
+        for (let k = 0; k < n; k++) { const a = (k + off) / n * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 185, vy: Math.sin(a) * 185, r: 8, col: '#fb923c' }); }
+        if (b.rage) for (let k = 0; k < n; k++) { const a = (k + off + 0.5) / n * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, r: 8, col: '#fb923c' }); }
         J.sfx.explode(); J.shake(0.3);
-      } else if (p === 1) {                                    // 패턴 2: 짱돌 쪽으로 다섯 발
-        const base = Math.atan2(me.y - b.y, me.x - b.x);
-        for (let k = -2; k <= 2; k++) eshots.push({ x: b.x, y: b.y, vx: Math.cos(base + k * 0.18) * 230, vy: Math.sin(base + k * 0.18) * 230, r: 8, col: '#f87171' });
-        J.sfx.tone(300, 0.2, 'sawtooth', 0.1, 120);
-      } else if (p === 2) {                                    // 패턴 3: 경고 후 몸통 박치기
-        b.mode = 'warn'; b.wt = 0; b.tx = me.x; b.ty = me.y; J.sfx.tone(880, 0.3, 'square', 0.06); J.sfx.tone(880, 0.3, 'square', 0.06, 0, 0.4);
-      } else {                                                 // 패턴 4 (체력 절반 이하): 부하 돌 부르기
-        for (let k = 0; k < 3; k++) spawnFoe(k === 1 ? 'tri' : 'rough', b.x + (k - 1) * 70, b.y + 40);
+      } else if (p === 1) {                                    // 패턴 2: 짱돌 쪽으로 두 번 연속 발사
+        bossAim(b, half ? 7 : 5, 260); b.again = 0.4;
+      } else if (p === 2) {                                    // 패턴 3: 경고 후 몸통 박치기 (절반 이하면 두 번!)
+        b.mode = 'warn'; b.wt = 0; b.tx = me.x; b.ty = me.y; b.dashes = half ? 2 : 1;
+        J.sfx.tone(880, 0.3, 'square', 0.06); J.sfx.tone(880, 0.3, 'square', 0.06, 0, 0.4);
+      } else if (p === 3) {                                    // v4 패턴 4: 하늘에서 돌비
+        const n = half ? 8 : 5;
+        for (let k = 0; k < n; k++) {
+          const x = k === 0 ? me.x : J.clamp(me.x + J.rand(-170, 170), 30, J.W - 30), y = k === 0 ? me.y : J.clamp(me.y + J.rand(-150, 150), 110, J.H - 40);
+          drops.push({ x, y, r: 34, t: 0, T: 1.1 + k * 0.12, seed: lumps(8) });
+        }
+        J.pop(b.x, b.y + b.r + 20, '돌비가 내려요!', { size: 22, color: '#fca5a5' }); J.sfx.chord([196, 185], 0.08, 0.5, 'sawtooth', 0.08); J.flash('hurt', 0.3);
+      } else if (p === 4) {                                    // v4 패턴 5: 빙글빙글 소용돌이
+        b.spiral = half ? 2.6 : 2; b.st = 0; b.sa = J.rand(0, 6);
+        J.pop(b.x, b.y + b.r + 20, '빙글빙글!', { size: 22, color: '#d8b4fe' }); J.sfx.tone(200, 0.6, 'sawtooth', 0.1, 600);
+        J.burst(b.x, b.y, { n: 24, color: ['#c084fc', '#e9d5ff', '#fff'], speed: 240, shape: 'star', gravity: 0 });
+      } else {                                                 // 패턴 6 (체력 절반 이하): 부하 돌 부르기
+        const kinds = ['rough', 'tri', 'lava', 'tri'];
+        for (let k = 0; k < 4; k++) spawnFoe(kinds[k], b.x + (k - 1.5) * 60, b.y + 40);
         J.pop(b.x, b.y + b.r + 20, '부하들아!', { size: 22, color: '#fca5a5' }); J.sfx.chord([150, 120], 0.1, 0.4, 'sawtooth', 0.1);
       }
     }
   } else if (b.mode === 'warn') {
     b.wt += dt; b.x += Math.sin(b.t * 60) * 1.5;
-    if (b.wt > 0.9) { b.mode = 'dash'; b.wt = 0; J.sfx.explode(); }
+    if (b.wt > (b.rage ? 0.55 : 0.75)) { b.mode = 'dash'; b.wt = 0; J.sfx.explode(); }
   } else if (b.mode === 'dash') {
     b.wt += dt;
     const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
-    const sp = 620 * dt;
+    const sp = 760 * dt;
     if (d > sp) { b.x += dx / d * sp; b.y += dy / d * sp; if (Math.random() < 0.6) J.smoke(b.x, b.y + b.r * 0.6); }
-    if (d <= sp || b.wt > 1.2) { b.mode = 'fight'; J.shake(0.8); J.burst(b.x, b.y + b.r * 0.6, { n: 30, color: ['#a3a3a3', '#78716c', '#fdba74'], speed: 260 }); J.sfx.explode(); }
+    if (d <= sp || b.wt > 1.2) {
+      J.shake(0.8); J.burst(b.x, b.y + b.r * 0.6, { n: 30, color: ['#a3a3a3', '#78716c', '#fdba74'], speed: 260 }); J.sfx.explode();
+      const n = half ? 14 : 10, off = J.rand(0, 1);            // v4: 쿵! 충격파 돌
+      for (let k = 0; k < n; k++) { const a = (k + off) / n * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 7, col: '#f87171' }); }
+      b.dashes = (b.dashes || 1) - 1;
+      if (b.dashes > 0) { b.mode = 'warn'; b.wt = 0; b.tx = me.x; b.ty = me.y; J.sfx.tone(988, 0.25, 'square', 0.06); }
+      else b.mode = 'fight';
+    }
   }
   b.x = J.clamp(b.x, b.r * 0.6, J.W - b.r * 0.6); b.y = J.clamp(b.y, 90, J.H - 60);
 }
+function bossAim(b, n, spd) {
+  const base = Math.atan2(me.y - b.y, me.x - b.x), h = (n - 1) / 2;
+  for (let k = -h; k <= h; k++) eshots.push({ x: b.x, y: b.y, vx: Math.cos(base + k * 0.17) * spd, vy: Math.sin(base + k * 0.17) * spd, r: 8, col: '#f87171' });
+  J.sfx.tone(300, 0.2, 'sawtooth', 0.1, 120); J.burst(b.x, b.y + b.r * 0.4, { n: 8, color: ['#f87171', '#fff'], speed: 140 });
+}
+function updateDrops(dt) {   // v4: 돌비 — 빨간 원 안에 있으면 맞아요
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]; d.t += dt;
+    if (d.t < d.T) continue;
+    drops.splice(i, 1);
+    J.burst(d.x, d.y, { n: 16, color: ['#a8a29e', '#78716c', '#fdba74'], speed: 220, size: 5, shape: 'square', gravity: 300 });
+    J.smoke(d.x, d.y); J.shake(0.25); J.sfx.explode();
+    if (Math.hypot(me.x - d.x, me.y - d.y) < d.r + me.r * 0.5) dmg(1, '하늘에서 떨어진 돌에 맞았어요!');
+  }
+}
+function drawDrops() {
+  for (const d of drops) {
+    const p = Math.min(1, d.t / d.T);
+    c.save(); c.translate(d.x, d.y); c.scale(1, 0.5);
+    c.fillStyle = `rgba(239,68,68,${0.12 + p * 0.25})`; c.beginPath(); c.arc(0, 0, d.r, 0, 7); c.fill();
+    c.strokeStyle = `rgba(254,202,202,${0.5 + Math.sin(J.t * 20) * 0.3})`; c.lineWidth = 3; c.stroke();
+    c.fillStyle = 'rgba(127,29,29,.35)'; c.beginPath(); c.arc(0, 0, d.r * p, 0, 7); c.fill();
+    c.restore();
+    const fy = d.y - (1 - p) * (1 - p) * 380;
+    if (p > 0.25) drawRock(d.x, fy, 13 + p * 5, 'bumpy', ['#e7e5e4', '#78716c', '#292524'], { t: J.t, seed: d.seed, face: false, rot: J.t * 4 });
+  }
+}
 function bossDie() {
-  const b = boss; b.mode = 'dead'; b.hp = 0; stats.bossKilled = true;
+  const b = boss; b.mode = 'dead'; b.hp = 0; stats.bossKilled = true; drops = [];
   J.addScore(BOSS.score, b.x, b.y, { noCombo: true });
   J.hitstop(0.35); J.shake(1); J.flash('gold', 1); J.punch(1.15);
   eshots = []; for (const f of foes) killFoe(f); foes = [];
@@ -668,12 +771,12 @@ function drawMe() {
   const bob = Math.abs(Math.sin(me.step)) * 3;
   if (pw.triple > 0) J.glow(me.x, me.y, 46, 'rgba(250,204,21,.45)');
   if (pw.magnet > 0) { c.strokeStyle = 'rgba(56,189,248,.5)'; c.lineWidth = 2; for (let k = 0; k < 2; k++) { const rr = 26 + ((J.t * 50 + k * 25) % 50); c.globalAlpha = (blink ? 0.4 : 1) * (1 - (rr - 26) / 50); c.beginPath(); c.arc(me.x, me.y, rr, 0, 7); c.stroke(); } c.globalAlpha = blink ? 0.4 : 1; }
-  const myR = me.r + evoN * 1.5;
+  const myR = me.r + Math.min(evoN, 8) * 1.5, ue = uniqEvo(evos);
   drawHeroAura(me.x, me.y - bob, myR, J.t, evos);
-  for (const e of evos) drawEvoBack(e.id, me.x, me.y - bob, myR, J.t);
+  for (const e of ue) drawEvoBack(e.id, me.x, me.y - bob, myR, J.t);
   drawRock(me.x, me.y - bob, myR, 'hex', evo ? evo.col : ME.col, { t: J.t, rot: me.tilt, sq: -me.recoil * 0.08, lx: me.lookX, ly: me.lookY, mood: 'hero', facet: true });
   drawHeroGear(me.x, me.y - bob, myR, me.tilt, J.t, me.vx, evos);
-  drawEvoFronts(me.x, me.y - bob, myR, J.t, evos);
+  drawEvoFronts(me.x, me.y - bob, myR, J.t, ue);
   if (rec.cleared) {   // 해금: 황금 왕관
     const x = me.x, y = me.y - bob - me.r - 4;
     c.fillStyle = '#facc15'; c.strokeStyle = '#854d0e'; c.lineWidth = 2;
@@ -687,6 +790,7 @@ function drawMe() {
 }
 /* ---- v3: 더 멋있는 짱돌 (머리띠 · 어깨 갑옷 · 진화 오라) ---- */
 function drawHeroAura(x, y, r, t, list) {
+  list = list.slice(-6);   // v4: 진화가 아주 많아도 최근 6개만 빛나요
   if (!list.length) { J.glow(x, y, r * 1.9, 'rgba(226,232,240,.25)'); return; }
   for (let k = 0; k < list.length; k++) J.glow(x + Math.cos(t * 2 + k * 2.1) * 4, y + Math.sin(t * 2 + k * 2.1) * 4, r * (2.2 + k * 0.25), hexA(list[k].col[1], 0.32 / Math.sqrt(k + 1)));
   // 발밑 마법진: 진화 개수만큼 빛나는 고리
@@ -805,7 +909,7 @@ function drawShot(s) {
   c.restore();
 }
 function drawEShot(s) {
-  J.glow(s.x, s.y, s.r * 2.6, s.col === '#facc15' ? 'rgba(250,204,21,.5)' : 'rgba(239,68,68,.5)');
+  J.glow(s.x, s.y, s.r * 2.6, s.col === '#facc15' ? 'rgba(250,204,21,.5)' : s.col === '#c084fc' ? 'rgba(192,132,252,.55)' : 'rgba(239,68,68,.5)');
   c.save(); c.translate(s.x, s.y); c.rotate((s.t || 0) * 8);
   c.fillStyle = s.col; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2;
   c.beginPath(); polyRound([[0, -s.r], [s.r, s.r * 0.7], [-s.r, s.r * 0.7]], 3); c.closePath(); c.fill(); c.stroke();
@@ -895,8 +999,8 @@ function drawEvo() {
   c.fillStyle = 'rgba(2,6,23,.8)'; c.fillRect(0, 0, W, H);
   const e = u.done ? u.pick : EVOS[u.show], R = 46;
   for (let k = 0; k < 12; k++) {   // 빙글빙글 진화 고리
-    const a = k / 12 * Math.PI * 2 - Math.PI / 2 + (u.done ? 0 : u.t * 2), ex = EVOS[k];
-    const on = u.done ? ex === u.pick : k === u.show;
+    const a = k / 12 * Math.PI * 2 - Math.PI / 2 + (u.done ? 0 : u.t * 2), ex = EVOS[(u.show + k) % EVOS.length];
+    const on = k === 0;
     c.globalAlpha = on ? 1 : 0.45;
     c.beginPath(); c.arc(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120, on ? 14 : 10, 0, 7); c.fillStyle = ex.col[1]; c.fill(); c.lineWidth = 2; c.strokeStyle = on ? '#fff' : ex.col[2]; c.stroke();
   }
@@ -904,17 +1008,20 @@ function drawEvo() {
   if (u.done) { J.glow(cx, cy, 150, hexA(e.col[1], 0.6)); c.save(); c.translate(cx, cy); c.rotate(u.t); c.fillStyle = hexA(e.col[0], 0.18); for (let k = 0; k < 12; k++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-14, -170); c.lineTo(14, -170); c.closePath(); c.fill(); } c.restore(); }
   const pop = u.done ? 1 + Math.max(0, 0.3 - (u.t - u.doneT)) * 1.2 : 1;
   const show = u.done ? evos : evos.concat([e]);   // v3: 지금까지의 진화가 모두 겹쳐 보여요
+  const us = uniqEvo(show);
   drawHeroAura(cx, cy, R * pop, J.t, show);
-  for (const s of show) drawEvoBack(s.id, cx, cy, R * pop, J.t);
+  for (const s of us) drawEvoBack(s.id, cx, cy, R * pop, J.t);
   drawRock(cx, cy, R * pop, 'hex', e.col, { t: J.t, mood: 'hero', facet: true, ly: -0.3 });
   drawHeroGear(cx, cy, R * pop, 0, J.t, 0, show);
-  drawEvoFronts(cx, cy, R * pop, J.t, show);
-  J.text(u.done ? '진화했어요!' : '짱돌이 진화해요…', cx, cy - 170, { size: 30, color: '#fde047' });
-  J.text(`${u.done ? evoN : evoN + 1}번째 진화 · 돌 조각 ${shards}개`, cx, cy - 138, { size: 14, color: '#cbd5e1' });
+  drawEvoFronts(cx, cy, R * pop, J.t, us);
+  J.text(u.done ? '진화했어요!' : '짱돌이 진화해요… 100가지 중 하나!', cx, cy - 170, { size: u.done ? 30 : 24, color: '#fde047' });
+  J.text(`${u.done ? evoN : evoN + 1}번째 진화 · 진화 번호 ${e.no + 1}/100`, cx, cy - 138, { size: 14, color: '#cbd5e1' });
+  if (u.done && e.tier) J.text(EVO_TIER[e.tier].name + ' 등급!', cx, cy - 116, { size: 15, color: e.col[0] });
   J.text(e.name, cx, cy + 92, { size: u.done ? 32 : 24, color: u.done ? e.col[0] : '#fff' });
   if (u.done) {
     J.text(e.desc, cx, cy + 128, { size: 16, color: '#fef9c3' });
-    if (evos.length >= 2) J.text(evos.length + '단 합체: ' + evos.map(v => v.name.replace(' 돌', '')).join(' + '), cx, cy + 154, { size: 14, color: '#a5f3fc' });
+    if (evos.length >= 2) { const nm = evos.slice(-4).map(v => v.name.replace(' 돌', '')).join(' + '); J.text(evos.length + '단 합체: ' + (evos.length > 4 ? '… + ' : '') + nm, cx, cy + 154, { size: 13, color: '#a5f3fc' }); }
+    if (u.isNew) J.text('NEW! 진화 도감 ' + rec.dex.length + ' / 100', cx, cy + 178, { size: 15, color: '#fde047' });
     if (u.t - u.doneT > 0.8) J.text('화면을 누르면 계속해요', cx, H - 40, { size: 13, color: '#94a3b8' });
   }
 }
@@ -930,6 +1037,23 @@ function drawItem(it) {
     J.glow(it.x, it.y + bob, 30, 'rgba(244,114,182,.55)');
     const s = 22 * (1 + Math.sin(J.t * 7) * 0.08);
     drawHeart(it.x, it.y + bob, s, '#f472b6', '#831843');
+  } else if (it.kind === 'evo') {   // v4: 무지개 조각 (빛깔이 계속 바뀌는 수정)
+    const x = it.x, y = it.y + bob, h = (J.t * 160 + it.x) % 360, sc = 1 + Math.sin(J.t * 6) * 0.08;
+    if (it.t > 16 && Math.floor(J.t * 8) % 2) return;
+    J.glow(x, y, 40, `hsla(${h},90%,65%,.6)`);
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.strokeStyle = `hsla(${(h + 180) % 360},90%,75%,.7)`; c.lineWidth = 2; c.setLineDash([4, 5]); c.lineDashOffset = -J.t * 30;
+    c.beginPath(); c.arc(0, 0, 22, 0, 7); c.stroke(); c.setLineDash([]);
+    c.rotate(Math.sin(J.t * 3) * 0.25);
+    c.beginPath(); c.moveTo(0, -16); c.lineTo(10, -5); c.lineTo(7, 10); c.lineTo(0, 15); c.lineTo(-7, 10); c.lineTo(-10, -5); c.closePath();
+    const g = c.createLinearGradient(-10, -16, 10, 15);
+    g.addColorStop(0, `hsl(${h},95%,72%)`); g.addColorStop(0.5, `hsl(${(h + 120) % 360},95%,65%)`); g.addColorStop(1, `hsl(${(h + 240) % 360},95%,60%)`);
+    c.fillStyle = g; c.fill(); c.lineJoin = 'round'; c.lineWidth = 2.5; c.strokeStyle = '#1e1b4b'; c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-10, -5); c.lineTo(0, -1); c.lineTo(10, -5); c.moveTo(0, -1); c.lineTo(0, 15); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.moveTo(-5, -10); c.lineTo(-1, -6); c.lineTo(-6, -4); c.closePath(); c.fill();
+    c.restore();
+    for (let k = 0; k < 3; k++) { const a = J.t * 3 + k * 2.09; star5(x + Math.cos(a) * 24, y + Math.sin(a) * 14, 3.5, J.t * 4); c.fillStyle = '#fff'; c.fill(); }
   } else {
     const p = POWER[it.kind];
     J.glow(it.x, it.y + bob, 34, 'rgba(255,255,255,.5)');
@@ -1021,7 +1145,9 @@ function drawHUD() {
     J.roundRect(W - 154, 78, 144, 24, 12, 'rgba(15,23,42,.72)', evo ? evo.col[1] : 'rgba(255,255,255,.18)');
     c.beginPath(); c.arc(W - 140, 90, 7, 0, 7); c.fillStyle = evo ? evo.col[1] : '#9ca3af'; c.fill();
     J.text(evo ? (evos.length >= 2 ? evos.length + '단 진화' : evo.name) : '진화 전', W - 128, 90, { size: 12, align: 'left', color: '#fff' });
-    for (let k = 0; k < evos.length; k++) drawEvoGem(W - 146 + k * 15, 112, 5, evos[k], J.t + k);   // 모은 진화 보석
+    const gs = evos.slice(-8);   // 모은 진화 보석 (최근 8개 + 나머지 수)
+    for (let k = 0; k < gs.length; k++) drawEvoGem(W - 146 + k * 15, 112, 5, gs[k], J.t + k);
+    if (evos.length > 8) J.text('+' + (evos.length - 8), W - 14, 112, { size: 11, align: 'right', color: '#fde047' });
     J.roundRect(W - 62, 87, 46, 7, 3, 'rgba(255,255,255,.15)'); J.roundRect(W - 62, 87, 46 * ek, 7, 3, evo ? evo.col[0] : '#fde047');
   }
   // 왼쪽 아래: 능력 카드 보관함
@@ -1151,6 +1277,7 @@ function drawTitle() {
   J.roundRect(W / 2 - 120, ly + size * 0.55, 240, 28, 14, 'rgba(20,83,45,.85)', '#4ade80');
   J.text('돌 던지기 대모험', W / 2, ly + size * 0.55 + 14, { size: 15, color: '#d9f99d' });
   if (rec.best > 0) J.text(`최고 돌 조각 ${rec.best}개 · 최고 등급 ${rec.grade}${rec.cleared ? ' · 👑 해금' : ''}`, W / 2, ly + size * 0.55 + 46, { size: 13, color: '#fff' });
+  J.text(`진화 도감 ${rec.dex.length} / 100`, W / 2, ly + size * 0.55 + (rec.best > 0 ? 66 : 46), { size: 13, color: '#f0abfc' });
 }
 </script>
 </body>
