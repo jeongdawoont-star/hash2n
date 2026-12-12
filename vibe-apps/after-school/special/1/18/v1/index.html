@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>해킹</title>
+<style>
+  #hkCard{position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;background:rgba(2,6,23,.88)}
+  #hkCard.hide{display:none}
+  #hkCard h2{margin:0;font-size:26px;color:#7dd3fc;text-shadow:0 0 14px #0ea5e9,0 3px 0 #000}
+  #hkCard p{margin:0 0 6px;color:#cbd5e1;font-size:14px}
+  .hkC{width:min(88%,360px);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:2px solid #38bdf8;background:linear-gradient(135deg,#0b1f4d,#111a3a);color:#fff;font:900 17px "Malgun Gothic",sans-serif;cursor:pointer;box-shadow:0 0 16px rgba(56,189,248,.35),0 5px 0 #000;text-align:left;animation:hkIn .35s cubic-bezier(.3,1.6,.5,1) both}
+  .hkC:active{transform:translateY(3px)}
+  .hkC b{font-size:30px}
+  .hkC small{display:block;font-size:13px;color:#93c5fd;font-weight:700}
+  @keyframes hkIn{from{transform:scale(.6) translateY(30px);opacity:0}}
+  #hkStats{margin:6px 0 2px;padding:10px 14px;border-radius:14px;background:rgba(56,189,248,.1);border:2px solid rgba(56,189,248,.4);font-size:14px;line-height:1.7;color:#e0f2fe}
+  #hkStats .g{font-size:46px;font-weight:900;line-height:1;text-shadow:0 0 18px currentColor,0 4px 0 #000}
+  #hkUnlock{margin-top:6px;font-size:13px;color:#fde68a}
+</style>
+</head>
+<body>
+<script src="juice.js"></script>
+<script>
+/* ================= 학생 맞춤 영역 (18번 조용준 「해킹」) =================
+   기획서: 해킹판(4×4 → 점점 커짐)을 손가락으로 끌어서 시작점 → ⏻ 도착점까지 길을 이어요.
+   ⚠ 경고판(최소 3개)에 닿으면 시작점으로 돌아가고 목숨 -1. 옆쪽은 상점(키우기·클리커).
+   끝없이 최고 기록 도전 · 목숨 3개 · 난이도 보통(점점 어렵게) · 픽셀·레트로 네온 · 밝은 파란색. */
+const DIFF = 1.0;                 // 난이도: 쉬움 0.7 / 보통 1 / 어려움 1.3
+const STAGES = [                  // 단계마다 판 크기·경고판·적·배경색이 달라요 (4단계는 보스)
+  { name: '동네 ATM',       n: 4, warn: 3, bugs: 0, scan: false, need: 3, bg: ['#020a24', '#0b3a7a'], neon: '#38bdf8' },
+  { name: '회사 금고',      n: 5, warn: 4, bugs: 1, scan: false, need: 3, bg: ['#0d0424', '#3b0f6e'], neon: '#a78bfa' },
+  { name: '거대 은행',      n: 6, warn: 6, bugs: 2, scan: true,  need: 3, bg: ['#1a0418', '#6b0f4a'], neon: '#f472b6' },
+  { name: '보안 AI 방화벽', n: 6, warn: 6, bugs: 1, scan: true,  boss: true, bg: ['#1a0303', '#5c0a0a'], neon: '#f87171' },
+];
+const SHOP = [                    // 옆쪽 상점 (값은 살 때마다 올라요)
+  { id: 'arm',    name: '기계팔',   desc: '돈 +25%',   cost: 150, grow: 1.6 },
+  { id: 'chip',   name: '해킹 칩',  desc: '시간 +2초', cost: 120, grow: 1.55 },
+  { id: 'bot',    name: '봇넷',     desc: '1초에 +5',  cost: 200, grow: 1.5 },
+  { id: 'shield', name: '방패',     desc: '1번 막기',  cost: 180, grow: 1.35 },
+  { id: 'life',   name: '생명 패치', desc: '목숨 +1',  cost: 600, grow: 1.9 },
+];
+const CARDS = [                   // 단계 사이 업그레이드 카드 (3개 중 1개)
+  { id: 'time',  icon: '⏱️', name: '빠른 손가락', desc: '해킹 시간 +3초' },
+  { id: 'rich',  icon: '💰', name: '부자 해커',   desc: '빼돌리는 돈 +40%' },
+  { id: 'shld',  icon: '🛡️', name: '튼튼 방패',   desc: '방패 2개 받기' },
+  { id: 'life',  icon: '❤️', name: '목숨 패치',   desc: '목숨 +1 (최대 5)' },
+  { id: 'slow',  icon: '🧊', name: '얼음 백신',   desc: '바이러스가 느려져요' },
+  { id: 'data',  icon: '💾', name: '보너스 데이터', desc: '판마다 동전 칸 +1' },
+  { id: 'bot',   icon: '🤖', name: '봇넷 확장',   desc: '1초에 +10 돈' },
+];
+/* ===================================================================== */
+
+/* ---------- 도트 스프라이트 (팔레트 + 문자열 픽셀맵, 자동 외곽선) ---------- */
+const PAL = { k: '#0b1020', w: '#f8fafc', s: '#f5c49b', n: '#e8907a', h: '#172554', H: '#1d4ed8', v: '#22d3ee', c: '#a5f3fc',
+  b: '#2563eb', B: '#1e3a8a', m: '#cbd5e1', M: '#64748b', j: '#334155', r: '#ef4444', R: '#7f1d1d', o: '#fb923c', y: '#fde047',
+  u: '#facc15', U: '#a16207', g: '#4ade80', G: '#166534', q: '#e879f9', Q: '#86198f', e: '#0ea5e9', d: '#94a3b8' };
+const SPR = {
+  hackerA: [
+    '....hhhhhh',
+    '...hHHHHHHh',
+    '..hHHHHHHHHh',
+    '..hHssssssHh',
+    '..hsvvvvvvsh',
+    '..hsvcvvcvsh',
+    '..hssssssssh',
+    '...hssnnssh',
+    '....bbbbbb',
+    '..sbbbbbbbbMm',
+    '.ssbbBBbbbbMmc',
+    '.s.bbBBbbbb.Mmc',
+    '...bbbbbbbb..cc',
+    '...jjj..jjj',
+    '...jjj..jjj',
+    '..kkkk..kkkk',
+  ],
+  hackerB: [
+    '....hhhhhh',
+    '...hHHHHHHh',
+    '..hHHHHHHHHh',
+    '..hHssssssHh',
+    '..hsvvvvvvsh',
+    '..hsvcvvcvsh',
+    '..hssssssssh',
+    '...hssnnssh',
+    '....bbbbbb...cc',
+    '..sbbbbbbbbMmc',
+    '.ssbbBBbbbbMm',
+    '.s.bbBBbbbb',
+    '...bbbbbbbb',
+    '...jjj..jjj',
+    '...jjj..jjj',
+    '..kkkk..kkkk',
+  ],
+  skull: [
+    '...wwwwww...',
+    '..wwwwwwww..',
+    '.wwwwwwwwww.',
+    '.wwkkwwkkww.',
+    '.wwkkwwkkww.',
+    '.wwwwkkwwww.',
+    '..wwwwwwww..',
+    '.wwqwwqwwqw.',
+    'ww.ww.ww.www',
+    'w..w..w..w.w',
+  ],
+  bugA: [
+    '..r....r..',
+    '...r..r...',
+    '..rrrrrr..',
+    '.rRwrrwRr.',
+    '.rRkrrkRr.',
+    'rrrrrrrrrr',
+    '.rrRRRRrr.',
+    'r.r....r.r',
+  ],
+  bugB: [
+    '.r......r.',
+    '..r....r..',
+    '..rrrrrr..',
+    '.rRwrrwRr.',
+    '.rRkrrkRr.',
+    'rrrrrrrrrr',
+    '.rrRRRRrr.',
+    '.r.r..r.r.',
+  ],
+  drone: [
+    '....qq....',
+    '..qqqqqq..',
+    '.qQwwwwQq.',
+    'qQwwkkwwQq',
+    'qQwwkkwwQq',
+    '.qQwwwwQq.',
+    '..qqqqqq..',
+    '.q......q.',
+  ],
+  bossA: [
+    '..RRRRRRRRRRRR..',
+    '.RrrrrrrrrrrrrR.',
+    'RrrooorrrrooorrR',
+    'RrryyyorroyyyrrR',
+    'RrryykorroykyrrR',
+    'RrrooorrrrooorrR',
+    'RrrrrrrrrrrrrrrR',
+    'RrrwrwrwrwrwrwrR',
+    'RrrkkkkkkkkkkrrR',
+    'RrrwrwrwrwrwrwrR',
+    '.RrrrrrrrrrrrrR.',
+    '..RRRRRRRRRRRR..',
+    '...MM......MM...',
+    '..MMMM....MMMM..',
+  ],
+  bossB: [
+    '..RRRRRRRRRRRR..',
+    '.RrrrrrrrrrrrrR.',
+    'RrrooorrrrooorrR',
+    'RrryyyorroyyyrrR',
+    'RrrykyorroyykrrR',
+    'RrrooorrrrooorrR',
+    'RrrwrwrwrwrwrwrR',
+    'RrrkkkkkkkkkkrrR',
+    'RrrkkkyyyykkkrrR',
+    'RrrkkkkkkkkkkrrR',
+    '.RrwrwrwrwrwrwR.',
+    '..RRRRRRRRRRRR..',
+    '...MM......MM...',
+    '..MMMM....MMMM..',
+  ],
+  coin: ['..uuuu..', '.uyyyyu.', 'uyywyyyu', 'uywyyyUu', 'uyyyyyUu', 'uyyyyUUu', '.uyUUUu.', '..uuuu..'],
+  shield: ['eeeeeee', 'evvvvve', 'evcvvve', 'evvvvve', '.evvve.', '..eve..', '...e...'],
+  clock: ['..cccc..', '.cwwwwc.', 'cwwkwwwc', 'cwwkwwwc', 'cwwkkkwc', 'cwwwwwwc', '.cwwwwc.', '..cccc..'],
+  key: ['.uuu.......', 'uUyUu......', 'uy.yuuuuuuu', 'uUyUu..u.u.', '.uuu.......'],
+  chip: ['.d.d.d..', 'dMMMMMMd', '.MeeeeM.', 'dMecceMd', '.MecceM.', 'dMeeeeMd', '.MMMMMM.', '..d.d.d.'],
+  bot: ['...ee...', '..MMMM..', '.MwkkwM.', '.MmmmmM.', '..MMMM..', '.MmmmmM.', 'M.MMMM.M', '..M..M..'],
+  heart: ['.rr.rr.', 'rrrrrrr', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'],
+  arm: ['....MM..', '...MmmM.', '..MmcmM.', '.MmmmM..', 'MmcmM...', 'MmmM....', '.MM.....'],
+};
+// 황금 기계팔(해금) 버전
+SPR.hackerAg = SPR.hackerA.map((r) => r.replace(/M/g, 'U').replace(/m/g, 'u').replace(/c/g, 'y'));
+SPR.hackerBg = SPR.hackerB.map((r) => r.replace(/M/g, 'U').replace(/m/g, 'u').replace(/c/g, 'y'));
+const _sc = {};
+function sprCanvas(key) {
+  if (_sc[key]) return _sc[key];
+  const map = SPR[key], w = Math.max(...map.map((r) => r.length)), h = map.length;
+  const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2;
+  const g = c.getContext('2d');
+  const on = (i, j) => j >= 0 && j < h && i >= 0 && i < w && map[j][i] && map[j][i] !== '.';
+  g.fillStyle = '#020617';
+  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+    if (on(i, j)) continue;
+    if (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1)) g.fillRect(i + 1, j + 1, 1, 1);
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const ch = map[j][i]; if (ch && PAL[ch]) { g.fillStyle = PAL[ch]; g.fillRect(i + 1, j + 1, 1, 1); }
+  }
+  return (_sc[key] = c);
+}
+function spr(ctx, key, x, y, px, o = {}) {
+  const c = sprCanvas(key), w = c.width * px, h = c.height * px;
+  ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y);
+  if (o.rot) ctx.rotate(o.rot);
+  ctx.scale((o.flip ? -1 : 1) * (o.sx || 1), o.sy || 1);
+  if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  ctx.drawImage(c, -w / 2, -h / 2, w, h);
+  if (o.lit) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = o.lit; ctx.drawImage(c, -w / 2, -h / 2, w, h); }
+  ctx.restore();
+}
+
+/* ---------- 게임 상태 ---------- */
+const ITEM_SPR = { shield: 'shield', clock: 'clock', key: 'key', skull: 'skull' };
+let money, stageIdx, loop, hacks, grid, N, start, goal, path, sol, timer, timeMax, bugs, lasers, scanT;
+let freezeT, keyT, skullOn, collected, shield, upg, owned, stats, boss, busy, after, banner, tutT, firstRun;
+let dragging, glitchT, flyers, autoT, typeT, tickT, statsShown, modal, cardTimer, lastTapHint, bossRage;
+let city = null, rain = [], motes = [], LAY = null;
+let best = { stage: Number(localStorage.getItem('hack18_stage') || 0), gold: localStorage.getItem('hack18_gold') === '1' };
+
+const st = () => STAGES[stageIdx];
+const stageNo = () => loop * STAGES.length + stageIdx + 1;
+const head = () => path[path.length - 1];
+
+function lay() {
+  const W = J.W, H = J.H, shopW = W < 420 ? 92 : 116;
+  const top = 50, sceneH = Math.max(110, Math.min(180, H * 0.22));
+  const sy1 = top + sceneH, infoH = 52;
+  const areaX = 8, areaW = W - shopW - 20, areaY = sy1 + infoH, areaH = H - areaY - 14;
+  const size = Math.max(120, Math.min(areaW, areaH));
+  const bx = areaX + (areaW - size) / 2, by = areaY + Math.max(0, (areaH - size) * 0.45);
+  const cs = size / N;
+  return { W, H, shopW, top, sceneH, sy1, bx, by, size, cs, shopX: W - shopW - 8, shopY: sy1 + 6, shopH: H - sy1 - 14 };
+}
+function cellXY(r, c) { const L = lay(); return { x: L.bx + (c + 0.5) * L.cs, y: L.by + (r + 0.5) * L.cs }; }
+function cellAt(x, y) {
+  const L = lay(); const c = Math.floor((x - L.bx) / L.cs), r = Math.floor((y - L.by) / L.cs);
+  return r >= 0 && c >= 0 && r < N && c < N ? { r, c } : null;
+}
+const same = (a, b) => a && b && a.r === b.r && a.c === b.c;
+const adj = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+
+function bfs(from, to, blocked) {
+  const prev = {}, q = [from], seen = { [from.r + ',' + from.c]: 1 };
+  while (q.length) {
+    const p = q.shift();
+    if (same(p, to)) { const out = [p]; let k = p.r + ',' + p.c; while (prev[k]) { out.unshift(prev[k]); k = prev[k].r + ',' + prev[k].c; } return out; }
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = { r: p.r + dr, c: p.c + dc }, k = n.r + ',' + n.c;
+      if (n.r < 0 || n.c < 0 || n.r >= N || n.c >= N || seen[k] || blocked(n)) continue;
+      seen[k] = 1; prev[k] = p; q.push(n);
+    }
+  }
+  return null;
+}
+
+function newBoard() {
+  const S = st();
+  N = Math.min(7, S.n + (loop > 0 ? 1 : 0));
+  grid = Array.from({ length: N }, () => Array.from({ length: N }, () => ({ t: '' })));
+  start = { r: N - 1, c: 0 };
+  goal = { r: J.randi(0, Math.floor((N - 1) / 2)), c: J.randi(Math.ceil(N / 2), N - 1) };
+  const nWarn = Math.max(3, Math.min(Math.floor(N * N / 3), Math.round((S.warn + loop) * (DIFF > 1 ? 1.2 : 1))));
+  let placed = 0, tries = 0;
+  while (placed < nWarn && tries++ < 400) {
+    const r = J.randi(0, N - 1), c = J.randi(0, N - 1), p = { r, c };
+    if (same(p, start) || same(p, goal) || grid[r][c].t) continue;
+    if (adj(p, start) && placed < 2 && Math.random() < 0.7) continue;
+    grid[r][c].t = 'warn';
+    if (!bfs(start, goal, (q) => grid[q.r][q.c].t === 'warn')) grid[r][c].t = ''; else placed++;
+  }
+  sol = bfs(start, goal, (q) => grid[q.r][q.c].t === 'warn') || [start, goal];
+  const empties = () => { const e = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].t && !same({ r, c }, start) && !same({ r, c }, goal)) e.push({ r, c }); return e; };
+  const nCoin = 1 + (N >= 5 ? 1 : 0) + upg.data;
+  for (let i = 0; i < nCoin; i++) { const e = empties(); if (e.length) { const p = J.pick(e); grid[p.r][p.c].t = 'coin'; } }
+  if (Math.random() < 0.5) { const e = empties(); if (e.length) { const p = J.pick(e); grid[p.r][p.c] = { t: 'item', kind: J.pick(['shield', 'clock', 'key', 'skull']) }; } }
+  bugs = [];
+  const nb = S.bugs + (loop > 0 ? 1 : 0) + (S.boss && bossRage ? 1 : 0);
+  for (let i = 0; i < nb; i++) {
+    const horiz = Math.random() < 0.5;
+    let r = J.randi(0, N - 2), c = J.randi(1, N - 1);
+    if (horiz && r === N - 1) r = N - 2;
+    bugs.push({ r, c, pr: r, pc: c, horiz, dir: Math.random() < 0.5 ? 1 : -1, t: J.rand(0, 0.5), k: 1, period: 0.85 / (1 + 0.15 * loop) / DIFF * (upg.slow ? 1.4 : 1) });
+  }
+  lasers = []; scanT = 3.2;
+  path = [{ ...start }];
+  collected = 0; skullOn = false; freezeT = 0; keyT = 0;
+  timeMax = Math.max(7, (15 - stageIdx * 0.6 - loop * 1.5) / DIFF + upg.time);
+  timer = timeMax;
+  dragging = false;
+}
+
+/* ---------- 업그레이드·상점 ---------- */
+function price(i) { return Math.floor(SHOP[i].cost * Math.pow(SHOP[i].grow, owned[i])); }
+function buy(i) {
+  const L = lay(), it = SHOP[i], c = price(i);
+  const by = L.shopY + i * (L.shopH / SHOP.length) + L.shopH / SHOP.length / 2;
+  if (money < c) { J.sfx.tone(160, 0.12, 'square', 0.05); J.shake(0.15); J.pop(L.shopX + L.shopW / 2, by, '돈이 모자라요', { size: 13, color: '#fca5a5' }); return; }
+  if (it.id === 'shield' && shield >= 5) { J.pop(L.shopX + L.shopW / 2, by, '방패는 5개까지', { size: 13, color: '#93c5fd' }); return; }
+  if (it.id === 'life' && J.lives >= 5) { J.pop(L.shopX + L.shopW / 2, by, '목숨이 꽉 찼어요', { size: 13, color: '#fca5a5' }); return; }
+  money -= c; owned[i]++;
+  if (it.id === 'arm') upg.arm += 0.25;
+  if (it.id === 'chip') { upg.time += 2; timer += 2; timeMax += 2; }
+  if (it.id === 'bot') upg.bot += 5;
+  if (it.id === 'shield') shield++;
+  if (it.id === 'life') { J.maxLives = Math.min(5, Math.max(J.maxLives, J.lives + 1)); J.heal(1); }
+  J.sfx.coin(); J.sfx.chord([659, 988, 1319], 0.05, 0.2, 'square', 0.04);
+  J.burst(L.shopX + L.shopW / 2, by, { n: 14, color: ['#38bdf8', '#a5f3fc', '#fde047'], speed: 180 });
+  J.pop(L.shopX + L.shopW / 2, by - 10, it.name + '!', { size: 15, color: '#7dd3fc' });
+}
+function applyCard(cd) {
+  if (cd.id === 'time') upg.time += 3;
+  if (cd.id === 'rich') upg.arm += 0.4;
+  if (cd.id === 'shld') shield = Math.min(5, shield + 2);
+  if (cd.id === 'life') { J.maxLives = Math.min(5, Math.max(J.maxLives, J.lives + 1)); J.heal(1); }
+  if (cd.id === 'slow') upg.slow = true;
+  if (cd.id === 'data') upg.data++;
+  if (cd.id === 'bot') upg.bot += 10;
+}
+function showCards(done) {
+  modal = true; cardTimer = 12;
+  const el = document.getElementById('hkCard');
+  const pool = CARDS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+  el.innerHTML = `<h2>업그레이드를 골라요!</h2><p id="hkCardT">하나만 고를 수 있어요 (1·2·3 키)</p>` +
+    pool.map((c, i) => `<button class="hkC" data-i="${i}" style="animation-delay:${i * 0.08}s"><b>${c.icon}</b><span>${i + 1}. ${c.name}<small>${c.desc}</small></span></button>`).join('');
+  el.classList.remove('hide');
+  J.sfx.chord([523, 659, 784], 0.08, 0.3, 'square', 0.05);
+  const pick = (i) => {
+    if (!modal) return;
+    modal = false; el.classList.add('hide');
+    applyCard(pool[i]); J.sfx.power(); J.flash('gold', 0.7); J.confetti();
+    J.pop(J.W / 2, J.H * 0.45, pool[i].name + '!', { size: 28, color: '#7dd3fc', life: 1.3 });
+    done();
+  };
+  showCards.pick = pick;
+  el.querySelectorAll('.hkC').forEach((b) => (b.onclick = () => pick(+b.dataset.i)));
+}
+
+/* ---------- 이동·충돌 ---------- */
+function moveTo(r, c) {
+  if (busy > 0 || modal) return false;
+  const h = head(), p = { r, c };
+  if (r < 0 || c < 0 || r >= N || c >= N || !adj(h, p)) return false;
+  const prev = path[path.length - 2];
+  if (same(prev, p)) { path.pop(); J.sfx.tone(330, 0.04, 'square', 0.03); return true; }
+  if (path.some((q) => same(q, p))) return false;
+  path.push(p); typeT = 0.3;
+  const { x, y } = cellXY(r, c);
+  J.sfx.tone(600 + path.length * 40, 0.05, 'square', 0.035);
+  J.burst(x, y, { n: 5, color: [st().neon, '#fff'], speed: 90, size: 3, life: 0.35, gravity: 0 });
+  const cell = grid[r][c];
+  if (cell.t === 'warn' && keyT <= 0) { damage('경고판에 닿았어요!', r, c); return false; }
+  if (cell.t === 'coin') {
+    cell.t = ''; collected++;
+    J.sfx.coin(); J.sparkle(x, y, '#fde047'); J.pop(x, y - 10, '데이터 +30%', { size: 15, color: '#fde047' });
+  }
+  if (cell.t === 'item') { useItem(cell.kind, x, y); cell.t = ''; }
+  for (const b of bugs) if (b.r === r && b.c === c) { damage('바이러스에 걸렸어요!', r, c); return false; }
+  if (same(p, goal)) success();
+  return true;
+}
+function useItem(kind, x, y) {
+  J.sfx.power(); J.punch(1.05); J.sparkle(x, y, '#a5f3fc');
+  J.burst(x, y, { n: 20, color: ['#a5f3fc', '#fff', '#e879f9'], speed: 200, shape: 'star', size: 5 });
+  if (kind === 'shield') { shield = Math.min(5, shield + 1); J.pop(x, y, '방패 +1!', { color: '#67e8f9' }); }
+  if (kind === 'clock') { freezeT = 5; J.pop(x, y, '시간 멈춤!', { color: '#bae6fd' }); }
+  if (kind === 'key') { keyT = 5; J.pop(x, y, '경고판 꺼짐!', { color: '#fde047' }); }
+  if (kind === 'skull') { skullOn = true; J.pop(x, y, '돈 2배!', { color: '#e879f9' }); J.flash('gold', 0.5); }
+}
+function damage(msg, r, c) {
+  const { x, y } = cellXY(r, c);
+  if (shield > 0 && J.invuln <= 0) {
+    shield--; J.invuln = 0.6;
+    J.sfx.hit(); J.flash('gold', 0.5); J.shake(0.3); J.hitstop(0.05);
+    J.burst(x, y, { color: ['#67e8f9', '#fff'], n: 22, speed: 240 });
+    J.pop(x, y, '방패로 막았어요!', { color: '#67e8f9', size: 17 });
+    if (grid[r][c].t === 'warn') grid[r][c].t = 'dead';
+    return;
+  }
+  streakBreak();
+  glitchT = 0.45;
+  J.burst(x, y, { color: ['#ef4444', '#fca5a5', '#fff'], n: 26, speed: 280 });
+  J.hurt(msg);
+  if (J.lives > 0) {
+    path = [{ ...start }]; dragging = false;
+    const s = cellXY(start.r, start.c);
+    J.pop(s.x, s.y - 20, '처음으로!', { color: '#fca5a5', size: 18 });
+  }
+}
+function streakBreak() { stats.streak = 0; }
+
+function success() {
+  const g = cellXY(goal.r, goal.c);
+  const base = 100 * (1 + (stageNo() - 1) * 0.35) * upg.arm;
+  const reward = Math.round(base * (1 + 0.3 * collected) * (skullOn ? 2 : 1) * (1 + 0.1 * Math.min(stats.streak, 10)) * (0.6 + 0.4 * timer / timeMax + 0.2));
+  money += reward; stats.hacks++; stats.streak++; stats.maxStreak = Math.max(stats.maxStreak, stats.streak);
+  J.addScore(reward, g.x, g.y, { noCombo: true });
+  J.sfx.coin(); J.sfx.chord([784, 988, 1319, 1568], 0.06, 0.3, 'square', 0.05);
+  J.flash('gold', 0.6); J.punch(1.06); J.hitstop(0.06);
+  J.burst(g.x, g.y, { n: 30, color: ['#4ade80', '#a7f3d0', '#fde047', '#fff'], speed: 300, shape: 'star', size: 6 });
+  const L = lay();
+  for (let i = 0; i < 10; i++) flyers.push({ x: g.x + J.rand(-15, 15), y: g.y + J.rand(-15, 15), tx: L.W / 2, ty: L.top + 18, t: -i * 0.05, d: 0.7 });
+  J.pop(L.bx + L.size / 2, L.by + L.size / 2, '해킹 성공!', { size: 34, color: '#4ade80', life: 1.1 });
+  if (stats.streak >= 2) J.pop(L.bx + L.size / 2, L.by + L.size / 2 + 40, `연속 ${stats.streak}번! 🔥`, { size: 20, color: '#fb923c', life: 1.1 });
+  busy = 0.85; tutT = 0;
+  if (st().boss) {
+    boss.hp -= 1; boss.flash = 0.4; boss.zap = 0.35;
+    J.sfx.hit(); J.shake(0.5);
+    J.pop(L.W * 0.78, L.top + L.sceneH * 0.4, '-1', { size: 30, color: '#f87171' });
+    if (!bossRage && boss.hp <= boss.max / 2) { bossRage = true; showBanner('방화벽이 화났어요!', '바이러스가 늘어나요'); }
+    if (boss.hp <= 0) { after = bossDown; busy = 0.5; return; }
+    after = newBoard;
+  } else {
+    hacks++;
+    after = hacks >= st().need ? stageClear : newBoard;
+  }
+}
+function bossDown() {
+  const L = lay(), bx = L.W * 0.78, by = L.top + L.sceneH * 0.45;
+  J.hitstop(0.25); J.shake(1); J.flash('gold', 1); J.punch(1.15); J.sfx.explode();
+  for (let i = 0; i < 6; i++) setTimeout(() => {
+    J.burst(bx + J.rand(-40, 40), by + J.rand(-30, 30), { n: 30, color: ['#f87171', '#fde047', '#fb923c', '#fff'], speed: 340, size: 7 });
+    J.sfx.explode(); J.shake(0.7);
+  }, i * 160);
+  setTimeout(() => J.confetti(), 500);
+  const bonus = 1000 * (loop + 1);
+  money += bonus; J.addScore(bonus, bx, by + 30, { noCombo: true });
+  stats.bosses++; boss.dead = 1.2;
+  if (!best.gold) { best.gold = true; localStorage.setItem('hack18_gold', '1'); setTimeout(() => J.pop(J.W / 2, J.H * 0.35, '🔓 황금 기계팔 해금!', { size: 24, color: '#facc15', life: 2 }), 900); }
+  showBanner('방화벽 격파!', `보너스 +${bonus}`);
+  busy = 1.8; after = stageClear;
+}
+function stageClear() {
+  J.sfx.power(); J.flash('gold', 0.8); J.confetti();
+  showCards(() => {
+    stageIdx++; hacks = 0;
+    if (stageIdx >= STAGES.length) { stageIdx = 0; loop++; }
+    if (stageNo() > best.stage) { best.stage = stageNo(); localStorage.setItem('hack18_stage', best.stage); }
+    if (st().boss) { boss = { hp: 5 + loop * 2, max: 5 + loop * 2, flash: 0, zap: 0, shuffleT: 4.5, blink: 0, dead: 0 }; bossRage = false; }
+    newBoard();
+    showBanner(`${stageNo()}단계!`, st().boss ? '⚠ 보스: ' + st().name : st().name + (loop ? ` (${loop + 1}바퀴)` : ''));
+  });
+}
+function showBanner(text, sub) { banner = { text, sub, t: 0, life: 2.2 }; J.sfx.chord([392, 523, 659], 0.07, 0.3, 'square', 0.05); }
+
+function spawnLaser() {
+  const h = head(), useRow = !st().boss || Math.random() < 0.55;
+  const i = Math.random() < 0.65 ? (useRow ? h.r : h.c) : J.randi(0, N - 1);
+  lasers.push({ row: useRow, i, t: 0, warn: 1.15 / Math.max(0.8, DIFF), fire: 0.45, hit: false });
+  J.sfx.tone(1200, 0.08, 'square', 0.04); J.sfx.tone(1200, 0.08, 'square', 0.04, 0, 0.15);
+}
+function shuffleWarns() {
+  const cells = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c].t === 'warn') { grid[r][c].t = ''; cells.push(1); }
+  let placed = 0, tries = 0;
+  while (placed < cells.length && tries++ < 300) {
+    const p = { r: J.randi(0, N - 1), c: J.randi(0, N - 1) };
+    if (same(p, start) || same(p, goal) || grid[p.r][p.c].t || path.some((q) => same(q, p)) || adj(p, head())) continue;
+    grid[p.r][p.c].t = 'warn';
+    if (!bfs(head(), goal, (q) => grid[q.r][q.c].t === 'warn' || (path.some((z) => same(z, q)) && !same(q, head())))) grid[p.r][p.c].t = ''; else placed++;
+  }
+  J.sfx.tone(220, 0.2, 'sawtooth', 0.06, 440); J.shake(0.2);
+}
+
+/* ---------- 배경 ---------- */
+function makeCity() {
+  city = { far: [], near: [] };
+  let x = 0; while (x < 1400) { const w = J.rand(30, 70); city.far.push({ x, w, h: J.rand(30, 95), s: Math.random() }); x += w + J.rand(2, 10); } city.farW = x;
+  x = 0; while (x < 1400) { const w = J.rand(40, 90); city.near.push({ x, w, h: J.rand(20, 60), s: Math.random() }); x += w + J.rand(4, 16); } city.nearW = x;
+  rain = Array.from({ length: 20 }, () => ({ x: Math.random(), y: Math.random(), sp: J.rand(25, 80), len: J.randi(4, 9), seed: Math.random() * 100 }));
+  motes = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), sp: J.rand(10, 35), s: J.rand(2, 5) }));
+}
+function drawBg(ctx, L) {
+  const S = st();
+  const g = ctx.createLinearGradient(0, 0, 0, L.H);
+  g.addColorStop(0, S.bg[0]); g.addColorStop(1, S.bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(-40, -40, L.W + 80, L.H + 80);
+  // 먼 하늘: 네온 달
+  J.glow(L.W * 0.55, L.top + 30, 70, 'rgba(56,189,248,.25)');
+  // 먼 빌딩 (느리게)
+  const hz = L.sy1;
+  const off1 = (J.t * 8) % city.farW;
+  ctx.fillStyle = 'rgba(15,23,60,.85)';
+  for (const b of city.far) for (const k of [0, city.farW]) {
+    const bx = b.x - off1 + k; if (bx > L.W || bx + b.w < 0) continue;
+    ctx.fillRect(bx, hz - b.h, b.w, b.h);
+    ctx.fillStyle = S.neon; ctx.globalAlpha = 0.35;
+    for (let wy = hz - b.h + 6; wy < hz - 6; wy += 9) for (let wx = bx + 4; wx < bx + b.w - 4; wx += 8) if (((wx * 7 + wy * 3 + b.s * 99) | 0) % 5 === 0) ctx.fillRect(wx, wy, 3, 3);
+    ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(15,23,60,.85)';
+  }
+  // 가까운 빌딩 (빠르게)
+  const off2 = (J.t * 22) % city.nearW;
+  for (const b of city.near) for (const k of [0, city.nearW]) {
+    const bx = b.x - off2 + k; if (bx > L.W || bx + b.w < 0) continue;
+    ctx.fillStyle = '#050816'; ctx.fillRect(bx, hz - b.h, b.w, b.h);
+    ctx.fillStyle = S.neon; ctx.globalAlpha = 0.8; ctx.fillRect(bx, hz - b.h, b.w, 2); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = S.neon; ctx.globalAlpha = 0.6; ctx.fillRect(0, hz, L.W, 2); ctx.globalAlpha = 1;
+  // 코드 비 (중간 겹)
+  ctx.font = '700 12px monospace'; ctx.textAlign = 'center';
+  for (const d of rain) {
+    d.y += d.sp * J.dt / L.H; if (d.y > 1.1) { d.y = -0.2; d.x = Math.random(); }
+    for (let i = 0; i < d.len; i++) {
+      ctx.globalAlpha = 0.04 + 0.14 * (i / d.len);
+      ctx.fillStyle = i === d.len - 1 ? '#e0f2fe' : S.neon;
+      ctx.fillText(((d.seed + i + Math.floor(J.t * 6)) | 0) % 2 ? '1' : '0', d.x * L.W, d.y * L.H + i * 13);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // 가까운 겹: 떠오르는 데이터 조각
+  for (const m of motes) {
+    m.y -= m.sp * J.dt / L.H; if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); }
+    ctx.fillStyle = S.neon; ctx.globalAlpha = 0.35; ctx.fillRect(m.x * L.W, m.y * L.H, m.s, m.s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- 위쪽 장면: 해커 · 노트북 · 은행/보스 ---------- */
+function drawScene(ctx, L) {
+  const px = Math.max(3, Math.floor(L.sceneH / 32));
+  const hx = L.W * 0.17, hy = L.sy1 - 9 * px - 6;
+  const fr = typeT > 0 ? (Math.floor(J.t * 14) % 2) : (Math.floor(J.t * 3) % 2);
+  const breath = 1 + Math.sin(J.t * 3) * 0.03;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(hx + px * 3, L.sy1 - 3, px * 11, px * 1.5, 0, 0, 6.3); ctx.fill();
+  spr(ctx, (fr ? 'hackerB' : 'hackerA') + (best.gold ? 'g' : ''), hx, hy, px, { sy: breath });
+  // 책상 + 노트북
+  const lx = hx + px * 10, ly = L.sy1 - px * 7;
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(hx - px * 2, L.sy1 - px * 4, px * 20, px * 1.5);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(lx - px * 2, ly - px * 6, px * 9, px * 6);
+  ctx.strokeStyle = st().neon; ctx.lineWidth = 2; ctx.strokeRect(lx - px * 2, ly - px * 6, px * 9, px * 6);
+  ctx.fillStyle = st().neon;
+  for (let i = 0; i < 4; i++) { const w = ((J.t * 5 + i * 1.7) % 1) * px * 6 + px; ctx.globalAlpha = 0.8; ctx.fillRect(lx - px, ly - px * 5 + i * px * 1.2, w, px * 0.6); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#475569'; ctx.fillRect(lx - px * 3, ly, px * 11, px);
+  J.glow(lx + px * 2.5, ly - px * 3, px * 9, 'rgba(56,189,248,.25)');
+  L.laptop = { x: hx - px * 6, y: L.top, w: px * 24, h: L.sceneH };
+  // 오른쪽: 은행 or 보스
+  const tx = L.W * 0.78, ty = L.top + L.sceneH * 0.5;
+  // 데이터 케이블
+  ctx.save(); ctx.strokeStyle = st().neon; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = J.t * 40;
+  ctx.beginPath(); ctx.moveTo(lx + px * 7, ly - px * 3); ctx.quadraticCurveTo((lx + tx) / 2, L.top + 10, tx - 40, ty); ctx.stroke(); ctx.restore();
+  if (st().boss && boss) {
+    const fr2 = Math.floor(J.t * 4) % 2, sc = Math.max(3, px) * (boss.dead > 0 ? Math.max(0, boss.dead) : 1);
+    if (boss.hp > 0 || boss.dead > 0) {
+      J.glow(tx, ty, 80, 'rgba(248,113,113,.35)');
+      spr(ctx, fr2 ? 'bossA' : 'bossB', tx + Math.sin(J.t * 2) * 6, ty + Math.sin(J.t * 3) * 4, sc, { lit: boss.flash > 0 ? 0.9 : 0 });
+      // 체력바
+      const bw = Math.min(150, L.W * 0.36), bx0 = tx - bw / 2, by0 = L.top + 4;
+      J.roundRect(bx0, by0, bw, 12, 6, 'rgba(0,0,0,.6)', '#f87171');
+      J.roundRect(bx0 + 2, by0 + 2, Math.max(0, (bw - 4) * boss.hp / boss.max), 8, 4, '#ef4444');
+      J.text('방화벽 AI', tx, by0 + 24, { size: 12, color: '#fecaca' });
+    }
+    if (boss.zap > 0) { // 해킹 번개
+      const g0 = cellXY(goal.r, goal.c);
+      ctx.save(); ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 3; ctx.globalAlpha = boss.zap / 0.35; ctx.beginPath(); ctx.moveTo(g0.x, g0.y);
+      for (let i = 1; i <= 6; i++) ctx.lineTo(J.lerp(g0.x, tx, i / 6) + J.rand(-12, 12), J.lerp(g0.y, ty, i / 6) + J.rand(-12, 12));
+      ctx.stroke(); ctx.restore();
+    }
+  } else {
+    drawBank(ctx, tx, ty + 6, Math.min(1.2, L.sceneH / 140));
+  }
+  // 지갑
+  J.text(`💰 ${Math.floor(money)}`, L.W / 2, L.top + 16, { size: 22, color: '#fde047', stroke: '#0b1020' });
+  if (upg.bot) J.text(`🤖 1초에 +${upg.bot}`, L.W / 2, L.top + 38, { size: 11, color: '#93c5fd' });
+}
+function drawBank(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const n = st().neon;
+  ctx.fillStyle = '#0b1230'; ctx.strokeStyle = n; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-50, -18); ctx.lineTo(0, -46); ctx.lineTo(50, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillRect(-46, -18, 92, 52); ctx.strokeRect(-46, -18, 92, 52);
+  for (let i = -3; i <= 3; i += 2) { ctx.fillStyle = n; ctx.globalAlpha = 0.6; ctx.fillRect(i * 11 - 3, -12, 6, 40); }
+  ctx.globalAlpha = 1;
+  J.text('₩', 0, -28, { size: 16, color: '#fde047' });
+  const gl = 0.5 + Math.sin(J.t * 4) * 0.3;
+  ctx.fillStyle = `rgba(253,224,71,${gl})`; ctx.fillRect(-10, 14, 20, 20);
+  ctx.restore();
+  J.text(st().name, x, y + 48 * s, { size: 12, color: '#e0f2fe' });
+}
+
+/* ---------- 해킹판 ---------- */
+function drawBoard(ctx, L) {
+  const S = st(), cs = L.cs;
+  const gx = glitchT > 0 ? J.rand(-6, 6) : 0;
+  ctx.save(); ctx.translate(gx, 0);
+  // 판 테두리 (프래그마타식 해킹판 프레임)
+  ctx.fillStyle = 'rgba(2,6,23,.75)'; ctx.fillRect(L.bx - 8, L.by - 8, L.size + 16, L.size + 16);
+  ctx.strokeStyle = skullOn ? '#e879f9' : S.neon; ctx.lineWidth = 3; ctx.strokeRect(L.bx - 8, L.by - 8, L.size + 16, L.size + 16);
+  const cl = 14; ctx.lineWidth = 5;
+  for (const [cx, cy, dx, dy] of [[L.bx - 8, L.by - 8, 1, 1], [L.bx + L.size + 8, L.by - 8, -1, 1], [L.bx - 8, L.by + L.size + 8, 1, -1], [L.bx + L.size + 8, L.by + L.size + 8, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(cx + dx * cl, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * cl); ctx.stroke();
+  }
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = L.bx + c * cs, y = L.by + r * cs, cell = grid[r][c], inPath = path.some((q) => q.r === r && q.c === c);
+    let fill = inPath ? 'rgba(56,189,248,.28)' : 'rgba(15,35,80,.8)';
+    if (busy > 0 && inPath) fill = `rgba(74,222,128,${0.3 + Math.sin(J.t * 30) * 0.2})`;
+    J.roundRect(x + 3, y + 3, cs - 6, cs - 6, 6, fill);
+    ctx.strokeStyle = S.neon; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.5; ctx.strokeRect(x + 3.5, y + 3.5, cs - 7, cs - 7); ctx.globalAlpha = 1;
+    // 칸 안쪽 회로 무늬
+    ctx.fillStyle = S.neon; ctx.globalAlpha = 0.18; ctx.fillRect(x + cs * 0.2, y + cs * 0.5, cs * 0.6, 1); ctx.fillRect(x + cs * 0.5, y + cs * 0.2, 1, cs * 0.6); ctx.globalAlpha = 1;
+    const cx = x + cs / 2, cy = y + cs / 2;
+    if (r === start.r && c === start.c) { // 시작점: 빗금
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 4, y + 4, cs - 8, cs - 8); ctx.clip();
+      ctx.strokeStyle = 'rgba(165,243,252,.55)'; ctx.lineWidth = 2;
+      for (let k = -cs; k < cs; k += 7) { ctx.beginPath(); ctx.moveTo(x + k, y + cs); ctx.lineTo(x + k + cs, y); ctx.stroke(); }
+      ctx.restore();
+      J.text('시작', cx, cy + cs * 0.3, { size: Math.max(10, cs * 0.18), color: '#a5f3fc' });
+    }
+    if (r === goal.r && c === goal.c) drawPower(ctx, cx, cy, cs * 0.28);
+    if (cell.t === 'warn') drawWarn(ctx, cx, cy, cs * 0.34, keyT > 0, boss && boss.blink > 0);
+    if (cell.t === 'dead') { ctx.globalAlpha = 0.3; drawWarn(ctx, cx, cy, cs * 0.3, true); ctx.globalAlpha = 1; }
+    if (cell.t === 'coin') { J.glow(cx, cy, cs * 0.45, 'rgba(250,204,21,.35)'); spr(ctx, 'coin', cx, cy + Math.sin(J.t * 4 + c) * 3, cs / 18); }
+    if (cell.t === 'item') { J.glow(cx, cy, cs * 0.5, 'rgba(232,121,249,.4)'); spr(ctx, ITEM_SPR[cell.kind], cx, cy + Math.sin(J.t * 5 + r) * 3, cs / (cell.kind === 'skull' ? 22 : 17), { rot: Math.sin(J.t * 3) * 0.1 }); }
+  }
+  // 시작 화살표 (기획서 손그림의 왼쪽 화살표)
+  const s0 = cellXY(start.r, start.c);
+  ctx.fillStyle = '#a5f3fc'; ctx.beginPath(); const ax = L.bx - 10 + Math.sin(J.t * 6) * 2;
+  ctx.moveTo(ax, s0.y); ctx.lineTo(ax - 9, s0.y - 7); ctx.lineTo(ax - 9, s0.y + 7); ctx.fill();
+  // 레이저
+  for (const lz of lasers) {
+    const firing = lz.t > lz.warn;
+    const x = lz.row ? L.bx : L.bx + lz.i * cs, y = lz.row ? L.by + lz.i * cs : L.by, w = lz.row ? L.size : cs, h = lz.row ? cs : L.size;
+    if (!firing) { ctx.fillStyle = `rgba(239,68,68,${Math.floor(J.t * 10) % 2 ? 0.35 : 0.12})`; ctx.fillRect(x, y, w, h); J.text('!', x + (lz.row ? -0 : cs / 2) + (lz.row ? 12 : 0), y + (lz.row ? cs / 2 : 12), { size: 18, color: '#fca5a5' }); }
+    else {
+      ctx.fillStyle = 'rgba(239,68,68,.55)'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#fff'; if (lz.row) ctx.fillRect(x, y + cs / 2 - 3, w, 6); else ctx.fillRect(x + cs / 2 - 3, y, 6, h);
+    }
+    if (!st().boss) spr(ctx, 'drone', lz.row ? L.bx - 4 : x + cs / 2, lz.row ? y + cs / 2 : L.by - 4, Math.max(2, cs / 20));
+  }
+  // 경로 (네온 선)
+  if (path.length > 1) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [lw, col] of [[cs * 0.32, 'rgba(56,189,248,.18)'], [cs * 0.14, 'rgba(56,189,248,.6)'], [4, '#e0f2fe']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+      path.forEach((p, i) => { const q = cellXY(p.r, p.c); i ? ctx.lineTo(q.x - gx, q.y) : ctx.moveTo(q.x - gx, q.y); });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 바이러스
+  for (const b of bugs) {
+    const k = J.ease.outCubic(Math.min(1, b.k)), p0 = cellXY(b.pr, b.pc), p1 = cellXY(b.r, b.c);
+    const x = J.lerp(p0.x, p1.x, k), y = J.lerp(p0.y, p1.y, k);
+    J.glow(x, y, cs * 0.45, 'rgba(239,68,68,.35)');
+    spr(ctx, Math.floor(J.t * 8) % 2 ? 'bugA' : 'bugB', x, y, cs / 17, { alpha: freezeT > 0 ? 0.6 : 1 });
+  }
+  // 커서 (머리)
+  const h = cellXY(head().r, head().c), pul = 1 + Math.sin(J.t * 8) * 0.12;
+  J.glow(h.x, h.y, cs * 0.6, 'rgba(165,243,252,.5)');
+  ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.PI / 4 + J.t);
+  ctx.fillStyle = best.gold ? '#facc15' : '#a5f3fc'; ctx.strokeStyle = '#0b1020'; ctx.lineWidth = 3;
+  const hs = cs * 0.16 * pul; ctx.fillRect(-hs, -hs, hs * 2, hs * 2); ctx.strokeRect(-hs, -hs, hs * 2, hs * 2); ctx.restore();
+  if (shield > 0) { ctx.strokeStyle = `rgba(103,232,249,${0.5 + Math.sin(J.t * 6) * 0.3})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, cs * 0.38, 0, 6.3); ctx.stroke(); }
+  // 효과 덮개
+  if (freezeT > 0) { ctx.fillStyle = 'rgba(186,230,253,.15)'; ctx.fillRect(L.bx, L.by, L.size, L.size); }
+  if (glitchT > 0) {
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = J.pick(['rgba(239,68,68,.35)', 'rgba(34,211,238,.35)']); ctx.fillRect(L.bx + J.rand(-10, 10), L.by + J.rand(0, L.size), L.size, J.rand(3, 12)); }
+  }
+  ctx.restore();
+}
+function drawPower(ctx, x, y, r) {
+  const p = 1 + Math.sin(J.t * 5) * 0.1;
+  J.glow(x, y, r * 2.6 * p, 'rgba(74,222,128,.45)');
+  ctx.save(); ctx.strokeStyle = '#4ade80'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, r * 0.3);
+  ctx.beginPath(); ctx.arc(x, y + r * 0.1, r * p, -Math.PI * 0.3, Math.PI * 1.3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - r * 1.15 * p); ctx.lineTo(x, y - r * 0.05); ctx.stroke(); ctx.restore();
+}
+function drawWarn(ctx, x, y, r, off, blink) {
+  const b = off ? 0 : Math.abs(Math.sin(J.t * 4 + x));
+  if (!off) J.glow(x, y, r * 2, `rgba(239,68,68,${0.25 + b * 0.25})`);
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 1.05, r * 0.8); ctx.lineTo(-r * 1.05, r * 0.8); ctx.closePath();
+  ctx.fillStyle = off ? '#475569' : blink && Math.floor(J.t * 12) % 2 ? '#fff' : '#facc15'; ctx.fill();
+  ctx.strokeStyle = off ? '#1e293b' : '#b91c1c'; ctx.lineWidth = Math.max(2, r * 0.18); ctx.stroke();
+  ctx.fillStyle = '#0b1020'; ctx.fillRect(-r * 0.09, -r * 0.45, r * 0.18, r * 0.75); ctx.fillRect(-r * 0.09, r * 0.42, r * 0.18, r * 0.18);
+  ctx.restore();
+}
+
+/* ---------- 상점 (옆쪽) ---------- */
+const SHOP_ICON = ['arm', 'chip', 'bot', 'shield', 'heart'];
+function drawShop(ctx, L) {
+  const ih = (L.shopH - 14) / SHOP.length;
+  J.text('상점', L.shopX + L.shopW / 2, L.shopY - 0 + 2, { size: 13, color: '#7dd3fc' });
+  L.shopRects = [];
+  SHOP.forEach((it, i) => {
+    const y = L.shopY + 14 + i * ih, h = ih - 8, cost = price(i), can = money >= cost;
+    J.roundRect(L.shopX, y, L.shopW, h, 10, can ? 'rgba(14,40,90,.92)' : 'rgba(10,20,45,.75)', can ? '#38bdf8' : 'rgba(100,116,139,.6)');
+    if (can) { ctx.fillStyle = `rgba(56,189,248,${0.08 + Math.sin(J.t * 4 + i) * 0.06})`; ctx.fillRect(L.shopX + 2, y + 2, L.shopW - 4, h - 4); }
+    const ip = Math.max(2, Math.min(4, h / 26));
+    spr(ctx, SHOP_ICON[i], L.shopX + 6 + ip * 5, y + h * 0.33, ip, { alpha: can ? 1 : 0.55 });
+    J.text(`${i + 1}`, L.shopX + L.shopW - 10, y + 10, { size: 10, color: '#64748b', stroke: 'transparent' });
+    J.text(it.name, L.shopX + L.shopW / 2 + ip * 4, y + h * 0.3, { size: L.shopW < 100 ? 11 : 13, color: '#e0f2fe' });
+    J.text(it.desc, L.shopX + L.shopW / 2, y + h * 0.58, { size: 10, color: '#93c5fd', weight: 700 });
+    J.text(`💰${cost}`, L.shopX + L.shopW / 2, y + h * 0.83, { size: 12, color: can ? '#fde047' : '#64748b' });
+    L.shopRects.push({ i, x: L.shopX, y, w: L.shopW, h });
+  });
+}
+
+/* ---------- 정보줄 · 튜토리얼 · 배너 ---------- */
+function drawInfo(ctx, L) {
+  const y = L.sy1 + 14;
+  J.text(`${stageNo()}단계 · ${st().name}`, L.bx + L.size / 2, y, { size: 15, color: st().neon });
+  if (!st().boss) {
+    for (let i = 0; i < st().need; i++) { const dx = L.bx + L.size / 2 + (i - (st().need - 1) / 2) * 18; ctx.fillStyle = i < hacks ? '#4ade80' : 'rgba(148,163,184,.35)'; ctx.fillRect(dx - 6, y + 12, 12, 6); }
+  }
+  // 타이머 바
+  const k = Math.max(0, timer / timeMax), ty = L.by - 22;
+  J.roundRect(L.bx, ty, L.size, 10, 5, 'rgba(0,0,0,.5)');
+  const col = freezeT > 0 ? '#bae6fd' : k < 0.25 ? (Math.floor(J.t * 8) % 2 ? '#ef4444' : '#fca5a5') : '#38bdf8';
+  J.roundRect(L.bx, ty, Math.max(10, L.size * k), 10, 5, col);
+  J.text(`⏱ ${Math.ceil(timer)}`, L.bx + 4, ty - 9, { size: 11, align: 'left', color: '#e0f2fe' });
+  let ex = L.bx + L.size; ctx.font = '900 11px "Malgun Gothic", sans-serif';
+  const tag = (t, c) => { J.text(t, ex, ty - 9, { size: 11, align: 'right', color: c }); ex -= ctx.measureText(t).width + 14; };
+  if (shield) tag(`🛡x${shield}`, '#67e8f9');
+  if (skullOn) tag('💀돈2배', '#e879f9');
+  if (freezeT > 0) tag(`🧊${Math.ceil(freezeT)}`, '#bae6fd');
+  if (keyT > 0) tag(`🔑${Math.ceil(keyT)}`, '#fde047');
+  if (stats.streak >= 2) tag(`🔥${stats.streak}`, '#fb923c');
+}
+function drawTutorial(ctx, L) {
+  if (tutT <= 0 || !sol) return;
+  const a = Math.min(1, tutT);
+  const seg = Math.min(sol.length - 1, 4), u = (J.t * 1.3) % (seg + 1);
+  const i = Math.min(seg - 1, Math.floor(u)), f = Math.min(1, u - i);
+  const p0 = cellXY(sol[i].r, sol[i].c), p1 = cellXY(sol[Math.min(sol.length - 1, i + 1)].r, sol[Math.min(sol.length - 1, i + 1)].c);
+  const x = J.lerp(p0.x, p1.x, f), y = J.lerp(p0.y, p1.y, f);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(2,6,23,.8)'; J.roundRect(L.bx, L.by - 64, L.size, 38, 10, 'rgba(2,6,23,.85)', '#38bdf8');
+  J.text('👆 빗금 칸에서 끌어서 ⏻까지 가요!', L.bx + L.size / 2, L.by - 52, { size: Math.min(13, L.size / 20), color: '#e0f2fe' });
+  J.text('⚠ 경고판은 피해요 · ⬆⬇⬅➡ 키도 돼요', L.bx + L.size / 2, L.by - 36, { size: Math.min(11, L.size / 24), color: '#fde68a' });
+  J.sprite('👆', x + 8, y + 18, L.cs * 0.6, { shadow: false, alpha: a });
+  ctx.restore();
+}
+function drawBanner(ctx, L) {
+  if (!banner) return;
+  const k = banner.t / banner.life, inK = Math.min(1, banner.t / 0.3), outK = Math.max(0, (banner.t - banner.life + 0.3) / 0.3);
+  const x = L.W / 2 + (1 - J.ease.outBack(inK)) * -L.W + outK * L.W, y = L.H * 0.48;
+  ctx.fillStyle = 'rgba(2,6,23,.85)'; ctx.fillRect(0, y - 44, L.W, 88);
+  ctx.fillStyle = st().neon; ctx.fillRect(0, y - 44, L.W, 3); ctx.fillRect(0, y + 41, L.W, 3);
+  logoText(ctx, banner.text, x, y - 6, 40);
+  J.text(banner.sub, x, y + 28, { size: 16, color: '#e0f2fe' });
+  if (k >= 1) banner = null;
+}
+function logoText(ctx, txt, x, y, size) {
+  ctx.save(); ctx.font = `900 ${size}px "Malgun Gothic",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(txt, x + 4, y + 5);
+  ctx.lineWidth = size / 5; ctx.strokeStyle = '#020617'; ctx.strokeText(txt, x, y);
+  const g = ctx.createLinearGradient(0, y - size / 2, 0, y + size / 2);
+  g.addColorStop(0, '#e0f2fe'); g.addColorStop(0.45, '#38bdf8'); g.addColorStop(1, '#a855f7');
+  ctx.fillStyle = g; ctx.fillText(txt, x, y);
+  ctx.restore();
+}
+function drawDanger(ctx, L) {
+  const danger = J.lives === 1 || timer / timeMax < 0.25;
+  if (!danger) return;
+  const a = 0.25 + Math.sin(J.t * 8) * 0.2;
+  ctx.strokeStyle = `rgba(239,68,68,${a})`; ctx.lineWidth = 10; ctx.strokeRect(5, 5, L.W - 10, L.H - 10);
+}
+
+/* ---------- 결과 화면 통계 ---------- */
+function showStats() {
+  const end = document.getElementById('jEnd'), old = document.getElementById('hkStats');
+  if (old) old.remove();
+  const sc = Math.floor(J.score), th = [1500, 4000, 9000];
+  const grade = sc >= th[2] ? 'S' : sc >= th[1] ? 'A' : sc >= th[0] ? 'B' : 'C';
+  const col = { S: '#facc15', A: '#38bdf8', B: '#4ade80', C: '#cbd5e1' }[grade];
+  const sec = Math.floor(stats.time);
+  const d = document.createElement('div'); d.id = 'hkStats';
+  d.innerHTML = `<div class="g" style="color:${col}">${grade}</div>등급<br>🔓 해킹 성공 <b>${stats.hacks}</b>번 · 🔥 최대 연속 <b>${stats.maxStreak}</b>번<br>⏱ 버틴 시간 <b>${Math.floor(sec / 60)}분 ${sec % 60}초</b> · 🏁 <b>${stageNo()}단계</b>까지<br>🤖 방화벽 격파 <b>${stats.bosses}</b>번 · 💰 남은 돈 <b>${Math.floor(money)}</b>`;
+  end.insertBefore(d, document.getElementById('jRetry'));
+}
+
+/* ---------- 시작 ---------- */
+J.start({
+  id: 'hack-18', title: '해킹', desc: '기계팔 해커가 되어 보안판을 뚫고 돈을 빼돌려요!',
+  author: '18번 조용준', lives: 3, stars: [1500, 4000, 9000], joystick: false,
+  sound: { sfx: 'retro', bgm: 'tense' },
+  howto: ['👆 빗금 칸에서 손가락을 끌어 ⏻ 도착점까지 길을 이어요', '⚠ 경고판에 닿으면 처음으로 가고 목숨 -1이에요', '빼돌린 돈으로 옆 상점에서 업그레이드해요 (1~5 키)'],
+  theme: { bg1: '#020a24', bg2: '#0b3a7a', accent: '#38bdf8' },
+  init() {
+    if (!city) makeCity();
+    money = 0; stageIdx = 0; loop = 0; hacks = 0; shield = 0; busy = 0; after = null; banner = null; modal = false;
+    upg = { arm: 1, time: 0, bot: 0, slow: false, data: 0 }; owned = SHOP.map(() => 0);
+    stats = { hacks: 0, streak: 0, maxStreak: 0, time: 0, bosses: 0 };
+    boss = null; bossRage = false; glitchT = 0; flyers = []; autoT = 0; typeT = 0; tickT = 0; statsShown = false; lastTapHint = 0;
+    tutT = 10;
+    const card = document.getElementById('hkCard'); if (card) card.classList.add('hide');
+    const s = document.getElementById('hkStats'); if (s) s.remove();
+    newBoard();
+    setTimeout(() => { if (J.state === 'play' || J.state === 'count') showBanner('1단계!', STAGES[0].name); }, 1900);
+  },
+  tap(x, y) {
+    if (modal) return;
+    const L = LAY || lay();
+    for (const r of L.shopRects || []) if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return buy(r.i);
+    const lp = L.laptop;
+    if (lp && x > lp.x && x < lp.x + lp.w && y > lp.y && y < lp.y + lp.h) { // 클리커: 노트북 두드리기
+      const n = Math.round(1 + (upg.arm - 1) * 4); money += n; J.addScore(n, x, y - 10, { noCombo: true });
+      typeT = 0.3; J.sfx.tone(700 + Math.random() * 300, 0.04, 'square', 0.04);
+      J.burst(x, y, { n: 4, color: ['#38bdf8', '#fde047'], speed: 120, size: 3 });
+    }
+  },
+  update(dt) {
+    if (modal) {
+      cardTimer -= dt;
+      const t = document.getElementById('hkCardT'); if (t) t.textContent = `하나만 고를 수 있어요 (1·2·3 키) · ${Math.ceil(cardTimer)}초 뒤 자동 선택`;
+      for (const k of ['1', '2', '3']) if (J.pressed(k)) showCards.pick(+k - 1);
+      if (cardTimer <= 0) showCards.pick(J.randi(0, 2));
+      return;
+    }
+    const L = lay();
+    stats.time += dt;
+    glitchT = Math.max(0, glitchT - dt); typeT = Math.max(0, typeT - dt);
+    if (banner) banner.t += dt;
+    if (boss) { boss.flash = Math.max(0, boss.flash - dt); boss.zap = Math.max(0, boss.zap - dt); if (boss.dead > 0) boss.dead -= dt * 0.8; }
+    // 날아가는 동전
+    for (let i = flyers.length - 1; i >= 0; i--) {
+      const f = flyers[i]; f.t += dt;
+      if (f.t >= f.d) { flyers.splice(i, 1); J.sfx.tone(1400 + Math.random() * 300, 0.03, 'square', 0.025); }
+    }
+    // 봇넷 자동 수입
+    if (upg.bot && (autoT += dt) >= 1) { autoT -= 1; money += upg.bot; J.addScore(upg.bot, undefined, undefined, { noCombo: true }); }
+    // 성공 뒤 넘어가기
+    if (busy > 0) { busy -= dt; if (busy <= 0 && after) { const a = after; after = null; a(); } return; }
+    // 키보드 상점
+    for (let i = 0; i < SHOP.length; i++) if (J.pressed(String(i + 1))) buy(i);
+    // 키보드 이동
+    const h = head();
+    if (J.pressed('ArrowUp') || J.pressed('w')) moveTo(h.r - 1, h.c);
+    else if (J.pressed('ArrowDown') || J.pressed('s')) moveTo(h.r + 1, h.c);
+    else if (J.pressed('ArrowLeft') || J.pressed('a')) moveTo(h.r, h.c - 1);
+    else if (J.pressed('ArrowRight') || J.pressed('d')) moveTo(h.r, h.c + 1);
+    // 끌기
+    const P = J.input.pointer;
+    if (P.tapped) {
+      const cell = cellAt(P.x, P.y);
+      if (cell) {
+        if (same(cell, head()) || adj(cell, head()) || path.some((q) => same(q, cell))) dragging = true;
+        else if (J.t - lastTapHint > 1.2) { lastTapHint = J.t; const q = cellXY(head().r, head().c); J.pop(q.x, q.y - 24, '반짝이는 칸부터 끌어요!', { size: 14, color: '#a5f3fc' }); }
+      }
+    }
+    if (!P.down) dragging = false;
+    if (dragging && busy <= 0) {
+      const cell = cellAt(P.x, P.y);
+      for (let n = 0; cell && n < 8 && !same(cell, head()) && dragging && busy <= 0; n++) {
+        const hh = head(), dr = cell.r - hh.r, dc = cell.c - hh.c;
+        let nr = hh.r, nc = hh.c;
+        if (Math.abs(dc) >= Math.abs(dr)) nc += Math.sign(dc); else nr += Math.sign(dr);
+        if (!moveTo(nr, nc)) break;
+        if (path.length === 1) break;
+      }
+    }
+    // 시간
+    if (freezeT > 0) freezeT -= dt; else if (tutT <= 0 || stats.hacks > 0) timer -= dt;
+    if (tutT > 0) tutT -= dt;
+    keyT = Math.max(0, keyT - dt);
+    if (timer / timeMax < 0.25 && timer > 0 && (tickT -= dt) <= 0) { tickT = 0.5; J.sfx.tone(1000, 0.05, 'square', 0.04); J.flash('hurt', 0.25); }
+    if (timer <= 0) {
+      const hh = head(); damage('시간이 다 됐어요!', hh.r, hh.c);
+      if (J.lives > 0) { newBoard(); J.pop(L.W / 2 - L.shopW / 2, L.by + L.size / 2, '새 해킹판!', { size: 24, color: '#93c5fd' }); }
+      return;
+    }
+    // 바이러스 이동
+    if (freezeT <= 0) for (const b of bugs) {
+      b.k += dt / 0.25; b.t += dt;
+      if (b.t >= b.period) {
+        b.t = 0; b.pr = b.r; b.pc = b.c; b.k = 0;
+        if (b.horiz) { if (b.c + b.dir < 0 || b.c + b.dir >= N) b.dir *= -1; b.c += b.dir; }
+        else { if (b.r + b.dir < 0 || b.r + b.dir >= N) b.dir *= -1; b.r += b.dir; }
+        J.sfx.tone(140, 0.03, 'square', 0.02);
+        const hh = head(); if (b.r === hh.r && b.c === hh.c) damage('바이러스에 걸렸어요!', hh.r, hh.c);
+      }
+    }
+    // 레이저 (스캐너 / 보스)
+    if (st().scan && freezeT <= 0) {
+      scanT -= dt * (st().boss ? 1.5 : 1) * (1 + 0.15 * loop) * DIFF;
+      if (scanT <= 0) { scanT = J.rand(3.5, 5); spawnLaser(); }
+    }
+    for (let i = lasers.length - 1; i >= 0; i--) {
+      const lz = lasers[i]; lz.t += dt;
+      if (lz.t > lz.warn && !lz.fired) { lz.fired = true; J.sfx.shoot(); J.sfx.tone(90, 0.3, 'sawtooth', 0.07); J.shake(0.25); }
+      const hh = head();
+      if (lz.t > lz.warn && !lz.hit && (lz.row ? hh.r === lz.i : hh.c === lz.i)) { lz.hit = true; damage('레이저에 맞았어요!', hh.r, hh.c); }
+      if (lz.t > lz.warn + lz.fire) lasers.splice(i, 1);
+    }
+    // 보스 패턴: 경고판 섞기
+    if (st().boss && boss && boss.hp > 0) {
+      boss.shuffleT -= dt; boss.blink = Math.max(0, boss.blink - dt);
+      if (boss.shuffleT <= 0.7 && boss.blink <= 0 && !boss.warned) { boss.warned = true; boss.blink = 0.7; J.sfx.tone(660, 0.1, 'square', 0.05); }
+      if (boss.shuffleT <= 0) { boss.shuffleT = bossRage ? 3.2 : 4.5; boss.warned = false; shuffleWarns(); J.pop(L.bx + L.size / 2, L.by - 30, '경고판이 움직여요!', { size: 16, color: '#fca5a5' }); }
+    }
+  },
+  draw(ctx) {
+    const L = lay(); LAY = L;
+    drawBg(ctx, L);
+    drawScene(ctx, L);
+    drawBoard(ctx, L);
+    drawShop(ctx, L);
+    drawInfo(ctx, L);
+    drawTutorial(ctx, L);
+    for (const f of flyers) {
+      if (f.t < 0) continue;
+      const k = J.ease.inOutSine(Math.min(1, f.t / f.d));
+      spr(ctx, 'coin', J.lerp(f.x, f.tx, k), J.lerp(f.y, f.ty, k) - Math.sin(k * Math.PI) * 60, 2.5);
+    }
+    drawBanner(ctx, L);
+    if (J.state === 'play') drawDanger(ctx, L);
+    // CRT 줄무늬
+    ctx.fillStyle = 'rgba(0,0,0,.08)'; for (let y = 0; y < L.H; y += 4) ctx.fillRect(0, y, L.W, 1);
+    if (J.state === 'end' && !statsShown) { statsShown = true; setTimeout(showStats, 1000); }
+    if (J.state !== 'end') statsShown = false;
+  },
+});
+
+/* ---------- 카드 창 · 시작 화면 로고(캔버스) ---------- */
+(function () {
+  const wrap = document.getElementById('jWrap');
+  const card = document.createElement('div'); card.id = 'hkCard'; card.className = 'hide'; wrap.appendChild(card);
+  const ov = document.getElementById('jStart'), tt = ov.querySelector('.jTitle');
+  tt.style.display = 'none';
+  const lc = document.createElement('canvas'); lc.width = 880; lc.height = 440;
+  lc.style.cssText = 'width:min(90vw,420px);height:auto;display:block;margin:0 auto 6px';
+  ov.insertBefore(lc, tt);
+  const un = document.createElement('div'); un.id = 'hkUnlock';
+  un.textContent = (best.stage ? `🏁 최고 ${best.stage}단계` : '🏁 처음 도전해요!') + (best.gold ? ' · 🔓 황금 기계팔' : ' · 🔒 보스를 이기면 황금 기계팔');
+  ov.appendChild(un);
+  const g = lc.getContext('2d');
+  const mini = [[0, 0, 0, 2], [0, 1, 0, 0], [0, 0, 1, 0], [3, 0, 0, 0]]; // 3=시작 2=도착 1=경고
+  const route = [[3, 0], [2, 0], [2, 1], [1, 1], [1, 2], [1, 3], [0, 3]];
+  function loopLogo(now) {
+    requestAnimationFrame(loopLogo);
+    if (ov.classList.contains('hide')) return;
+    const t = now / 1000;
+    g.clearRect(0, 0, 880, 440);
+    // 미니 해킹판 (오른쪽 아래)
+    const bx = 520, by = 190, cs = 56;
+    g.fillStyle = 'rgba(2,6,23,.8)'; g.fillRect(bx - 8, by - 8, cs * 4 + 16, cs * 4 + 16);
+    g.strokeStyle = '#38bdf8'; g.lineWidth = 4; g.strokeRect(bx - 8, by - 8, cs * 4 + 16, cs * 4 + 16);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      g.fillStyle = 'rgba(15,35,80,.9)'; g.fillRect(bx + c * cs + 4, by + r * cs + 4, cs - 8, cs - 8);
+      g.strokeStyle = 'rgba(56,189,248,.4)'; g.lineWidth = 2; g.strokeRect(bx + c * cs + 4, by + r * cs + 4, cs - 8, cs - 8);
+      const x = bx + c * cs + cs / 2, y = by + r * cs + cs / 2, v = mini[r][c];
+      if (v === 1) { g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(x, y - 16); g.lineTo(x + 17, y + 13); g.lineTo(x - 17, y + 13); g.fill(); g.fillStyle = '#0b1020'; g.fillRect(x - 2, y - 6, 4, 11); g.fillRect(x - 2, y + 7, 4, 3); }
+      if (v === 2) { g.strokeStyle = '#4ade80'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(x, y + 2, 14, -0.9, 4.05); g.stroke(); g.beginPath(); g.moveTo(x, y - 16); g.lineTo(x, y); g.stroke(); }
+      if (v === 3) { g.fillStyle = 'rgba(165,243,252,.35)'; g.fillRect(x - 24, y - 24, 48, 48); }
+    }
+    const steps = Math.floor((t * 3) % (route.length + 3));
+    g.strokeStyle = '#a5f3fc'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+    route.slice(0, Math.min(route.length, steps + 1)).forEach(([r, c], i) => { const x = bx + c * cs + cs / 2, y = by + r * cs + cs / 2; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+    // 해커 (왼쪽 아래)
+    spr(g, (Math.floor(t * 8) % 2 ? 'hackerA' : 'hackerB') + (best.gold ? 'g' : ''), 210, 320, 9, { sy: 1 + Math.sin(t * 3) * 0.03 });
+    g.fillStyle = '#0f172a'; g.fillRect(300, 300, 90, 60); g.strokeStyle = '#38bdf8'; g.lineWidth = 4; g.strokeRect(300, 300, 90, 60);
+    g.fillStyle = '#38bdf8'; for (let i = 0; i < 4; i++) g.fillRect(310, 310 + i * 12, ((t * 2 + i * 0.37) % 1) * 66 + 6, 5);
+    // 로고 글자 (글리치)
+    const gl = (t % 2.5) < 0.12;
+    g.save(); g.font = '900 170px "Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const y0 = 105 + Math.sin(t * 2) * 6;
+    if (gl) { g.fillStyle = 'rgba(239,68,68,.7)'; g.fillText('해킹', 440 - 8, y0); g.fillStyle = 'rgba(34,211,238,.7)'; g.fillText('해킹', 440 + 8, y0); }
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText('해킹', 448, y0 + 10);
+    g.lineJoin = 'round'; g.lineWidth = 22; g.strokeStyle = '#020617'; g.strokeText('해킹', 440, y0);
+    g.lineWidth = 6; g.strokeStyle = '#e0f2fe'; g.strokeText('해킹', 440, y0);
+    const gr = g.createLinearGradient(0, y0 - 80, 0, y0 + 80); gr.addColorStop(0, '#a5f3fc'); gr.addColorStop(0.5, '#38bdf8'); gr.addColorStop(1, '#7c3aed');
+    g.fillStyle = gr; g.fillText('해킹', 440, y0);
+    g.font = '900 30px monospace'; g.fillStyle = '#7dd3fc'; g.fillText('> ACCESS ... 💰', 440, y0 + 92);
+    g.restore();
+  }
+  requestAnimationFrame(loopLogo);
+})();
+</script>
+</body>
+</html>
