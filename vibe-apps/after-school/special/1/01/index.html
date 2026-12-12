@@ -515,7 +515,7 @@ function spawnBoss() {
 /* ---------------- 전투 ---------------- */
 function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
-  G.skx = []; G.auras = []; G.cut = null;          // v10
+  G.skx = []; G.auras = []; G.cut = null; G.blades = [];          // v10 · v12
   if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
   const w = { slime: 0, zombie: 1, wolf: 1.5, spider: 1.6, skeleton: 1.7, bat: 1.8, bigslime: 2, golem: 2.6, knight: 2.8, bigzombie: 3, bigwolf: 3.5 };
@@ -564,6 +564,7 @@ function slash(target, kind) {
   else { const bx = monBox(target); cx = target.x; cy = bx.y + bx.h / 2; }
   G.slashes.push({ x: cx, y: cy, a: J.rand(-0.6, 0.6), t: 0, big: crit, fire: G.fireT > 0, from: { x: L.px + 20, y: L.gy - 50 * L.u } });
   G.auras.push({ x0: L.px + 30, y0: L.gy - 50 * L.u, x1: cx, y1: cy, t: 0, big: crit });          // v10: 검기가 날아가요
+  launchBlade(cx, cy, crit);          // v12: 큰 검기가 화면 끝까지 날아가요
   J.sfx.noise(0.06, 0.03, 5000);
   J.hitstop(crit ? 0.08 : 0.035); J.sfx.hit(); J.sfx.tone(crit ? 1800 : 1200, 0.05, 'square', 0.035, 600);
   J.pop(cx + J.rand(-10, 10), cy - 34, (crit ? '치명타! ' : '') + dmg, { color: crit ? '#f59e0b' : '#111', size: crit ? 28 : 20, life: 0.6 });
@@ -1137,6 +1138,7 @@ function drawBattle(ctx) {
   const blink = G.inv > 0 && Math.floor(J.t * 20) % 2;
   if (!blink) drawStick(ctx, L.px, L.gy, 4 * u, sw, 'sword', false, G.lv, G.fireT > 0);
   drawAuras(ctx);          // v10: 검기 모션
+  drawBlades(ctx);          // v12: 날아가는 큰 검기
   if (G.fireT > 0 && SET.hq && Math.random() < 0.4) burst(L.px + J.rand(-10, 30), L.gy - J.rand(20, 70) * u, { n: 2, color: ['#f97316', '#facc15'], speed: 40, gravity: -160, size: 4, life: 0.5 });
   // 결정 가시
   for (const sh of G.shards) {
@@ -1771,6 +1773,7 @@ const SKFX = {
 function updSkills(dt) {
   if (G.cut) { G.cut.t += dt; if (G.cut.t > 0.8) G.cut = null; }
   for (let i = G.auras.length - 1; i >= 0; i--) { G.auras[i].t += dt; if (G.auras[i].t > 0.3) G.auras.splice(i, 1); }
+  updBlades(dt);          // v12
   for (let i = G.skx.length - 1; i >= 0; i--) {
     const f = G.skx[i];
     if (f.delay > 0) { f.delay -= dt; if (f.delay <= 0 && f.note) { J.sfx.tone(f.note, 0.18, 'square', 0.05, f.note * 1.5); burst(battleL().px + 30, battleL().gy - 50 * U(), { n: 8, color: [f.col, '#fff'], speed: 200, shape: 'star', size: 4, life: 0.4 }); } continue; }
@@ -1811,6 +1814,44 @@ function drawAuras(ctx) {
       for (let j = 3; j >= 0; j--) { const kk = Math.max(0, k - j * 0.15); crescent(ctx, J.lerp(a.x0, a.x1, kk), J.lerp(a.y0, a.y1, kk), ang, R * (1 - j * 0.12), c, j ? 0.22 * (4 - j) / 4 : 1); } }
     else { const q = (a.t - 0.1) / 0.2; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - q); ctx.strokeStyle = c; ctx.lineWidth = 5 * (1 - q) + 1;
       ctx.beginPath(); ctx.arc(a.x1, a.y1, R + q * 34 * u, 0, 7); ctx.stroke(); ctx.restore(); }
+  }
+}
+
+/* v12: 검을 휘두르면 커다란 초승달 검기가 화면 끝까지 쭉 날아가요 (보이는 연출 · 피해는 원래대로) */
+function launchBlade(tx0, ty0, big) {
+  if (!G.blades) G.blades = [];
+  const L = battleL(), u = L.u, x = L.px + 34 * u, y = L.gy - 52 * u;
+  const ang = Math.max(-1.1, Math.min(1.1, Math.atan2(ty0 - y, tx0 - x) || 0));
+  const t = TIERS[tierOf(G.lv)], col = G.fireT > 0 ? '#f97316' : t.B;
+  G.blades.push({ x, y, ang, sp: (big ? 1150 : 950), t: 0, life: 0.75, R: (big ? 46 : 34) * u, col, big, trail: [], spin: J.rand(-0.25, 0.25) });
+  if (G.blades.length > 8) G.blades.shift();
+  J.sfx.noise(0.14, big ? 0.06 : 0.035, big ? 2200 : 3500);          // 휙~
+  J.sfx.tone(big ? 900 : 1300, 0.12, 'sawtooth', big ? 0.035 : 0.022, big ? 300 : 500);
+  burst(x, y, { n: big ? 10 : 5, color: [col, '#fff'], speed: 160, size: 4, life: 0.35 });
+}
+function updBlades(dt) {
+  if (!G.blades) return;
+  for (let i = G.blades.length - 1; i >= 0; i--) {
+    const b = G.blades[i]; b.t += dt;
+    b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 6) b.trail.pop();
+    b.x += Math.cos(b.ang) * b.sp * dt; b.y += Math.sin(b.ang) * b.sp * dt; b.sp *= 1 + dt * 0.6; b.R *= 1 + dt * 0.5;
+    if (SET.hq && Math.random() < 0.5) burst(b.x - Math.cos(b.ang) * b.R * 0.3, b.y + J.rand(-b.R, b.R) * 0.6, { n: 2, color: [b.col, '#fff'], speed: 50, size: 3, life: 0.3, gravity: 0 });
+    // 지나가는 적에게 반짝 (피해는 없어요)
+    for (const m of G.mons) { if (m.bladeT === b) continue; const bx = monBox(m); if (b.x > bx.x && b.x < bx.x + bx.w && b.y > bx.y - 20 && b.y < bx.y + bx.h + 20) { m.bladeT = b; J.sparkle(b.x, b.y, '#fff'); } }
+    if (b.t > b.life || b.x > J.W + 80 || b.y < -80 || b.y > J.H + 80) {
+      if (b.x < J.W + 40 && b.y > -40 && b.y < J.H + 40) burst(b.x, b.y, { n: b.big ? 14 : 8, color: [b.col, '#fff', '#111'], speed: 180, size: 4, life: 0.4 });
+      G.blades.splice(i, 1);
+    }
+  }
+}
+function drawBlades(ctx) {
+  if (!G.blades) return;
+  for (const b of G.blades) {
+    const fade = Math.max(0, Math.min(1, (b.life - b.t) / 0.2)), a = b.ang + Math.sin(b.t * 18) * b.spin;
+    for (let j = b.trail.length - 1; j >= 0; j--) { const p = b.trail[j]; crescent(ctx, p.x, p.y, a, b.R * (1 - j * 0.08), b.col, 0.28 * (1 - j / b.trail.length) * fade); }
+    J.glow(b.x, b.y, b.R * 1.6, b.col + '66');
+    crescent(ctx, b.x, b.y, a, b.R, b.col, fade);
+    if (b.big) crescent(ctx, b.x - Math.cos(a) * b.R * 0.35, b.y - Math.sin(a) * b.R * 0.35, a, b.R * 0.7, '#fff', 0.8 * fade);
   }
 }
 
@@ -1931,7 +1972,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v11 업데이트: 이제 보스가 1분마다 와요! 3·2·1 경고가 울리면 준비해요',
+  update_note: 'v12 업데이트: 검을 휘두르면 커다란 검기가 쭉 날아가요!',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
@@ -1961,6 +2002,7 @@ J.start({
     if (best) { slash(best, 'mon'); return; }
     if (G.boss && G.boss.st !== 'dying' && G.boss.st !== 'enter') { const b = bossBox(G.boss); if (x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad) { slash(G.boss, 'boss'); return; } }
     G.swing = 0.16; J.sfx.tone(500, 0.06, 'triangle', 0.03, 250);   // 헛스윙
+    launchBlade(x, y, false);          // v12: 헛스윙도 검기가 날아가요
     G.slashes.push({ x, y, a: J.rand(-0.6, 0.6), t: 0.08, big: false, fire: false, from: { x, y } });
   },
   draw(ctx) {
