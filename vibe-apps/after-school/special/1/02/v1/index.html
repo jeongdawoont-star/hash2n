@@ -3,127 +3,830 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>급식실대탈출</title>
+<title>좀비죽이기</title>
+<!-- Three.js 는 인터넷 없이 같은 폴더 lib/three/ 에서 불러와요 -->
+<script type="importmap">
+{ "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
+</script>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: "Malgun Gothic", sans-serif; background: #0284c7; color: #fff; }
-  #wrap { position: relative; width: 100%; max-width: 720px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; }
-  #hud { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #0369a1; font-weight: 800; font-size: 16px; }
-  #game { flex: 1; width: 100%; display: block; }
-  .overlay { position: absolute; inset: 0; background: rgba(12,74,110,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 10; }
-  .overlay.hidden { display: none; }
-  h1 { margin: 0 0 10px; font-size: 30px; }
-  p { margin: 6px 0; color: #e0f2fe; line-height: 1.5; }
-  .btn { margin-top: 18px; padding: 14px 36px; font-size: 20px; font-weight: 800; border: none; border-radius: 14px; background: #fde047; color: #1e293b; cursor: pointer; box-shadow: 0 4px 0 #ca8a04; }
+  #jStart{background:radial-gradient(ellipse at center,rgba(2,6,23,.35),rgba(2,6,23,.88)) !important;justify-content:flex-end !important;padding-bottom:22px !important}
+  #jStart .jTitle{display:none}
+  #jEnd{background:radial-gradient(ellipse at center,rgba(2,6,23,.72),rgba(2,6,23,.95)) !important}
+  #zLogo{width:min(92%,460px);height:auto;margin-bottom:4px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+  #zRecord{color:#93c5fd;font-size:14px;font-weight:700;margin:-4px 0 8px}
+  #zCards{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(2,6,23,.72);padding:16px}
+  #zCards.hide{display:none}
+  #zCards h2{margin:0 0 4px;font-size:26px;color:#fde047;text-shadow:0 3px 0 rgba(0,0,0,.5)}
+  #zCards p{margin:0 0 14px;color:#cbd5e1;font-size:14px}
+  .zRow{display:flex;gap:10px;width:100%;max-width:520px}
+  .zCard{flex:1;background:linear-gradient(180deg,#1e3a8a,#0f172a);border:3px solid #60a5fa;border-radius:18px;padding:14px 6px;color:#fff;cursor:pointer;font-family:inherit;box-shadow:0 6px 0 rgba(0,0,0,.45);animation:zIn .45s cubic-bezier(.3,1.6,.5,1) both}
+  .zCard:active{transform:translateY(4px) scale(.97)}
+  .zCard .e{font-size:40px;display:block}
+  .zCard b{display:block;font-size:17px;margin:6px 0 4px;color:#fde047}
+  .zCard span{font-size:13px;color:#cbd5e1;line-height:1.4}
+  .zCard i{display:block;font-style:normal;font-size:12px;color:#94a3b8;margin-top:6px}
+  @keyframes zIn{from{transform:translateY(40px) scale(.6);opacity:0}}
+  .zGrade{display:inline-block;font-size:46px;font-weight:900;width:76px;height:76px;line-height:76px;border-radius:50%;margin:2px 0 8px;border:4px solid #fff;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .gS{background:linear-gradient(135deg,#facc15,#f97316)}.gA{background:linear-gradient(135deg,#22c55e,#0ea5e9)}
+  .gB{background:linear-gradient(135deg,#3b82f6,#6366f1)}.gC{background:linear-gradient(135deg,#64748b,#334155)}
+  .zStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:300px;margin:6px auto 0;font-size:14px}
+  .zStats div{background:rgba(255,255,255,.08);border-radius:10px;padding:6px 4px}
+  .zStats b{display:block;font-size:19px;color:#fde047}
 </style>
 </head>
 <body>
-<div id="wrap">
-  <div id="hud">
-    <div>🍱 <span id="score">0</span>/200 <span id="combo" style="color:#fde047;font-size:13px;"></span></div>
-    <div id="lives">❤️❤️❤️</div>
-    <div>최고 <span id="best">0</span></div>
-  </div>
-  <canvas id="game"></canvas>
-  <div class="overlay" id="startScreen">
-    <h1>🍱 급식실대탈출</h1>
-    <p>4교시 종이 땡! 대걸레(🧹)를 2단 점프로 뛰어넘고<br>포도 젤리(🍇)와 급식 식판(🍱)을 먹어 200점을 달성해요!</p>
-    <p style="font-size:13px; color:#bae6fd;">02번 서윤 (예시 게임) · 화면 터치 또는 스페이스바</p>
-    <button class="btn" id="startBtn">급식실로 출발!</button>
-  </div>
-  <div class="overlay hidden" id="endScreen">
-    <h1 id="endTitle">게임 끝!</h1>
-    <p id="endMsg"></p>
-    <button class="btn" id="retryBtn">다시 달리기</button>
-  </div>
-</div>
-<script>
-const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
-const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), bestEl = document.getElementById('best'), comboEl = document.getElementById('combo');
-const startScreen = document.getElementById('startScreen'), endScreen = document.getElementById('endScreen');
-const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
-function beep(f, d = 0.08, t = 'sine') { try { if (!actx) actx = new AudioCtx(); const o = actx.createOscillator(), g = actx.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(0.14, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + d); o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
+<script src="juice.js"></script>
+<script type="module">
+import * as THREE from 'three';
 
-let W = 600, H = 400, groundY = 320;
-function resize() { W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W; canvas.height = H; groundY = H - 72; }
-window.addEventListener('resize', resize); resize();
+/* ================= 학생 맞춤 영역 (02번 안예준 기획서) =================
+   게임 이름: 좀비죽이기 · 주인공: 파란 옷·파란 바지 남자 · 적: 초록 좀비
+   이기는 법: 좀비 50마리를 물리치고 보스(좀비왕)를 쓰러뜨리기 · 목숨 3개 · 난이도 보통
+   총은 처음부터 있고 총알은 무한! 좀비는 어디에서든 나와요. 브롤스타즈처럼 위에서 보는 3D */
+const C = {
+  shirt: 0x2563eb, pants: 0x1e40af, skin: 0xffd7b0, hair: 0x3b2414,
+  quota: [14, 16, 20],          // 단계마다 물리칠 좀비 수 (합계 50마리)
+  diff: 1.0,                    // 난이도 보통 = 1배
+  fireRate: 0.3, bulletSpeed: 26, range: 12, moveSpeed: 7, dmg: 1,
+  arena: 17,
+};
+const STAGES = [
+  { label: '1단계!', name: '으스스한 무덤가', fog: 0x1e3a8a, ground: 0x3b5a8c, hemi: [0x93c5fd, 0x1e1b4b], sky: ['#020617', '#1e3a8a'], types: ['walk', 'walk', 'run'] },
+  { label: '2단계!', name: '파란 안개 숲',    fog: 0x0e5a6e, ground: 0x2f6b73, hemi: [0x99f6e4, 0x083344], sky: ['#022c22', '#0e7490'], types: ['walk', 'run', 'run', 'brute'] },
+  { label: '3단계!', name: '버려진 마을',     fog: 0x2e2a7a, ground: 0x4a4790, hemi: [0xc4b5fd, 0x1e1b4b], sky: ['#0f0a2e', '#4338ca'], types: ['walk', 'run', 'brute', 'spit', 'spit'] },
+  { label: '보스 등장!', name: '붉은 달의 좀비왕', fog: 0x4c0519, ground: 0x6b2a3d, hemi: [0xfca5a5, 0x2a0a12], sky: ['#1a0510', '#9f1239'], types: ['walk', 'run'] },
+];
+const ZT = {
+  walk:  { hp: 2,   speed: 2.3, r: 0.55, scale: 1.0,  skin: 0x4ade80, cloth: 0x7c5a3c, pants: 0x374151, score: 10 },
+  run:   { hp: 1,   speed: 4.6, r: 0.5,  scale: 0.88, skin: 0xa3e635, cloth: 0x9a3412, pants: 0x1f2937, score: 15 },
+  brute: { hp: 7,   speed: 1.6, r: 0.95, scale: 1.6,  skin: 0x15803d, cloth: 0x57534e, pants: 0x292524, score: 40 },
+  spit:  { hp: 3,   speed: 2.0, r: 0.55, scale: 1.05, skin: 0x86efac, cloth: 0x6d28d9, pants: 0x312e81, score: 25 },
+  boss:  { hp: 240, speed: 1.5, r: 2.0,  scale: 3.0,  skin: 0x166534, cloth: 0x7f1d1d, pants: 0x1c1917, score: 500 },
+};
+/* ==================================================================== */
 
-let best = Number(localStorage.getItem('best_lunch02') || 0); bestEl.textContent = best;
-let running = false, score = 0, dist = 0, lives = 3, combo = 0, objs = [], spawnT = 0, lastT = 0;
-let player = { x: 85, y: 0, vy: 0, r: 24, jumps: 0 };
+const LS_KILL = 'zombie02_best_kills', LS_GOLD = 'zombie02_gold_gun', LS_CLEAR = 'zombie02_clears';
+let goldGun = localStorage.getItem(LS_GOLD) === '1';
+const TOTAL = C.quota.reduce((a, b) => a + b, 0);
 
-function updateHud() {
-  const tot = Math.floor(score + dist);
-  scoreEl.textContent = tot;
-  livesEl.textContent = '❤️'.repeat(Math.max(0, lives));
-  comboEl.textContent = combo >= 2 ? `🔥${combo}콤보!` : '';
-  if (tot > best) { best = tot; localStorage.setItem('best_lunch02', best); bestEl.textContent = best; }
-  return tot;
-}
-function jump() {
-  if (!running) return;
-  if (player.jumps < 2) { player.vy = -550; player.jumps++; beep(480 + player.jumps * 140, 0.07); }
-}
-function startGame() {
-  resize(); score = 0; dist = 0; lives = 3; combo = 0; objs = []; spawnT = 0;
-  player = { x: Math.min(90, W * 0.2), y: groundY - 24, vy: 0, r: 24, jumps: 0 };
-  updateHud(); startScreen.classList.add('hidden'); endScreen.classList.add('hidden');
-  running = true; lastT = performance.now(); requestAnimationFrame(loop);
-}
-function finishGame(won) {
-  running = false; const tot = updateHud();
-  document.getElementById('endTitle').textContent = won ? '🎉 1등으로 급식 받기 성공!' : '🧹 복도에서 넘어졌어요!';
-  document.getElementById('endMsg').textContent = `최종 점수: ${tot}점 (최고 기록: ${best}점)`;
-  endScreen.classList.remove('hidden');
-  beep(won ? 880 : 180, 0.3, won ? 'triangle' : 'sawtooth');
-}
-function loop(now) {
-  if (!running) return;
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  dist += dt * 7;
-  player.vy += 1420 * dt; player.y += player.vy * dt;
-  if (player.y >= groundY - player.r) { player.y = groundY - player.r; player.vy = 0; player.jumps = 0; }
+// ---------- 3D 장면
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 220);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  const spd = 290 + Math.min(220, dist * 1.1);
-  spawnT += dt;
-  if (spawnT >= 1.05) {
-    spawnT = 0;
-    const r = Math.random();
-    const type = r < 0.14 ? 'tray' : (r < 0.5 ? 'jelly' : 'mop');
-    objs.push({ type, x: W + 30, y: type === 'mop' ? groundY - 22 : groundY - 82 - Math.random() * 55, r: 20 });
+const skyCv = document.createElement('canvas'); skyCv.width = 4; skyCv.height = 256;
+const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.Fog(0x1e3a8a, 16, 46);
+const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 1.5); scene.add(hemi);
+const moonLight = new THREE.DirectionalLight(0xc7d2fe, 1.6); moonLight.position.set(-8, 14, 6); scene.add(moonLight);
+const torch = new THREE.PointLight(0xfde68a, 30, 12, 1.5); scene.add(torch);
+
+// 달
+const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, fog: false }));
+moon.position.set(-30, 26, -70); scene.add(moon);
+const moonHalo = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 16), new THREE.MeshBasicMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.15, fog: false }));
+moonHalo.position.copy(moon.position); scene.add(moonHalo);
+
+// 공용 도형
+const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(0.5, 14, 10);
+const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10), CONE = new THREE.ConeGeometry(0.5, 1, 8);
+const std = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, flatShading: true }, o));
+function part(geo, mat, sx, sy, sz, x, y, z, parent) {
+  const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); parent.add(m); return m;
+}
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+const CIRCLE = new THREE.CircleGeometry(1, 20);
+function blob(parent, r) { const m = new THREE.Mesh(CIRCLE, shadowMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.scale.setScalar(r); parent.add(m); return m; }
+
+// ---------- 바닥 (돌 타일 무늬)
+function tileTexture() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#7d8696'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const s = 120 + Math.floor(Math.random() * 50);
+    g.fillStyle = `rgb(${s},${s + 4},${s + 14})`; g.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+    if (Math.random() < 0.25) { g.strokeStyle = 'rgba(30,30,50,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x * 32 + 4 + Math.random() * 10, y * 32 + 4); g.lineTo(x * 32 + 14 + Math.random() * 12, y * 32 + 16); g.lineTo(x * 32 + 10, y * 32 + 28); g.stroke(); }
+    if (Math.random() < 0.18) { g.fillStyle = 'rgba(34,90,60,.55)'; g.beginPath(); g.arc(x * 32 + 16, y * 32 + 16, 6 + Math.random() * 6, 0, 7); g.fill(); }
   }
-  for (let i = objs.length - 1; i >= 0; i--) {
-    const o = objs[i]; o.x -= spd * dt;
-    if (Math.hypot(o.x - player.x, o.y - player.y) < o.r + player.r - 8) {
-      objs.splice(i, 1);
-      if (o.type === 'jelly') { combo++; score += 15 + combo * 2; beep(720, 0.08); }
-      else if (o.type === 'tray') { combo++; score += 30; beep(920, 0.12, 'triangle'); }
-      else { combo = 0; lives--; beep(190, 0.16, 'sawtooth'); if (lives <= 0) { finishGame(false); return; } }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(15, 15); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const groundMat = new THREE.MeshStandardMaterial({ map: tileTexture(), color: 0x3b5a8c, roughness: 0.95 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), groundMat);
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+// 경계 울타리 + 빛나는 선
+const fenceMat = std(0x3f3a52), runeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+const A = C.arena + 1.2;
+for (const s of [-1, 1]) {
+  part(BOX, runeMat, A * 2, 0.04, 0.12, 0, 0.04, s * A, scene); part(BOX, runeMat, 0.12, 0.04, A * 2, s * A, 0.04, 0, scene);
+  for (let i = -A; i <= A; i += 2.4) {
+    part(BOX, fenceMat, 0.25, 1.3 + Math.random() * 0.4, 0.25, i, 0.7, s * (A + 0.6), scene);
+    part(BOX, fenceMat, 0.25, 1.3 + Math.random() * 0.4, 0.25, s * (A + 0.6), 0.7, i, scene);
+  }
+  part(BOX, fenceMat, A * 2, 0.15, 0.1, 0, 1.0, s * (A + 0.6), scene); part(BOX, fenceMat, 0.1, 0.15, A * 2, s * (A + 0.6), 1.0, 0, scene);
+}
+// 울타리 밖 장식: 무덤, 십자가, 죽은 나무, 호박 등불
+const stoneMat = std(0x8b93a7), treeMat = std(0x3f2d22), lampMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+const lanterns = [];
+for (let i = 0; i < 70; i++) {
+  let x, z; do { x = J.rand(-40, 40); z = J.rand(-40, 40); } while (Math.abs(x) < A + 2 && Math.abs(z) < A + 2);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = J.rand(0, 6); scene.add(g);
+  const k = Math.random();
+  if (k < 0.4) { part(BOX, stoneMat, 0.9, 1.1, 0.25, 0, 0.55, 0, g); const top = part(CYL, stoneMat, 0.9, 0.25, 0.9, 0, 1.1, 0, g); top.rotation.x = Math.PI / 2; g.rotation.z = J.rand(-0.15, 0.15); }
+  else if (k < 0.6) { part(BOX, stoneMat, 0.22, 1.5, 0.22, 0, 0.75, 0, g); part(BOX, stoneMat, 0.9, 0.22, 0.22, 0, 1.1, 0, g); }
+  else if (k < 0.85) {
+    const h = J.rand(2.5, 4.5); part(CYL, treeMat, 0.35, h, 0.35, 0, h / 2, 0, g);
+    for (let b = 0; b < 3; b++) { const br = part(CYL, treeMat, 0.15, 1.6, 0.15, 0, h * 0.6 + b * 0.5, 0, g); br.rotation.z = (b % 2 ? 1 : -1) * 0.9; br.position.x = (b % 2 ? -0.5 : 0.5); }
+  } else {
+    part(SPH, std(0xea580c), 0.8, 0.6, 0.8, 0, 0.3, 0, g);
+    const glow = part(SPH, lampMat, 0.25, 0.2, 0.1, 0, 0.35, 0.38, g); lanterns.push(glow);
+  }
+}
+// 반딧불 / 도깨비불 (움직이는 장식)
+const FLY = 40, flyPos = new Float32Array(FLY * 3), flySeed = [];
+for (let i = 0; i < FLY; i++) { flySeed.push([J.rand(-26, 26), J.rand(0.6, 4), J.rand(-26, 26), J.rand(0, 6)]); }
+const flyGeo = new THREE.BufferGeometry(); flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+const flyMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.28, transparent: true, opacity: 0.9 });
+scene.add(new THREE.Points(flyGeo, flyMat));
+// 박쥐
+const batMat = new THREE.MeshBasicMaterial({ color: 0x0b0b14, side: THREE.DoubleSide });
+const bats = [];
+for (let i = 0; i < 7; i++) {
+  const g = new THREE.Group();
+  const wl = part(BOX, batMat, 0.9, 0.04, 0.4, -0.45, 0, 0, g), wr = part(BOX, batMat, 0.9, 0.04, 0.4, 0.45, 0, 0, g);
+  part(SPH, batMat, 0.3, 0.3, 0.45, 0, 0, 0, g);
+  const pivL = new THREE.Group(), pivR = new THREE.Group(); g.add(pivL, pivR); pivL.add(wl); pivR.add(wr);
+  scene.add(g); bats.push({ g, pivL, pivR, r: J.rand(18, 28), h: J.rand(4, 7), sp: J.rand(0.3, 0.6) * (i % 2 ? 1 : -1), a: J.rand(0, 6) });
+}
+function animDecor(dt) {
+  for (let i = 0; i < FLY; i++) {
+    const s = flySeed[i];
+    flyPos[i * 3] = s[0] + Math.sin(J.t * 0.7 + s[3]) * 1.5;
+    flyPos[i * 3 + 1] = s[1] + Math.sin(J.t * 1.3 + s[3] * 2) * 0.5;
+    flyPos[i * 3 + 2] = s[2] + Math.cos(J.t * 0.6 + s[3]) * 1.5;
+  }
+  flyGeo.attributes.position.needsUpdate = true;
+  flyMat.opacity = 0.6 + Math.sin(J.t * 4) * 0.3;
+  for (const b of bats) {
+    b.a += b.sp * dt;
+    b.g.position.set(P.x + Math.cos(b.a) * b.r, b.h + Math.sin(J.t * 2 + b.r) * 0.6, P.z + Math.sin(b.a) * b.r);
+    b.g.rotation.y = -b.a + (b.sp > 0 ? 0 : Math.PI);
+    const f = Math.sin(J.t * 14 + b.r) * 0.7; b.pivL.rotation.z = f; b.pivR.rotation.z = -f;
+  }
+  for (const l of lanterns) l.material.color.setHSL(0.07, 1, 0.5 + Math.sin(J.t * 5 + l.id) * 0.1);
+  for (let i = decals.length - 1; i >= 0; i--) {
+    const d = decals[i]; d.life -= dt; d.m.material.opacity = Math.min(0.55, d.life / 3);
+    if (d.life <= 0) { scene.remove(d.m); d.m.material.dispose(); decals.splice(i, 1); }
+  }
+}
+
+// ---------- 주인공: 파란 옷·파란 바지 남자 (도형 조립)
+function buildHero() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const shirt = std(C.shirt), pants = std(C.pants), skin = std(C.skin), hair = std(C.hair), dark = std(0x0f172a), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const gunMat = std(0x1f2937, { metalness: 0.6, roughness: 0.3, flatShading: false });
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.2, 0.9, 0); legR.position.set(0.2, 0.9, 0); body.add(legL, legR);
+  for (const L of [legL, legR]) { part(BOX, pants, 0.3, 0.8, 0.34, 0, -0.4, 0, L); part(BOX, dark, 0.32, 0.15, 0.46, 0, -0.84, 0.06, L); }
+  const torso = part(BOX, shirt, 0.82, 0.8, 0.46, 0, 1.3, 0, body);
+  part(BOX, dark, 0.84, 0.1, 0.48, 0, 0.94, 0, body);
+  part(BOX, std(0x93c5fd), 0.26, 0.26, 0.02, 0, 1.4, 0.24, body);                 // 가슴 무늬
+  const head = new THREE.Group(); head.position.y = 2.0; body.add(head);
+  part(BOX, skin, 0.62, 0.58, 0.58, 0, 0, 0, head);
+  part(BOX, hair, 0.68, 0.2, 0.64, 0, 0.32, -0.02, head); part(BOX, hair, 0.68, 0.45, 0.14, 0, 0.1, -0.3, head);
+  part(BOX, hair, 0.3, 0.12, 0.1, -0.16, 0.22, 0.3, head);                          // 앞머리
+  for (const s of [-1, 1]) {
+    part(BOX, white, 0.15, 0.15, 0.02, s * 0.14, 0.02, 0.295, head);
+    part(BOX, dark, 0.08, 0.11, 0.02, s * 0.14, 0.0, 0.305, head);
+    part(BOX, dark, 0.16, 0.04, 0.02, s * 0.14, 0.14, 0.3, head);                   // 눈썹
+  }
+  part(BOX, std(0xb45309), 0.16, 0.04, 0.02, 0, -0.16, 0.3, head);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.54, 1.62, 0); armR.position.set(0.54, 1.62, 0); body.add(armL, armR);
+  for (const Ar of [armL, armR]) { part(BOX, shirt, 0.25, 0.4, 0.27, 0, -0.18, 0, Ar); part(BOX, skin, 0.2, 0.36, 0.22, 0, -0.54, 0, Ar); part(SPH, skin, 0.24, 0.24, 0.24, 0, -0.76, 0, Ar); }
+  armR.rotation.x = -Math.PI / 2; armL.rotation.x = -1.2; armL.rotation.z = -0.35;
+  part(BOX, gunMat, 0.16, 0.66, 0.2, 0, -0.95, 0.03, armR);
+  part(BOX, gunMat, 0.12, 0.14, 0.26, 0, -0.78, -0.17, armR);
+  part(CYL, gunMat, 0.09, 0.3, 0.09, 0, -1.35, 0.06, armR);
+  const flash = part(SPH, new THREE.MeshBasicMaterial({ color: 0xfff3a0 }), 0.42, 0.42, 0.42, 0, -1.55, 0.06, armR); flash.visible = false;
+  const aura = part(new THREE.TorusGeometry(0.75, 0.06, 6, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 }), 1, 1, 1, 0, 0.1, 0, g);
+  aura.rotation.x = Math.PI / 2;
+  blob(g, 0.6);
+  return { g, body, legL, legR, armL, armR, head, torso, gunMat, flash, aura };
+}
+const hero = buildHero(); scene.add(hero.g);
+function paintGun() {
+  hero.gunMat.color.set(goldGun ? 0xfacc15 : (U.dmg > 1 ? 0xdc2626 : 0x1f2937));
+  hero.gunMat.emissive.set(goldGun ? 0x92400e : (U.dmg > 1 ? 0x7f1d1d : 0x000000));
+  bulletMat.color.set(goldGun ? 0xfde047 : U.dmg > 1 ? 0xfb923c : U.spread > 1 ? 0x67e8f9 : 0xfef08a);
+}
+
+// ---------- 좀비 조립 (초록 피부, 앞으로 뻗은 팔, 빨간 눈)
+function buildZombie(type) {
+  const t = ZT[type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(t.skin, { emissive: 0x000000 }), cloth = std(t.cloth), pants = std(t.pants), dark = std(0x0b1d10);
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.2, 0.85, 0); legR.position.set(0.2, 0.85, 0); body.add(legL, legR);
+  for (const L of [legL, legR]) { part(BOX, pants, 0.3, 0.75, 0.32, 0, -0.38, 0, L); part(BOX, skin, 0.28, 0.12, 0.38, 0, -0.8, 0.04, L); }
+  const wide = type === 'brute' ? 1.3 : 1;
+  part(BOX, cloth, 0.8 * wide, 0.8, 0.46, 0, 1.25, 0, body);
+  part(BOX, skin, 0.3, 0.22, 0.02, 0.15, 1.1, 0.235, body);                         // 찢어진 옷 사이 피부
+  part(BOX, cloth, 0.84 * wide, 0.14, 0.5, 0, 0.88, 0, body);
+  const head = new THREE.Group(); head.position.y = 1.95; body.add(head); head.rotation.z = 0.18;
+  part(BOX, skin, 0.62, 0.56, 0.56, 0, 0, 0, head);
+  part(BOX, dark, 0.66, 0.12, 0.6, 0, 0.3, 0, head);
+  for (const s of [-1, 1]) part(BOX, eye, 0.13, type === 'boss' ? 0.14 : 0.1, 0.02, s * 0.14, 0.05, 0.285, head);
+  part(BOX, dark, 0.34, 0.1, 0.02, 0, -0.14, 0.285, head);
+  part(BOX, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), 0.06, 0.06, 0.02, -0.06, -0.12, 0.295, head);
+  part(BOX, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), 0.06, 0.06, 0.02, 0.08, -0.12, 0.295, head);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.52 * wide, 1.58, 0); armR.position.set(0.52 * wide, 1.58, 0); body.add(armL, armR);
+  for (const Ar of [armL, armR]) { part(BOX, cloth, 0.25, 0.35, 0.27, 0, -0.16, 0, Ar); part(BOX, skin, 0.2, 0.5, 0.22, 0, -0.55, 0, Ar); Ar.rotation.x = -Math.PI / 2 + 0.1; }
+  let sack = null;
+  if (type === 'spit') { sack = part(SPH, std(0xa3e635, { emissive: 0x365314 }), 0.6, 0.6, 0.6, 0, 1.5, -0.4, body); }
+  if (type === 'run') body.rotation.x = 0.3;
+  if (type === 'boss') {
+    const gold = std(0xfacc15, { emissive: 0x854d0e, metalness: 0.5 });
+    part(CYL, gold, 0.7, 0.16, 0.7, 0, 0.42, 0, head);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; part(CONE, gold, 0.14, 0.26, 0.14, Math.cos(a) * 0.3, 0.6, Math.sin(a) * 0.3, head); }
+    const cape = part(BOX, std(0x991b1b), 1.0, 1.3, 0.06, 0, 1.15, -0.3, body); cape.rotation.x = 0.15;
+  }
+  blob(g, t.r / t.scale + 0.1);
+  g.scale.setScalar(t.scale);
+  return { g, body, legL, legR, armL, armR, head, skin, sack };
+}
+
+// ---------- 게임 상태
+const P = { x: 0, z: 0, ang: 0, walk: 0, recoil: 0, flashT: 0 };
+const U = { fireRate: C.fireRate, dmg: C.dmg, spread: 1, speed: C.moveSpeed, range: C.range, pierce: 0, picks: [] };
+let zombies = [], bullets = [], acids = [], decals = [], rings = [];
+let stage = 0, stageKills = 0, spawned = 0, spawnT = 0, stageTime = 0, phase = 'fight', clearT = 0;
+let kills = 0, maxCombo = 0, playTime = 0, boss = null, fireCD = 0, banner = null, demoT = 0, warned = false, started = false;
+const bulletGeo = new THREE.SphereGeometry(0.15, 8, 6), bulletMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+const acidGeo = new THREE.SphereGeometry(0.22, 10, 8), acidMat = new THREE.MeshBasicMaterial({ color: 0x84cc16 });
+const v3 = new THREE.Vector3();
+function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * J.W, y: (1 - v3.y) / 2 * J.H }; }
+const playing = () => J.state === 'play';
+
+function setSky(c1, c2) {
+  const g = skyCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); skyTex.needsUpdate = true;
+}
+function applyTheme(s) {
+  setSky(s.sky[0], s.sky[1]); scene.fog.color.set(s.fog); groundMat.color.set(s.ground);
+  hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]);
+  moon.material.color.set(s === STAGES[3] ? 0xf87171 : 0xe0f2fe); moonHalo.material.color.set(s === STAGES[3] ? 0xef4444 : 0xbfdbfe);
+  runeMat.color.set(s === STAGES[3] ? 0xf43f5e : 0x38bdf8);
+}
+function clearAll() {
+  for (const z of zombies) scene.remove(z.g);
+  for (const b of bullets) scene.remove(b.m);
+  for (const a of acids) scene.remove(a.m);
+  for (const d of decals) scene.remove(d.m);
+  for (const r of rings) scene.remove(r.m);
+  zombies = []; bullets = []; acids = []; decals = []; rings = []; boss = null;
+}
+
+function spawnZombie(type, x, z) {
+  const t = ZT[type], b = buildZombie(type);
+  b.g.position.set(x, -2 * t.scale, z); scene.add(b.g);
+  const zb = Object.assign(b, { type, x, z, hp: t.hp, maxHp: t.hp, speed: t.speed * C.diff * (1 + Math.min(stage, 3) * 0.07), r: t.r,
+    rise: 0.7, flashT: 0, t: Math.random() * 10, cd: J.rand(1.2, 2.6), dead: 0, kx: 0, kz: 0, dash: 0, tele: 0, dx: 0, dz: 0 });
+  zombies.push(zb);
+  if (playing()) {
+    const p = toScreen(x, 0, z);
+    J.burst(p.x, p.y, { n: 12, color: ['#78716c', '#a8a29e', '#4ade80'], speed: 120, gravity: 300, size: 5, life: 0.6 });
+    if (Math.random() < 0.5) J.sfx.tone(J.rand(80, 110), 0.35, 'sawtooth', 0.03, 55);
+  }
+  return zb;
+}
+function spawnPos(minD = 6, maxD = 14) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2, d = J.rand(minD, maxD);
+    const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d;
+    if (Math.abs(x) < C.arena && Math.abs(z) < C.arena) return [x, z];
+  }
+  return [J.rand(-C.arena, C.arena), -C.arena + 1];
+}
+
+function shoot(ang) {
+  const n = U.spread, offs = n === 1 ? [0] : n === 2 ? [-0.12, 0.12] : [-0.22, 0, 0.22];
+  for (const o of offs) {
+    const a = ang + o, m = new THREE.Mesh(bulletGeo, bulletMat);
+    const sx = Math.sin(a), sz = Math.cos(a);
+    m.position.set(P.x + sx * 1.3 + Math.cos(ang) * 0.5, 1.6, P.z + sz * 1.3 - Math.sin(ang) * 0.5);
+    m.rotation.y = a; m.scale.set(1 + (U.dmg - 1) * 0.3, 1 + (U.dmg - 1) * 0.3, 3);
+    scene.add(m);
+    bullets.push({ m, vx: sx * C.bulletSpeed, vz: sz * C.bulletSpeed, life: U.range / C.bulletSpeed + 0.1, pierce: U.pierce, hit: new Set() });
+  }
+  P.recoil = 0.35; P.flashT = 0.05;
+  if (playing()) { J.sfx.noise(0.06, 0.07, 1800); J.sfx.tone(210, 0.08, 'square', 0.05, 70); }   // "땅!"
+}
+function spit(zb, ang, speed = 7) {
+  const m = new THREE.Mesh(acidGeo, acidMat); m.position.set(zb.x, 1.4 * ZT[zb.type].scale * 0.6, zb.z); scene.add(m);
+  acids.push({ m, vx: Math.sin(ang) * speed, vz: Math.cos(ang) * speed, life: 4 });
+}
+function splat(x, z, s) {
+  const m = new THREE.Mesh(CIRCLE, new THREE.MeshBasicMaterial({ color: 0x4d7c0f, transparent: true, opacity: 0.55, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); m.scale.setScalar(s * J.rand(0.6, 1)); scene.add(m);
+  decals.push({ m, life: 8 }); if (decals.length > 25) { const d = decals.shift(); scene.remove(d.m); }
+}
+
+function hitZombie(zb, dmg, vx, vz) {
+  zb.hp -= dmg; zb.flashT = 0.08;
+  const kb = zb.type === 'boss' ? 0.3 : 5 / ZT[zb.type].scale, l = Math.hypot(vx, vz) || 1;
+  zb.kx += vx / l * kb; zb.kz += vz / l * kb;
+  if (playing()) {
+    const p = toScreen(zb.x, 1.3 * ZT[zb.type].scale, zb.z);
+    J.burst(p.x, p.y, { n: 5, color: ['#bef264', '#fff'], speed: 160, size: 3, life: 0.3 });
+    J.sfx.tone(520, 0.04, 'square', 0.025, 260);
+  }
+  if (zb.hp <= 0) killZombie(zb);
+}
+function killZombie(zb) {
+  if (zb.dead > 0) return;
+  zb.dead = 0.55; zb.skin.emissive.set(0x000000);
+  splat(zb.x, zb.z, ZT[zb.type].scale * 0.9);
+  if (!playing()) return;
+  const t = ZT[zb.type], p = toScreen(zb.x, 1.1 * t.scale, zb.z);
+  if (zb.type === 'boss') { bossDown(zb, p); return; }
+  J.addScore(t.score, p.x, p.y - 10);
+  maxCombo = Math.max(maxCombo, J.combo);
+  J.burst(p.x, p.y, { n: zb.type === 'brute' ? 32 : 16, color: ['#4ade80', '#166534', '#bbf7d0', '#a3e635'], speed: zb.type === 'brute' ? 340 : 240, size: 6 });
+  if (zb.type === 'brute') { J.sfx.explode(); J.shake(0.45); J.hitstop(0.08); J.punch(1.05); }
+  else { J.sfx.hit(); J.shake(0.14); J.hitstop(0.025); }
+  if (zb.counts) {
+    kills++; stageKills++;
+    if (stageKills >= C.quota[stage] && phase === 'fight') stageClear();
+    else if (stageKills === C.quota[stage] - 5) J.pop(J.W / 2, J.H * 0.42, '5마리 남았어요!', { size: 26, color: '#fde047' });
+  }
+}
+function bossDown(zb, p) {
+  J.addScore(ZT.boss.score, p.x, p.y - 30, { noCombo: true });
+  J.hitstop(0.35); J.shake(1); J.flash('gold', 1); J.punch(1.12);
+  J.sfx.explode(); setTimeout(() => J.sfx.explode(), 250); setTimeout(() => J.sfx.explode(), 550);
+  for (let i = 0; i < 6; i++) setTimeout(() => {
+    J.burst(p.x + J.rand(-70, 70), p.y + J.rand(-70, 50), { n: 40, color: ['#4ade80', '#fde047', '#f97316', '#fff'], speed: 420, size: 8 });
+    J.shake(0.7);
+  }, i * 160);
+  phase = 'won'; kills++;
+  showBanner('좀비왕을 물리쳤어요!', '마을에 아침이 와요', '#fde047');
+  for (const z of zombies) if (z !== zb && !z.dead) killZombie(z);
+  localStorage.setItem(LS_GOLD, '1');
+  localStorage.setItem(LS_CLEAR, String(Number(localStorage.getItem(LS_CLEAR) || 0) + 1));
+  setTimeout(() => { if (J.state === 'play') { J.confetti(); J.win('좀비왕을 쓰러뜨렸어요! 마을을 지켰어요!'); } }, 1700);
+}
+
+function stageClear() {
+  phase = 'clear'; clearT = 1.4;
+  for (const z of zombies) if (!z.dead) { z.counts = false; killZombie(z); }
+  J.sfx.power(); J.flash('gold', 0.8);
+  const p = toScreen(P.x, 1.5, P.z); J.sparkle(p.x, p.y); J.sparkle(p.x, p.y - 30, '#93c5fd');
+  showBanner('단계 클리어!', `좀비 ${kills} / ${TOTAL}마리`, '#86efac');
+}
+function startStage(i) {
+  stage = i; stageKills = 0; spawned = 0; spawnT = 1.0; stageTime = 0; phase = 'fight';
+  applyTheme(STAGES[i]);
+  showBanner(STAGES[i].label, STAGES[i].name, i === 3 ? '#f87171' : '#7dd3fc');
+  J.sfx.chord([523, 659, 784], 0.08, 0.3); J.flash('gold', 0.5);
+  if (i === 3) {
+    const [x, z] = [J.clamp(P.x, -10, 10), J.clamp(P.z - 9, -C.arena + 2, C.arena - 2)];
+    boss = spawnZombie('boss', x, z); boss.rise = 1.6; boss.pat = null; boss.patT = 2.5; boss.patN = 0; boss.angry = false;
+    J.sfx.tone(70, 1.4, 'sawtooth', 0.12, 38); J.shake(0.7);
+  }
+}
+
+// ---------- 업그레이드 카드 (단계 사이 3장 중 1장)
+const CARDS = [
+  { id: 'rate', e: '🔥', name: '빠른 연사', desc: '총을 더 빨리 쏴요', ok: () => U.fireRate > 0.14, go: () => { U.fireRate *= 0.75; } },
+  { id: 'dmg', e: '💥', name: '센 총알', desc: '총알이 커지고 세져요', ok: () => U.dmg < 4, go: () => { U.dmg++; } },
+  { id: 'spread', e: '🔱', name: '갈래 총알', desc: '총알이 한 줄 더 나가요', ok: () => U.spread < 3, go: () => { U.spread++; } },
+  { id: 'speed', e: '👟', name: '빠른 발', desc: '더 빨리 달려요', ok: () => U.speed < 11, go: () => { U.speed *= 1.2; } },
+  { id: 'life', e: '❤️', name: '목숨 +1', desc: '하트가 하나 늘어요', ok: () => true, go: () => { J.maxLives++; J.heal(1); } },
+  { id: 'far', e: '🎯', name: '꿰뚫는 총알', desc: '멀리 날아가고 좀비를 뚫어요', ok: () => U.pierce < 2, go: () => { U.pierce++; U.range += 3; } },
+];
+let cardBox = null, cardChoices = [];
+function showCards() {
+  phase = 'cards';
+  const pool = CARDS.filter((c) => c.ok());
+  cardChoices = [];
+  while (cardChoices.length < 3 && pool.length) cardChoices.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  cardBox.querySelector('.zRow').innerHTML = cardChoices.map((c, i) =>
+    `<button class="zCard" data-i="${i}" style="animation-delay:${i * 0.1}s"><span class="e">${c.e}</span><b>${c.name}</b><span>${c.desc}</span><i>${i + 1}번 키</i></button>`).join('');
+  cardBox.querySelectorAll('.zCard').forEach((b) => b.onclick = () => pickCard(Number(b.dataset.i)));
+  cardBox.classList.remove('hide');
+  J.sfx.chord([659, 784, 988], 0.07, 0.25, 'triangle', 0.06);
+}
+function pickCard(i) {
+  if (phase !== 'cards' || !cardChoices[i]) return;
+  const c = cardChoices[i]; c.go(); U.picks.push(c.e);
+  cardBox.classList.add('hide');
+  paintGun(); hero.aura.material.opacity = 1;
+  J.sfx.power(); J.flash('gold', 0.7);
+  const p = toScreen(P.x, 1.4, P.z);
+  J.sparkle(p.x, p.y, '#fde047'); J.sparkle(p.x, p.y - 30, '#67e8f9');
+  J.pop(p.x, p.y - 70, `${c.e} ${c.name}!`, { size: 26, color: '#fde047', life: 1.3 });
+  startStage(stage + 1);
+}
+
+function showBanner(text, sub, color) { banner = { text, sub, color, age: 0, life: 2.2 }; }
+
+// ---------- 매 프레임: 주인공
+function nearestTarget() {
+  let best = null, bd = U.range;
+  for (const z of zombies) {
+    if (z.dead || z.rise > 0) continue;
+    const d = Math.hypot(z.x - P.x, z.z - P.z) - z.r * 0.5;
+    if (d < bd) { bd = d; best = z; }
+  }
+  return best;
+}
+function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+function updateHero(dt, canMove) {
+  let mx = 0, mz = 0;
+  if (canMove) { const a = J.axis(); mx = a.x; mz = a.y; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } }
+  const moving = Math.hypot(mx, mz) > 0.1;
+  P.x = J.clamp(P.x + mx * U.speed * dt, -C.arena, C.arena);
+  P.z = J.clamp(P.z + mz * U.speed * dt, -C.arena, C.arena);
+  P.walk += dt * (moving ? 12 : 0);
+  const sw = moving ? Math.sin(P.walk) : 0;
+  hero.legL.rotation.x = J.lerp(hero.legL.rotation.x, sw * 0.8, dt * 14);
+  hero.legR.rotation.x = J.lerp(hero.legR.rotation.x, -sw * 0.8, dt * 14);
+  hero.body.position.y = moving ? Math.abs(Math.sin(P.walk)) * 0.1 : 0;
+  hero.torso.scale.y = 0.8 * (1 + Math.sin(J.t * 3) * 0.025);
+  hero.head.position.y = 2.0 + Math.sin(J.t * 3) * 0.015;
+  const tg = nearestTarget();
+  let want = P.ang;
+  if (tg) want = Math.atan2(tg.x - P.x, tg.z - P.z);
+  else if (moving) want = Math.atan2(mx, mz);
+  P.ang = angLerp(P.ang, want, Math.min(1, dt * 16));
+  hero.g.rotation.y = P.ang;
+  fireCD -= dt;
+  if (tg && fireCD <= 0) { shoot(P.ang); fireCD = U.fireRate; }
+  P.recoil = Math.max(0, P.recoil - dt * 3); hero.armR.rotation.x = -Math.PI / 2 + P.recoil;
+  P.flashT -= dt; hero.flash.visible = P.flashT > 0; hero.flash.scale.setScalar(0.3 + Math.random() * 0.25);
+  hero.g.position.set(P.x, 0, P.z);
+  torch.position.set(P.x, 3.2, P.z + 0.5);
+  hero.aura.material.opacity = Math.max(0, hero.aura.material.opacity - dt * 0.8);
+  hero.aura.scale.setScalar(1 + (1 - hero.aura.material.opacity) * 1.5);
+}
+
+// ---------- 매 프레임: 좀비
+function updateZombies(dt) {
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const zb = zombies[i], t = ZT[zb.type];
+    if (zb.dead > 0) {
+      zb.dead -= dt; zb.body.rotation.x = J.lerp(zb.body.rotation.x, -Math.PI / 2, dt * 10);
+      zb.g.position.y -= dt * 0.8 * t.scale;
+      if (zb.dead <= 0) { scene.remove(zb.g); zombies.splice(i, 1); }
       continue;
     }
-    if (o.x < -40) objs.splice(i, 1);
+    zb.t += dt;
+    const dx = P.x - zb.x, dz = P.z - zb.z, d = Math.hypot(dx, dz) || 1;
+    zb.g.rotation.y = angLerp(zb.g.rotation.y, Math.atan2(dx, dz), dt * 6);
+    if (zb.rise > 0) {
+      zb.rise -= dt; const k = Math.max(0, zb.rise) / (zb.type === 'boss' ? 1.6 : 0.7);
+      zb.g.position.set(zb.x, -2 * t.scale * k, zb.z); zb.g.rotation.z = Math.sin(zb.t * 30) * 0.08 * k;
+      continue;
+    }
+    zb.g.rotation.z = 0;
+    let mx = dx / d, mz = dz / d, sp = zb.speed;
+    if (zb.type === 'walk') { mx += Math.cos(zb.t * 2) * 0.25 * (dz / d); mz -= Math.cos(zb.t * 2) * 0.25 * (dx / d); }
+    else if (zb.type === 'run') { const z = Math.sin(zb.t * 5) * 0.8; mx += -dz / d * z; mz += dx / d * z; }
+    else if (zb.type === 'brute') {
+      if (zb.dash > 0) { zb.dash -= dt; mx = zb.dx; mz = zb.dz; sp = 11; if (Math.random() < 0.3 && playing()) { const p = toScreen(zb.x, 0.2, zb.z); J.smoke(p.x, p.y); } }
+      else if (zb.tele > 0) { zb.tele -= dt; sp = 0; zb.skin.emissive.setRGB(0.6 + Math.sin(zb.t * 40) * 0.4, 0, 0); if (zb.tele <= 0) { zb.dash = 0.55; zb.dx = dx / d; zb.dz = dz / d; zb.skin.emissive.set(0); if (playing()) J.sfx.tone(140, 0.3, 'sawtooth', 0.06, 60); } }
+      else if ((zb.cd -= dt) <= 0 && d < 8) { zb.tele = 0.6; zb.cd = J.rand(2.5, 3.5); if (playing()) { const p = toScreen(zb.x, 3.2, zb.z); J.pop(p.x, p.y, '❗', { size: 30, color: '#f87171' }); } }
+    } else if (zb.type === 'spit') {
+      if (d < 6) { mx = -mx; mz = -mz; } else if (d < 9) { mx = -dz / d; mz = dx / d; sp *= 0.7; }
+      zb.cd -= dt;
+      if (zb.sack) zb.sack.material.emissive.setRGB(0.2, zb.cd < 0.6 ? 0.5 + Math.sin(zb.t * 30) * 0.4 : 0.2, 0);
+      if (zb.cd <= 0 && d < 13) { zb.cd = J.rand(2.2, 3); spit(zb, Math.atan2(dx, dz)); if (playing()) J.sfx.tone(300, 0.15, 'triangle', 0.05, 120); }
+    } else if (zb.type === 'boss') { if (bossAI(zb, dt, dx, dz, d)) { mx = 0; mz = 0; } }
+    const m = Math.hypot(mx, mz) || 1;
+    zb.x += (mx / m) * sp * dt + zb.kx * dt; zb.z += (mz / m) * sp * dt + zb.kz * dt;
+    zb.kx *= Math.pow(0.02, dt); zb.kz *= Math.pow(0.02, dt);
+    for (const o of zombies) {                          // 서로 밀어내기
+      if (o === zb || o.dead || o.rise > 0) continue;
+      const ox = zb.x - o.x, oz = zb.z - o.z, od = Math.hypot(ox, oz), rr = (zb.r + o.r) * 0.8;
+      if (od > 0.01 && od < rr) { const push = (rr - od) * 0.5; zb.x += ox / od * push; zb.z += oz / od * push; }
+    }
+    zb.x = J.clamp(zb.x, -C.arena - 0.5, C.arena + 0.5); zb.z = J.clamp(zb.z, -C.arena - 0.5, C.arena + 0.5);
+    zb.g.position.set(zb.x, 0, zb.z);
+    const ws = sp > 0 ? Math.sin(zb.t * (zb.type === 'run' ? 14 : 7)) : 0;
+    zb.legL.rotation.x = ws * 0.6; zb.legR.rotation.x = -ws * 0.6;
+    if (zb.type !== 'boss' || !zb.pat) { zb.armL.rotation.x = -Math.PI / 2 + 0.1 + ws * 0.2; zb.armR.rotation.x = -Math.PI / 2 + 0.1 - ws * 0.2; }
+    zb.head.rotation.z = 0.18 + Math.sin(zb.t * 2) * 0.12;
+    if (zb.flashT > 0) { zb.flashT -= dt; zb.skin.emissive.set(zb.flashT > 0 ? (zb.type === 'boss' ? 0x5a2020 : 0x9a9a9a) : 0x000000); }
+    // 주인공과 부딪힘
+    if (d < zb.r + 0.45) {
+      if (playing() && phase === 'fight' && J.hurt('좀비에게 잡혔어요!')) {
+        const p = toScreen(P.x, 1.2, P.z);
+        J.burst(p.x, p.y, { n: 22, color: ['#f87171', '#fff', '#60a5fa'], speed: 280 });
+        J.sfx.tone(90, 0.3, 'sawtooth', 0.06, 50);
+      }
+      zb.kx -= dx / d * 9; zb.kz -= dz / d * 9;
+    }
   }
-  const tot = updateHud();
-  if (tot >= 200) { finishGame(true); return; }
-
-  ctx.fillStyle = '#e0f2fe'; ctx.fillRect(0, 0, W, groundY);
-  // 학교 복도 창문 느낌
-  ctx.fillStyle = '#bae6fd';
-  for (let x = 20; x < W; x += 120) ctx.fillRect(x, 30, 75, 70);
-  ctx.fillStyle = '#d97706'; ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = '#fbbf24'; ctx.fillRect(0, groundY, W, 5);
-
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const o of objs) {
-    ctx.font = '34px sans-serif';
-    ctx.fillText(o.type === 'jelly' ? '🍇' : (o.type === 'tray' ? '🍱' : '🧹'), o.x, o.y);
-  }
-  ctx.font = '42px sans-serif'; ctx.fillText('🏃', player.x, player.y);
-  requestAnimationFrame(loop);
 }
-canvas.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
-window.addEventListener('keydown', e => { if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } });
-document.getElementById('startBtn').onclick = startGame; document.getElementById('retryBtn').onclick = startGame;
+
+// ---------- 보스 공격 패턴: ① 땅 내려찍기 ② 독침 부채 ③ 부하 소환
+function bossAI(b, dt, dx, dz, d) {
+  if (!b.angry && b.hp <= b.maxHp / 2) {
+    b.angry = true; b.speed *= 1.4; showBanner('좀비왕이 화났어요!', '더 빨라졌어요. 조심해요!', '#f87171');
+    J.sfx.tone(60, 1, 'sawtooth', 0.12, 35); J.shake(0.6); J.flash('hurt', 0.5);
+  }
+  if (!b.pat) {
+    b.patT -= dt;
+    if (b.patT <= 0) {
+      const list = b.angry ? ['slam', 'spray', 'summon', 'spray'] : ['slam', 'spray'];
+      b.pat = list[b.patN++ % list.length]; b.patTime = 0;
+      if (b.pat === 'slam') {
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff2d2d, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2; m.position.set(b.x, 0.06, b.z); scene.add(m); b.ring = m; rings.push({ m });
+        if (playing()) { const p = toScreen(b.x, 6, b.z); J.pop(p.x, p.y, '⚠️ 멀리 피해요!', { size: 24, color: '#fca5a5', life: 1.1 }); J.sfx.tone(200, 0.9, 'sawtooth', 0.05, 600); }
+      }
+    }
+    return false;
+  }
+  b.patTime += dt;
+  if (b.pat === 'slam') {
+    const k = Math.min(1, b.patTime / 1.1), R = 5.8;
+    b.ring.scale.setScalar(R * k); b.ring.material.opacity = 0.4 + Math.sin(b.patTime * 25) * 0.3;
+    b.armL.rotation.x = b.armR.rotation.x = -Math.PI * (0.5 + k * 0.5);
+    if (b.patTime >= 1.1) {
+      b.armL.rotation.x = b.armR.rotation.x = -0.3;
+      scene.remove(b.ring); rings = rings.filter((r) => r.m !== b.ring);
+      J.shake(0.9); J.sfx.explode(); J.hitstop(0.06);
+      const p = toScreen(b.x, 0, b.z);
+      J.burst(p.x, p.y, { n: 36, color: ['#78716c', '#d6d3d1', '#ef4444'], speed: 420, gravity: 500, size: 7 });
+      if (Math.hypot(P.x - b.x, P.z - b.z) < R) J.hurt('좀비왕이 땅을 내려찍었어요!');
+      b.pat = null; b.patT = b.angry ? 1.6 : 2.4;
+    }
+    return true;
+  }
+  if (b.pat === 'spray') {
+    const shots = b.angry ? 4 : 3, done = Math.floor(b.patTime / 0.45);
+    if (done > (b.fired || 0) && (b.fired || 0) < shots) {
+      b.fired = (b.fired || 0) + 1;
+      const base = Math.atan2(dx, dz), n = b.angry ? 9 : 7;
+      for (let i = 0; i < n; i++) spit(b, base + (i - (n - 1) / 2) * 0.2 + (b.fired % 2 ? 0.1 : 0), 7.5);
+      if (playing()) J.sfx.tone(260, 0.2, 'triangle', 0.07, 90);
+    }
+    if (b.patTime > shots * 0.45 + 0.3) { b.pat = null; b.fired = 0; b.patT = b.angry ? 1.5 : 2.2; }
+    return true;
+  }
+  if (b.pat === 'summon') {
+    for (let i = 0; i < 3; i++) { const a = i * 2.1; spawnZombie('run', J.clamp(b.x + Math.cos(a) * 3, -C.arena, C.arena), J.clamp(b.z + Math.sin(a) * 3, -C.arena, C.arena)); }
+    if (playing()) { const p = toScreen(b.x, 6, b.z); J.pop(p.x, p.y, '부하를 불렀어요!', { size: 22, color: '#bef264' }); }
+    b.pat = null; b.patT = 1.8;
+    return true;
+  }
+  return false;
+}
+
+function updateShots(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i]; b.life -= dt;
+    b.m.position.x += b.vx * dt; b.m.position.z += b.vz * dt;
+    let gone = b.life <= 0;
+    if (!gone) for (const z of zombies) {
+      if (z.dead || z.rise > 0 || b.hit.has(z)) continue;
+      if (Math.hypot(z.x - b.m.position.x, z.z - b.m.position.z) < z.r + 0.2) {
+        b.hit.add(z); hitZombie(z, U.dmg, b.vx, b.vz);
+        if (b.pierce-- <= 0) { gone = true; break; }
+      }
+    }
+    if (gone) { scene.remove(b.m); bullets.splice(i, 1); }
+  }
+  for (let i = acids.length - 1; i >= 0; i--) {
+    const a = acids[i]; a.life -= dt;
+    a.m.position.x += a.vx * dt; a.m.position.z += a.vz * dt; a.m.position.y = Math.max(0.5, a.m.position.y - dt * 0.2);
+    a.m.scale.setScalar(1 + Math.sin(J.t * 20) * 0.15);
+    let gone = a.life <= 0 || Math.abs(a.m.position.x) > C.arena + 3 || Math.abs(a.m.position.z) > C.arena + 3;
+    if (!gone && Math.hypot(a.m.position.x - P.x, a.m.position.z - P.z) < 0.7) {
+      gone = true;
+      if (playing() && J.hurt('초록 침에 맞았어요!')) { const p = toScreen(P.x, 1.2, P.z); J.burst(p.x, p.y, { n: 16, color: ['#84cc16', '#d9f99d'] }); }
+    }
+    if (gone) { if (a.life > 0) splat(a.m.position.x, a.m.position.z, 0.5); scene.remove(a.m); acids.splice(i, 1); }
+  }
+}
+
+function resize3d() {
+  if (!J.W) return;
+  renderer.setSize(J.W, J.H, false);
+  camera.aspect = J.W / J.H; camera.updateProjectionMatrix();
+}
+
+// ---------- 시작 화면 로고 (캔버스)
+let logoCv = null;
+function drawLogo() {
+  if (!logoCv) return;
+  const g = logoCv.getContext('2d'), W = logoCv.width, H = logoCv.height;
+  g.clearRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, H * 0.46); g.rotate(Math.sin(J.t * 1.6) * 0.025); g.scale(1 + Math.sin(J.t * 3) * 0.015, 1 + Math.sin(J.t * 3) * 0.015);
+  g.font = '900 92px "Malgun Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const txt = '좀비죽이기';
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(txt, 6, 10);
+  g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#052e16'; g.strokeText(txt, 0, 0);
+  const gr = g.createLinearGradient(0, -46, 0, 46);
+  gr.addColorStop(0, '#d9f99d'); gr.addColorStop(0.45, '#4ade80'); gr.addColorStop(0.55, '#3b82f6'); gr.addColorStop(1, '#1e3a8a');
+  g.fillStyle = gr; g.fillText(txt, 0, 0);
+  g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; g.strokeText(txt, 0, -2);
+  // 흘러내리는 초록 방울
+  for (let i = 0; i < 7; i++) {
+    const x = -190 + i * 63, k = (J.t * 0.5 + i * 0.37) % 1, len = 10 + k * 30;
+    g.fillStyle = '#4ade80'; g.strokeStyle = '#052e16'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x - 5, 38, 10, len, 5); g.fill(); g.stroke();
+    g.beginPath(); g.arc(x, 40 + len, 7, 0, 7); g.fill(); g.stroke();
+  }
+  g.restore();
+  g.font = '900 24px "Malgun Gothic", sans-serif'; g.textAlign = 'center';
+  g.lineWidth = 6; g.strokeStyle = '#0f172a'; g.strokeText('🔫 파란 옷 용사의 밤 🧟', W / 2, H - 16);
+  g.fillStyle = '#fde047'; g.fillText('🔫 파란 옷 용사의 밤 🧟', W / 2, H - 16);
+}
+
+// ---------- 2D 위에 그리는 것들: 진행 막대, 보스 체력, 배너, 튜토리얼, 위험 경고
+function drawOverlay(ctx) {
+  const W = J.W, H = J.H, dt = J.dt;
+  if (J.state === 'play' || J.state === 'pause') {
+    const bw = Math.min(W - 40, 360), bx = (W - bw) / 2, by = 56;
+    if (stage < 3) {
+      const k = Math.min(1, kills / TOTAL);
+      J.roundRect(bx, by, bw, 24, 12, 'rgba(15,23,42,.75)', 'rgba(255,255,255,.25)');
+      if (k > 0) { const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#22c55e'); gr.addColorStop(1, '#3b82f6'); J.roundRect(bx + 3, by + 3, (bw - 6) * k, 18, 9, gr); }
+      J.text(`🧟 좀비 ${kills} / ${TOTAL}  ·  ${STAGES[stage].label.replace('!', '')}`, W / 2, by + 13, { size: 14, color: '#fff' });
+    } else if (boss) {
+      const k = Math.max(0, boss.hp / boss.maxHp);
+      J.roundRect(bx, by, bw, 26, 13, 'rgba(15,23,42,.85)', '#fca5a5');
+      if (k > 0) { const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#dc2626'); gr.addColorStop(1, boss.angry ? '#f97316' : '#f43f5e'); J.roundRect(bx + 3, by + 3, (bw - 6) * k, 20, 10, gr); }
+      J.text(`👑 좀비왕 ${Math.ceil(Math.max(0, boss.hp))} / ${boss.maxHp}`, W / 2, by + 14, { size: 14, color: '#fff' });
+    }
+    if (U.picks.length) J.text(U.picks.join(' '), W / 2, by + 40, { size: 16 });
+    // 위험 경고: 목숨 1개
+    if (J.lives === 1 && J.state === 'play') {
+      const a = 0.25 + Math.sin(J.t * 7) * 0.18;
+      const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+      gr.addColorStop(0, 'rgba(239,68,68,0)'); gr.addColorStop(1, `rgba(239,68,68,${a})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+      if (!warned) { warned = true; J.pop(W / 2, H * 0.5, '목숨이 하나 남았어요!', { size: 24, color: '#fca5a5', life: 1.4 }); J.sfx.tone(880, 0.12, 'square', 0.05); J.sfx.tone(660, 0.12, 'square', 0.05, 0, 0.15); }
+    }
+    // 튜토리얼 (처음 10초)
+    if (playTime < 10) {
+      const al = Math.min(1, (10 - playTime) / 1.5);
+      ctx.save(); ctx.globalAlpha = al;
+      const px = W / 2, py = H - 120;
+      J.roundRect(px - 165, py - 58, 330, 126, 18, 'rgba(15,23,42,.8)', 'rgba(125,211,252,.6)');
+      const on = Math.floor(J.t * 2) % 4, keys = [[0, -1, '▲'], [-1, 0, '◀'], [0, 0, '▼'], [1, 0, '▶']];
+      keys.forEach(([kx, ky, s], i) => {
+        const x = px - 110 + kx * 36, y = py - 10 + ky * 36;
+        J.roundRect(x - 16, y - 16, 32, 32, 7, i === on ? '#38bdf8' : '#334155', '#94a3b8');
+        J.text(s, x, y + 1, { size: 15, color: '#fff', alpha: al });
+      });
+      const fx = px + 85 + Math.cos(J.t * 2.5) * 28, fy = py - 10 + Math.sin(J.t * 2.5) * 18;
+      ctx.strokeStyle = 'rgba(125,211,252,.5)'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.ellipse(px + 85, py - 10, 28, 18, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      J.text('👆', fx, fy + 10, { size: 30, alpha: al });
+      J.text('방향키나 화면을 끌어서 움직여요', px, py + 40, { size: 14, color: '#fff', alpha: al });
+      J.text('총은 저절로 쏴요! 좀비 50마리를 물리쳐요', px, py + 58, { size: 13, color: '#fde047', alpha: al });
+      ctx.restore();
+    }
+  }
+  // 단계 배너
+  if (banner) {
+    banner.age += dt;
+    const b = banner, k = b.age < 0.35 ? J.ease.outBack(b.age / 0.35) : 1, al = b.age > b.life - 0.4 ? Math.max(0, (b.life - b.age) / 0.4) : 1;
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(W / 2, H * 0.3);
+    const band = ctx.createLinearGradient(-W / 2, 0, W / 2, 0);
+    band.addColorStop(0, 'rgba(2,6,23,0)'); band.addColorStop(0.5, 'rgba(2,6,23,.8)'); band.addColorStop(1, 'rgba(2,6,23,0)');
+    ctx.fillStyle = band; ctx.fillRect(-W / 2, -48, W, 96);
+    ctx.scale(k, k);
+    ctx.font = '900 44px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = '#020617'; ctx.strokeText(b.text, 0, -10);
+    const gr = ctx.createLinearGradient(0, -32, 0, 12); gr.addColorStop(0, '#fff'); gr.addColorStop(1, b.color);
+    ctx.fillStyle = gr; ctx.fillText(b.text, 0, -10);
+    ctx.font = '800 17px "Malgun Gothic", sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(b.sub, 0, 28);
+    ctx.restore();
+    if (b.age >= b.life) banner = null;
+  }
+}
+
+// ---------- 결과 화면 통계
+function grade(won) { return won && J.lives >= 2 ? 'S' : won ? 'A' : stage >= 2 ? 'B' : 'C'; }
+function showStats(won) {
+  const best = Math.max(kills, Number(localStorage.getItem(LS_KILL) || 0));
+  localStorage.setItem(LS_KILL, String(best));
+  const g = grade(won), sec = Math.floor(playTime);
+  const stageName = stage >= 3 ? '보스' : `${stage + 1}단계`;
+  setTimeout(() => {
+    const el = document.getElementById('jEndMsg'); if (!el) return;
+    el.innerHTML = `<div class="zGrade g${g}">${g}</div><br>${won ? '좀비왕을 쓰러뜨렸어요!' : '다시 도전해 봐요!'}
+      <div class="zStats"><div>🧟 물리친 좀비<b>${kills}마리</b></div><div>🔥 최대 콤보<b>${maxCombo}</b></div>
+      <div>⏱️ 버틴 시간<b>${Math.floor(sec / 60)}분 ${sec % 60}초</b></div><div>🚩 도달 단계<b>${stageName}</b></div></div>
+      <div style="margin-top:8px;color:#93c5fd;font-size:13px">최고 처치 ${best}마리${localStorage.getItem(LS_GOLD) === '1' ? ' · 🏆 황금 총 해금' : ''}</div>`;
+  }, won ? 700 : 1000);
+}
+
+// ---------- 게임 시작
+J.start({
+  id: 'zombie-02-yejun', title: '좀비죽이기',
+  desc: '밤마다 좀비가 몰려와요. 파란 옷 용사가 총으로 마을을 지켜요!',
+  author: '02번 안예준', lives: 3, stars: [500, 1300, 2000],
+  sound: { sfx: 'retro', bgm: 'epic' },
+  howto: ['⬆️⬇️⬅️➡️ 방향키나 화면을 끌어서 움직여요', '🔫 총은 저절로 쏴요. 총알은 무한이에요!', '🧟 좀비 50마리를 물리치면 👑 좀비왕이 나와요'],
+  theme: { bg1: '#020617', bg2: '#1e3a8a', accent: '#60a5fa' },
+  init() {
+    clearAll();
+    Object.assign(P, { x: 0, z: 0, ang: Math.PI, walk: 0, recoil: 0, flashT: 0 });
+    Object.assign(U, { fireRate: C.fireRate, dmg: C.dmg, spread: 1, speed: C.moveSpeed, range: C.range, pierce: 0, picks: [] });
+    goldGun = localStorage.getItem(LS_GOLD) === '1';
+    paintGun();
+    kills = 0; maxCombo = 0; playTime = 0; fireCD = 0; banner = null; warned = false; demoT = 0;
+    if (cardBox) cardBox.classList.add('hide');
+    stage = 0; applyTheme(STAGES[0]);
+    hero.g.visible = true; hero.g.position.set(0, 0, 0);
+    phase = 'fight'; stageKills = 0; spawned = 0; spawnT = 1; stageTime = 0; started = false;
+  },
+  resize: resize3d,
+  update(dt) {
+    if (!started) { started = true; startStage(0); }
+    maxCombo = Math.max(maxCombo, J.combo);
+    animDecor(dt);
+    if (phase === 'cards') {
+      for (const k of ['1', '2', '3']) if (J.pressed(k)) pickCard(Number(k) - 1);
+      return;
+    }
+    playTime += dt; stageTime += dt;
+    updateHero(dt, phase !== 'won');
+    if (phase === 'fight' && stage < 3) {
+      const alive = zombies.filter((z) => !z.dead).length, cap = 5 + stage * 3 + Math.floor(stageTime / 15);
+      if (spawned < C.quota[stage] && alive < cap && (spawnT -= dt) <= 0) {
+        spawnT = Math.max(0.35, 1.4 - stage * 0.25 - stageTime * 0.008) / C.diff;
+        const [x, z] = spawnPos(); const zb = spawnZombie(J.pick(STAGES[stage].types), x, z); zb.counts = true; spawned++;
+      }
+    } else if (phase === 'fight' && stage === 3) {
+      const alive = zombies.filter((z) => !z.dead && z !== boss).length;
+      if (alive < 4 && (spawnT -= dt) <= 0) { spawnT = 3.2; const [x, z] = spawnPos(); spawnZombie(J.pick(STAGES[3].types), x, z); }
+    }
+    if (phase === 'clear' && (clearT -= dt) <= 0) showCards();
+    updateZombies(dt);
+    updateShots(dt);
+    hero.g.visible = !(J.invuln > 0 && Math.floor(J.t * 16) % 2);
+  },
+  idle(dt) {
+    animDecor(dt);
+    if (J.state === 'title') {                     // 시작 화면 뒤 대표 장면: 용사가 좀비를 막아요
+      if ((demoT -= dt) <= 0 && zombies.length < 6) {
+        demoT = 1.1; const a = Math.random() * Math.PI * 2;
+        spawnZombie(J.pick(['walk', 'run', 'walk', 'brute']), Math.cos(a) * 11, Math.sin(a) * 11);
+      }
+      updateHero(dt, false); updateZombies(dt); updateShots(dt);
+    }
+  },
+  draw(ctx) {
+    ctx.clearRect(-50, -50, J.W + 100, J.H + 100);
+    const sh = J.fx ? J.fx.shake * J.fx.shake * 0.6 : 0;
+    if (J.state === 'title') {
+      const a = J.t * 0.18;
+      camera.position.set(Math.sin(a) * 13, 6 + Math.sin(J.t * 0.5), Math.cos(a) * 13);
+      camera.lookAt(0, 2.2, 0);
+      drawLogo();
+    } else {
+      const f = J.clamp(0.8 / (camera.aspect || 1), 1, 1.55);           // 세로 화면이면 조금 더 멀리서 봐요
+      camera.position.set(P.x + J.rand(-sh, sh), 10.5 * f + J.rand(-sh, sh), P.z + 11 * f);
+      camera.lookAt(P.x, 0.5, P.z - 2.5);
+    }
+    renderer.render(scene, camera);
+    drawOverlay(ctx);
+  },
+});
+
+// 결과 화면에 등급·통계 붙이기
+const _win = J.win, _over = J.gameOver;
+J.win = (m) => { const first = J.state !== 'end'; _win(m); if (first) showStats(true); };
+J.gameOver = (m) => { const first = J.state !== 'end'; _over(m); if (first) showStats(false); };
+
+// juice 화면 맨 아래에 3D 캔버스를 깐다 (그 위에 파티클·점수·HUD)
+const gl = renderer.domElement;
+gl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+document.getElementById('jWrap').prepend(gl);
+// 시작 화면: 캔버스 로고 + 기록
+const startEl = document.getElementById('jStart');
+logoCv = document.createElement('canvas'); logoCv.id = 'zLogo'; logoCv.width = 520; logoCv.height = 190;
+startEl.prepend(logoCv);
+const rec = document.createElement('div'); rec.id = 'zRecord';
+const bk = Number(localStorage.getItem(LS_KILL) || 0);
+rec.textContent = bk ? `🏅 최고 처치 ${bk}마리${goldGun ? ' · 🏆 황금 총 해금!' : ''}` : '👑 좀비왕을 이기면 황금 총이 생겨요';
+startEl.querySelector('.jDesc').after(rec);
+// 업그레이드 카드 상자
+document.getElementById('jWrap').insertAdjacentHTML('beforeend', '<div id="zCards" class="hide"><h2>⬆️ 업그레이드!</h2><p>하나를 골라요</p><div class="zRow"></div></div>');
+cardBox = document.getElementById('zCards');
+resize3d();
+// 검사용 손잡이 (자동 플레이 검사가 단계를 빨리 넘겨 볼 때 써요)
+window.zombieGame = { info: () => ({ stage, phase, kills, zombies: zombies.length, boss: boss ? boss.hp : null }),
+  skip: () => { for (const z of zombies) if (!z.dead && z.rise <= 0) hitZombie(z, 999, 0, 1); }, pick: pickCard };
 </script>
 </body>
 </html>
