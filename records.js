@@ -32,6 +32,15 @@ export const RECORDS = [
   // ▼ 여기에 새 기록을 붙여넣으세요 (최신 항목을 맨 위에) ▼
 
   {
+    title: "우리가 만든 웹게임 전시관",
+    desc: "특별방과후 「웹게임 제작 바이브코딩」에서 초등학생들이 기획서를 쓰고 AI와 함께 만든 웹게임을 모은 전시관이다. 게임마다 학생이 쓴 기획서와 친구들이 낸 업그레이드 카드 기록을 먼저 보고, 팝업에서 바로 플레이할 수 있다.",
+    tags: "after-school, vibe-coding, student-games, showcase, game-design, ai, games",
+    category: "games",
+    link: "./vibe-apps/after-school/special/showcase/",
+    image: "img-re/after-school-showcase.avif",
+  },
+
+  {
     title: "이세계에 왔더니 마왕군 참모가 되어있었다",
     desc: "앞으로만 걷는 마왕군 졸개에게 굴착·다리·자폭 같은 역할을 붙여 용사의 진지를 함락시키는 3D 도트 공성 퍼즐이다. 누르는 동안 어느 졸개에게 무엇이 들어갈지 미리 보여 주고, 폭발 흔들림과 연쇄 폭발 연출로 손맛을 살렸다.",
     tags: "godot, puzzle, lemmings-like, pixel-art, 3d, strategy, touch, games",
