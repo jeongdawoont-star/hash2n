@@ -12,6 +12,8 @@
   #skinRow button{background:rgba(255,255,255,.1);border:3px solid rgba(255,255,255,.25);border-radius:14px;color:#fff;font-weight:900;font-size:12px;padding:4px 8px;cursor:pointer;min-width:72px}
   #skinRow button.on{border-color:#fff;background:rgba(255,255,255,.28);box-shadow:0 0 12px #fff}
   #skinRow button:disabled{opacity:.45;cursor:default}
+  #skinRow small{display:block;font-size:11px;color:#fde68a;margin-top:2px}
+  #skinInfo{color:#d1fae5;font-weight:900;font-size:13px;margin:2px 0 6px}
   #skinRow img{width:40px;height:40px;image-rendering:pixelated;display:block;margin:0 auto 2px}
   #cardOv{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,40,25,.82);text-align:center;padding:20px}
   #cardOv.hide{display:none}
@@ -51,11 +53,28 @@ const SNACK = {
   shield:  { name: '방패',   w: 8 },
   rainbow: { name: '무지개', w: 6 },
 };
-const STAGES = [null,
-  { name: '1단계 · 클로버 들판', sky1: '#b4ecc4', sky2: '#effff3', far: '#9fd9ae', mid: '#78c68b', ground: '#58b06b', top: '#93e2a4', night: 0 },
-  { name: '2단계 · 노을 언덕',   sky1: '#ffc9a8', sky2: '#fff2d6', far: '#bfd897', mid: '#8fc278', ground: '#68a858', top: '#a8da8c', night: 0 },
-  { name: '3단계 · 별빛 숲',     sky1: '#2c3166', sky2: '#7a69ad', far: '#4b786a', mid: '#3b6854', ground: '#315944', top: '#4d8964', night: 1 },
-];
+/* v2: 단계마다 목표가 50점씩 올라가요 (1단계 base → 2단계 base+50 → 3단계 base+100)
+       고양이 종마다 첫 목표 점수와 배경 지도가 달라요 */
+const STEP = 50;
+const MAPS = {
+  white: { base: 50, map: '클로버 들판', deco: 'tree', gspr: 'clover', fx: '', stages: [
+    { name: '1단계 · 클로버 들판', sky1: '#b4ecc4', sky2: '#effff3', far: '#9fd9ae', mid: '#78c68b', ground: '#58b06b', top: '#93e2a4', night: 0 },
+    { name: '2단계 · 노을 언덕',   sky1: '#ffc9a8', sky2: '#fff2d6', far: '#bfd897', mid: '#8fc278', ground: '#68a858', top: '#a8da8c', night: 0 },
+    { name: '3단계 · 별빛 숲',     sky1: '#2c3166', sky2: '#7a69ad', far: '#4b786a', mid: '#3b6854', ground: '#315944', top: '#4d8964', night: 1 } ] },
+  cheese: { base: 60, map: '해바라기 밭', deco: 'sunflower', gspr: 'sunS', fx: 'firefly', stages: [
+    { name: '1단계 · 해바라기 밭',  sky1: '#ffe9a8', sky2: '#fffbe8', far: '#c9d98a', mid: '#9cc46a', ground: '#c89a4a', top: '#e8c174', night: 0 },
+    { name: '2단계 · 노을 밀밭',    sky1: '#ff9f7a', sky2: '#ffe0b8', far: '#d0a865', mid: '#b98a4a', ground: '#a8743a', top: '#d9a35c', night: 0.15 },
+    { name: '3단계 · 반딧불 밤',    sky1: '#1f2a4a', sky2: '#5a4a7a', far: '#4a5a3a', mid: '#3d4f30', ground: '#5a4428', top: '#7a5e38', night: 1 } ] },
+  black: { base: 70, map: '지붕 마을', deco: 'house', gspr: 'paw', fx: '', stages: [
+    { name: '1단계 · 저녁 골목',    sky1: '#9fb6e8', sky2: '#f3d9e8', far: '#8a92b8', mid: '#6b6f99', ground: '#5b5470', top: '#8a82a6', night: 0.3 },
+    { name: '2단계 · 노을 지붕',    sky1: '#e86f8a', sky2: '#ffc98a', far: '#8a5a7a', mid: '#6a4466', ground: '#4f3a52', top: '#7a5a7a', night: 0.5 },
+    { name: '3단계 · 보름달 밤',    sky1: '#0f1430', sky2: '#3a2f66', far: '#2a2f55', mid: '#1f2344', ground: '#262640', top: '#3d3d62', night: 1 } ] },
+  lilac: { base: 80, map: '라벤더 꿈나라', deco: 'lavender', gspr: 'lav', fx: 'aurora', stages: [
+    { name: '1단계 · 라벤더 꽃밭',  sky1: '#d9c8ff', sky2: '#fdf4ff', far: '#c4b0f0', mid: '#a98fe0', ground: '#8f74c9', top: '#c7b2f5', night: 0 },
+    { name: '2단계 · 솜사탕 구름',  sky1: '#ffc4e1', sky2: '#d4f1ff', far: '#f5c9ea', mid: '#d9a8e0', ground: '#b48ad4', top: '#f0d0ff', night: 0.1 },
+    { name: '3단계 · 오로라 하늘',  sky1: '#14204a', sky2: '#3d2a6e', far: '#3b3d7a', mid: '#2e2d66', ground: '#3a2d6a', top: '#5a4a96', night: 1 } ] },
+};
+let MAP = MAPS.white, STAGES = [null].concat(MAP.stages);
 const SKINS = {
   white:  { name: '흰냥이',   w: '#ffffff', g: '#d9e2ec', e: '#2b2b3a', m: '#2b2b3a', lock: '' },
   cheese: { name: '치즈냥',   w: '#ffc86e', g: '#f0993a', e: '#2b2b3a', m: '#7c3a10', lock: '2단계 가면 열려요' },
@@ -107,6 +126,9 @@ function buildSprites() {
   const RB = 'roygbv', RBC = { r: '#ff5c5c', o: '#ff9f40', y: '#ffe14d', g: '#5ed67a', b: '#4fa3ff', v: '#a974ff' };
   SPR.rainbow = makeSpr(outline(fromShape(16, 9, (x, y) => { const d = Math.hypot(x - 7.5, y - 8.5); return d > 2.6 && d < 8.4 ? RB[Math.min(5, Math.floor((8.4 - d) / 0.97))] : ''; })), Object.assign({ k: K }, RBC), 3);
   SPR.clover = makeSpr(['.g.g.', 'ggggg', '.ggg.', '..d..'], { g: '#c8f7c5', d: '#3f8f52' }, 3);
+  SPR.sunS = makeSpr(['.y.y.', 'yyoyy', '.yyy.', '..g..'], { y: '#ffd23f', o: '#7a4a1c', g: '#4f8a3a' }, 3);
+  SPR.paw = makeSpr(['.p.p.', 'p...p', '.ppp.', '.ppp.'], { p: '#a69cc4' }, 3);
+  SPR.lav = makeSpr(['.v.', 'vlv', '.v.', 'vlv', '.g.', '.g.'], { v: '#b48cff', l: '#e2d2ff', g: '#5f9a6a' }, 3);
   SPR.cloud = makeSpr(['...wwww.....', '.wwwwwwww.ww', 'wwwwwwwwwwww', '.wwwwwwwwww.'], { w: '#ffffff' }, 6);
   // 뼈다귀 대왕 (2프레임: 입 닫음/벌림)
   const inBone = (x, y) => [[4, 5], [4, 11], [21, 5], [21, 11]].some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 3.4) || (x >= 4 && x <= 21 && y >= 5 && y <= 11);
@@ -144,6 +166,14 @@ try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
 const saveNow = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 const skinOpen = (k) => k === 'white' || save[k];
 if (!skinOpen(save.skin)) save.skin = 'white';
+const goalsOf = (k) => [MAPS[k].base, MAPS[k].base + STEP, MAPS[k].base + STEP * 2];
+function applyMap() {   // 고른 고양이에 맞춰 목표 점수·배경 바꾸기
+  MAP = MAPS[save.skin] || MAPS.white; STAGES = [null].concat(MAP.stages);
+  const g = goalsOf(save.skin);
+  GAME.stage2At = g[0]; GAME.fastAt = g[1]; GAME.goal = g[2];
+  if (typeof CFG !== 'undefined') CFG.stars = g.slice();
+}
+applyMap();
 
 /* ---------- 업그레이드 카드 ---------- */
 const UPGRADES = [
@@ -157,7 +187,7 @@ const UPGRADES = [
 
 /* ---------- 게임 상태 ---------- */
 let cat, bones, items, warns, shots, boss, bossDelay, stage, up, stats, shieldT, rainbowT;
-let boneT, itemT, tutT, banner, cardOpen, cardChoices, ending, danger, clouds, leaves, clovers, twinkles, gameTime;
+let boneT, itemT, tutT, banner, cardOpen, cardChoices, ending, danger, clouds, leaves, clovers, twinkles, gameTime, goalFlash = 0;
 
 function giveShield(sec) {
   shieldT = Math.max(shieldT, sec);
@@ -167,14 +197,16 @@ function giveShield(sec) {
 }
 function showBanner(text, sub) { banner = { text, sub: sub || '', t: 0, life: 2.6 }; }
 
-J.start({
+var CFG = {
   id: 'catgrow-09', title: '고양이 키우기',
-  desc: '뼈다귀 대왕이 뼈다귀를 마구 던져요!<br>간식을 먹고 100점을 모아 고양이를 지켜 주세요.',
-  author: '09번 박세은', lives: 1, stars: [40, 70, 100], joystick: false,
+  desc: '뼈다귀 대왕이 뼈다귀를 마구 던져요!<br>고양이를 골라 목표 점수까지 간식을 모아요.',
+  update_note: 'v2 업데이트: 단계마다 목표가 50점씩 올라가고, 고양이마다 목표 점수와 배경이 달라요!',
+  author: '09번 박세은', lives: 1, stars: goalsOf(save.skin), joystick: false,
   sound: { sfx: 'cute', bgm: 'calm' },
   howto: ['👆 화면을 끌거나 ← → 키로 움직여요', '🦴 뼈다귀에 한 번만 닿아도 처음부터 해요', '🛡️ 방패는 10초 무적, 🌈 무지개는 30초 점수 2배!'],
   theme: { bg1: '#b4ecc4', bg2: '#58b06b', accent: '#ffffff' },
   init() {
+    applyMap();
     stage = 1; setColNow(1);
     cat = { x: J.W / 2, y: J.H - 92, r: 20, vx: 0, face: 1, step: 0, sq: 1, dead: false, trail: [] };
     bones = []; items = []; warns = []; shots = []; boss = null; bossDelay = -1;
@@ -196,8 +228,8 @@ J.start({
       for (let i = 0; i < 3; i++) if (J.pressed(String(i + 1)) && cardChoices && cardChoices[i]) pickCard(i);
       return;
     }
-    if (gameTime === 0) showBanner(STAGES[1].name, '간식을 모아서 100점을 만들어요!');
-    gameTime += dt; tutT += dt;
+    if (gameTime === 0) showBanner(STAGES[1].name, `1단계 목표는 ${GAME.stage2At}점이에요!`);
+    gameTime += dt; tutT += dt; goalFlash = Math.max(0, goalFlash - dt);
     shieldT = Math.max(0, shieldT - dt); rainbowT = Math.max(0, rainbowT - dt);
     stats.maxCombo = Math.max(stats.maxCombo, J.combo);
     moveCat(dt);
@@ -225,7 +257,8 @@ J.start({
     drawBanner(ctx);
     if (J.state === 'title') drawLogo();
   },
-});
+};
+J.start(CFG);
 
 /* ---------- 움직임 ---------- */
 function moveCat(dt) {
@@ -381,8 +414,13 @@ function pickCard(i) {
 function setStage(n) {
   stage = n;
   J.sfx.chord([523, 659, 784, 1046], 0.08, 0.35); J.confetti();
-  if (n === 2) { showBanner(STAGES[2].name, '흔들 뼈다귀와 큰 뼈다귀가 나와요!'); save.cheese = true; }
-  if (n === 3) { showBanner(STAGES[3].name, '70점 넘었어요! 뼈다귀가 빨라져요!'); bossDelay = 2.2; }
+  if (n === 2) { showBanner(STAGES[2].name, `목표가 ${GAME.fastAt}점으로 올라가요! (+${STEP}점)`); save.cheese = true; }
+  if (n === 3) { showBanner(STAGES[3].name, `마지막 목표는 ${GAME.goal}점! 뼈다귀가 빨라져요!`); bossDelay = 2.2; }
+  // v2: 목표가 올라갈 때 "+50" 연출
+  J.pop(J.W / 2, J.H * 0.5, `🎯 목표 +${STEP}점!`, { color: '#ffe14d', size: 30, life: 1.6 });
+  J.sfx.chord([784, 988, 1319], 0.07, 0.3, 'triangle', 0.06);
+  J.burst(J.W / 2, J.H * 0.5, { n: 30, color: ['#ffe14d', '#ffffff', '#ffb3d1'], speed: 300, shape: 'star', size: 6, life: 0.8 });
+  goalFlash = 1.2;
   saveNow(); refreshSkins();
 }
 
@@ -427,7 +465,7 @@ function startEnding() {
   for (const b of bones) J.sparkle(b.x, b.y, '#ffffff');
   bones.length = 0; warns.length = 0; items.length = 0;
   J.sfx.power(); J.hitstop(0.12);
-  showBanner('대왕을 물리쳤어요!', '100점 달성!');
+  showBanner('대왕을 물리쳤어요!', `${GAME.goal}점 달성!`);
 }
 function stepEnding(dt) {
   const e = ending; e.t += dt;
@@ -444,7 +482,7 @@ function stepEnding(dt) {
     J.shake(1); J.hitstop(0.15); J.confetti(); J.sfx.explode();
     boss = null;
     save.lilac = true; if (!save.bestTime || gameTime < save.bestTime) save.bestTime = Math.floor(gameTime); saveNow(); refreshSkins();
-    J.win('뼈다귀 대왕을 물리치고 100점을 모았어요!');
+    J.win(`${MAP.map}에서 ${GAME.goal}점을 모았어요!`);
     buildStats(true);
   }
 }
@@ -452,7 +490,7 @@ function stepEnding(dt) {
 /* ---------- 결과 화면 통계 ---------- */
 function buildStats(won) {
   const t = Math.floor(gameTime);
-  const grade = won ? (t <= 75 ? 'S' : 'A') : J.score >= 70 ? 'B' : 'C';
+  const grade = won ? (t <= 75 * GAME.goal / 100 ? 'S' : 'A') : J.score >= GAME.fastAt ? 'B' : 'C';
   let el = document.getElementById('catStats');
   if (!el) { el = document.createElement('div'); el.id = 'catStats'; const r = document.getElementById('jRetry'); r.parentNode.insertBefore(el, r); }
   const opened = Object.keys(SKINS).filter((k) => k !== 'white' && save[k]).map((k) => SKINS[k].name);
@@ -503,10 +541,16 @@ function drawWorld(ctx) {
   // 언덕 2겹 (패럴랙스)
   hills(ctx, rgb(col.far), H - 150, 34, 0.006, cx * 0.05 + J.t * 6, 8);
   hills(ctx, rgb(col.mid), H - 95, 20, 0.011, cx * 0.12 + J.t * 14, 8);
-  // 중간 층: 작은 도트 나무
+  // v2 오로라 (라벤더 꿈나라 밤)
+  if (MAP.fx === 'aurora' && col.night > 0.05) drawAurora(ctx, W, H);
+  // 중간 층: 지도마다 다른 도트 장식 (나무 · 해바라기 · 지붕 집 · 라벤더)
   for (let i = 0; i < 6; i++) {
     const tx = ((i * 230 - cx * 0.12 - J.t * 14) % (W + 200) + W + 200) % (W + 200) - 100;
-    pixelTree(ctx, tx, H - 92, rgb(col.mid.map((v) => v * 0.8)), rgb(col.far.map((v) => Math.min(255, v * 1.08))));
+    const dark = rgb(col.mid.map((v) => v * 0.8)), light = rgb(col.far.map((v) => Math.min(255, v * 1.08)));
+    if (MAP.deco === 'sunflower') pixelSunflower(ctx, tx, H - 92, i, dark);
+    else if (MAP.deco === 'house') pixelHouse(ctx, tx, H - 92, i, dark, light);
+    else if (MAP.deco === 'lavender') pixelLavender(ctx, tx, H - 92, i, dark);
+    else pixelTree(ctx, tx, H - 92, dark, light);
   }
   // 가까운 바닥
   const gy = H - 50;
@@ -515,9 +559,19 @@ function drawWorld(ctx) {
   for (let x = -((cx * 0.3) % 16) - 16; x < W + 16; x += 16) ctx.fillRect(x, gy + 6, 8, 4);
   for (const c of clovers) {
     const x = ((c.fx * (W + 40) - cx * 0.3) % (W + 40) + W + 40) % (W + 40) - 20;
-    ctx.globalAlpha = 0.8; ctx.drawImage(SPR.clover, Math.round(x), Math.round(gy + 12 + c.fy * 30));
+    ctx.globalAlpha = 0.8; ctx.drawImage(SPR[MAP.gspr] || SPR.clover, Math.round(x), Math.round(gy + 12 + c.fy * 30));
   }
   ctx.globalAlpha = 1;
+  // v2 반딧불 (해바라기 밭 밤)
+  if (MAP.fx === 'firefly' && col.night > 0.05) {
+    for (const s of twinkles) {
+      const fx = s.fx * W + Math.sin(J.t * 0.8 + s.ph) * 30, fy = H - 70 - s.fy * H * 0.55 + Math.cos(J.t * 1.1 + s.ph) * 14;
+      const a = col.night * (0.3 + 0.7 * Math.abs(Math.sin(J.t * 1.7 + s.ph)));
+      ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#fff59a'; ctx.fillRect(Math.round(fx) - 3, Math.round(fy) - 3, 9, 9);
+      ctx.globalAlpha = a; ctx.fillStyle = '#ffffb8'; ctx.fillRect(Math.round(fx), Math.round(fy), 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
   // 떨어지는 클로버 잎 장식
   for (const l of leaves) { ctx.fillStyle = l.c; ctx.globalAlpha = 0.7; ctx.fillRect(Math.round(l.x + Math.sin(l.ph * 1.5) * 18), Math.round(l.y), 4, 4); }
   ctx.globalAlpha = 1;
@@ -532,6 +586,50 @@ function pixelTree(ctx, x, y, trunk, leaf) {
   ctx.fillStyle = trunk; ctx.fillRect(x - 4, y - 18, 8, 18);
   ctx.fillStyle = leaf;
   ctx.fillRect(x - 20, y - 38, 40, 16); ctx.fillRect(x - 14, y - 50, 28, 12); ctx.fillRect(x - 8, y - 58, 16, 8);
+}
+function pixelSunflower(ctx, x, y, i, stem) {
+  const h = 46 + (i % 3) * 10;
+  ctx.fillStyle = stem; ctx.fillRect(x - 2, y - h, 4, h);
+  ctx.fillRect(x - 12, y - h * 0.5, 10, 6); ctx.fillRect(x + 2, y - h * 0.7, 10, 6);
+  const sway = Math.round(Math.sin(J.t * 1.4 + i) * 2) * 2;
+  ctx.globalAlpha = 1 - col.night * 0.45;
+  pixelCircle(ctx, x + sway, y - h - 10, 16, '#7a4a1c', '#ffd23f');
+  ctx.fillStyle = '#a06a2c'; ctx.fillRect(x + sway - 4, y - h - 14, 4, 4);
+  ctx.globalAlpha = 1;
+}
+function pixelHouse(ctx, x, y, i, body, roofC) {
+  const w = 56 + (i % 2) * 16, h = 52 + (i % 3) * 16;
+  ctx.fillStyle = body; ctx.fillRect(x - w / 2, y - h, w, h);
+  ctx.fillStyle = roofC;   // 계단 모양 지붕
+  for (let k = 0; k < 4; k++) ctx.fillRect(x - w / 2 - 6 + k * 8, y - h - 8 - k * 8, w + 12 - k * 16, 8);
+  ctx.fillRect(x + w / 4, y - h - 30, 8, 20);   // 굴뚝
+  const lit = 0.25 + col.night * 0.75;
+  for (let r = 0; r < Math.floor(h / 24); r++) for (let c = 0; c < 2; c++) {
+    const wx = x - w / 2 + 10 + c * (w - 30), wy = y - h + 10 + r * 22;
+    const on = (i + r + c) % 3 !== 0;
+    ctx.fillStyle = on ? `rgba(255,225,120,${lit})` : 'rgba(30,30,50,.5)'; ctx.fillRect(wx, wy, 10, 10);
+    if (on && col.night > 0.4) { ctx.globalAlpha = col.night * 0.25; ctx.fillStyle = '#ffe17a'; ctx.fillRect(wx - 4, wy - 4, 18, 18); ctx.globalAlpha = 1; }
+  }
+}
+function pixelLavender(ctx, x, y, i, stem) {
+  for (let k = -3; k <= 3; k++) {
+    const h = 26 + ((k + i * 7 + 9) % 4) * 8, sx = x + k * 7 + Math.round(Math.sin(J.t * 1.6 + k + i) * 1.5) * 2;
+    ctx.fillStyle = stem; ctx.fillRect(sx, y - h, 3, h);
+    for (let b = 0; b < 4; b++) { ctx.fillStyle = b % 2 ? '#c9a6ff' : '#9b6bf0'; ctx.fillRect(sx - 2, y - h - 4 + b * 5, 7, 5); }
+  }
+  if (i % 2 === 0) { ctx.globalAlpha = 0.85 - col.night * 0.5; pixelCircle(ctx, x + 40, y - 70 - (i % 3) * 12, 14, '#ffe4f3', '#ffc4e1'); pixelCircle(ctx, x + 58, y - 66 - (i % 3) * 12, 10, '#ffe4f3', '#ffc4e1'); ctx.globalAlpha = 1; }
+}
+function drawAurora(ctx, W, H) {
+  const cs = ['#5ef2c4', '#7ab8ff', '#c48cff'];
+  for (let band = 0; band < 3; band++) {
+    ctx.fillStyle = cs[band];
+    for (let x = 0; x < W; x += 8) {
+      const yy = H * (0.12 + band * 0.07) + Math.sin(x * 0.012 + J.t * 0.6 + band) * 22 + Math.sin(x * 0.031 - J.t * 0.4) * 8;
+      ctx.globalAlpha = col.night * (0.16 + 0.1 * Math.sin(x * 0.02 + J.t + band));
+      ctx.fillRect(x, Math.round(yy / 4) * 4, 8, 28);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 function drawSpr(ctx, img, x, y, o = {}) {
   const s = o.s || 1;
@@ -624,7 +722,9 @@ function drawHud(ctx) {
   const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#ffb3d1');
   if (k > 0) J.roundRect(bx, by, Math.max(10, bw * k), 14, 7, g);
   for (const m of [GAME.stage2At, GAME.fastAt]) { ctx.fillStyle = 'rgba(20,50,30,.6)'; ctx.fillRect(bx + bw * m / GAME.goal - 1, by, 2, 14); }
-  hudText(ctx, `${stage}단계 · ${Math.floor(J.score)} / ${GAME.goal}점`, W / 2, by + 30, 13, '#ffffff');
+  const stageGoal = [0, GAME.stage2At, GAME.fastAt, GAME.goal][stage] || GAME.goal;
+  const gs = 13 + goalFlash * 8 * Math.abs(Math.sin(goalFlash * 10));
+  hudText(ctx, `${stage}단계 · ${Math.floor(J.score)} / ${stageGoal}점`, W / 2, by + 30, gs, goalFlash > 0 ? '#ffe14d' : '#ffffff');
   // 버프 표시
   let y = 64;
   if (shieldT > 0) { J.roundRect(8, y - 12, 74, 24, 12, 'rgba(47,111,224,.85)'); hudText(ctx, `🛡️ ${Math.ceil(shieldT)}초`, 45, y, 13, '#fff'); y += 30; }
@@ -692,8 +792,8 @@ function drawLogo() {
   c.setTransform(d, 0, 0, d, 0, 0); c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, w, h);
   // 작은 들판
-  c.fillStyle = '#58b06b'; c.fillRect(0, 168, w, 32); c.fillStyle = '#93e2a4'; c.fillRect(0, 168, w, 5);
-  for (let i = 0; i < 9; i++) c.drawImage(SPR.clover, (i * 53 + 10) % w, 178 + (i % 3) * 5);
+  c.fillStyle = MAP.stages[0].ground; c.fillRect(0, 168, w, 32); c.fillStyle = MAP.stages[0].top; c.fillRect(0, 168, w, 5);
+  for (let i = 0; i < 9; i++) c.drawImage(SPR[MAP.gspr] || SPR.clover, (i * 53 + 10) % w, 178 + (i % 3) * 5);
   // 떨어지는 뼈다귀와 간식
   for (let i = 0; i < 4; i++) {
     const yy = ((t * 70 + i * 60) % 230) - 30, xx = 40 + i * 110;
@@ -724,10 +824,16 @@ function refreshSkins() {
   for (const k in SKINS) {
     const b = document.createElement('button'), open = skinOpen(k);
     b.disabled = !open; if (save.skin === k) b.className = 'on';
-    b.innerHTML = `<img src="${CATF[k][0].toDataURL()}" alt="">${open ? SKINS[k].name : '🔒 ' + SKINS[k].lock}`;
-    b.onclick = () => { save.skin = k; saveNow(); refreshSkins(); J.sfx.click(); };
+    b.innerHTML = `<img src="${CATF[k][0].toDataURL()}" alt="">${open ? SKINS[k].name : '🔒 ' + SKINS[k].lock}<small>🎯 ${goalsOf(k)[2]}점</small>`;
+    b.onclick = () => {
+      const changed = save.skin !== k;
+      save.skin = k; saveNow(); applyMap(); refreshSkins(); J.sfx.click();
+      if (changed) { J.sfx.chord([660, 880, 1175], 0.05, 0.22); J.sparkle(J.W / 2, J.H * 0.6, SKINS[k].w); J.flash('gold', 0.25); }
+    };
     row.appendChild(b);
   }
+  const info = document.getElementById('skinInfo');
+  if (info) { const g = goalsOf(save.skin); info.textContent = `🗺️ ${MAPS[save.skin].map} · 목표 ${g[0]} → ${g[1]} → ${g[2]}점`; }
 }
 (function attachUi() {
   const st = document.getElementById('jStart');
@@ -735,6 +841,8 @@ function refreshSkins() {
   st.insertBefore(logoCv, st.firstChild);
   const row = document.createElement('div'); row.id = 'skinRow';
   st.insertBefore(row, document.getElementById('jGo'));
+  const info = document.createElement('div'); info.id = 'skinInfo';
+  st.insertBefore(info, document.getElementById('jGo'));
   refreshSkins();
   document.getElementById('jWrap').insertAdjacentHTML('beforeend', '<div id="cardOv" class="hide"><h2>✨ 힘을 하나 골라요!</h2><p id="cardSub"></p><div id="cardRow"></div></div>');
   // 다시 하기 때 지난 판 통계 지우기
