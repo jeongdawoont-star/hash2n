@@ -43,6 +43,7 @@
    - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
    - v13: 검사 / 궁수 고르기(대장간 · C 키) · 새 무기 「활」(검과 같은 강화 단계, 15가지 모양) · 궁수 화살은 뒤 적까지 꿰뚫고 치명타면 3갈래
    - v14: 🏪 상점에서 뽑기권 5종(아이템·광물·필살기·강화·황금)을 사서 찢어요 · 💀 강화할 때 0.01% 확률로 0강의 저주!
+   - v15: 200강까지! 새 검·활 10가지(110~200강) · 150강부터 날개 달린 전설 무기 · 100강부터 무지개 구슬 두 겹 · 100강 돌파 축하
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -56,9 +57,9 @@ const MON_SPEED_MUL = 1.35;        // v7: 적들 이동 빨리!
 const BOSS_SPEED_MUL = 1.2;        // v7: 보스 공격도 조금 빨리
 const START_HP = 300;             // v5: 100 → 300 (체력 대폭!)
 const POTION_HEAL = 80;            // v5: 35 → 80
-const MAX_LV = 100;                // v4: 100강까지!
+const MAX_LV = 200;                // v15: 200강까지! (v4: 100강)
 const enhCost = (lv) => lv < 20 ? 2 + lv : 22 + Math.floor((lv - 20) * 0.5);   // 강화 값 (20강부터는 천천히 올라요)
-const enhChance = (lv) => J.clamp(1 - lv * 0.01 + G.chance, 0.01, 1);          // v4: 한 번 강화할 때마다 1%씩 줄어요 (+0 → 100%, +99 → 1%)
+const enhChance = (lv) => lv >= 100 ? J.clamp(0.2 - (lv - 100) * 0.0015 + G.chance, 0.05, 1) : J.clamp(1 - lv * 0.01 + G.chance, 0.01, 1);          // v15: 100강부터는 20% → 200강 직전 5%          // v4: 한 번 강화할 때마다 1%씩 줄어요 (+0 → 100%, +99 → 1%)
 const safeLv = (lv) => Math.floor(lv / 10) * 10;                                 // v4: 10강마다 🔒 안전 단계 (그 밑으로는 안 떨어져요)
 
 /* ---------------- 저장 (최고 기록·해금) ---------------- */
@@ -169,13 +170,21 @@ const SWORD = ['...kk...', '..kLLk..', '..kLBk..', '..kLBk..', '..kLBk..', '..kL
 // v4: 50강부터 넓은 칼날 + 보석 박힌 큰 검 (o = 보석 색, y = 날개 손잡이 색)
 const SWORD2 = ['...kk...', '..kLLk..', '.kLLBBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '.kLooBk.', '.kLooBk.', '.kLLBBk.', '.kLBBBk.', '.kLLBBk.', '..kLBk..',
   'kyykkyyk', 'kyyooyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kook..', '...kk...'];
+// v15: 150강부터 날개 손잡이 + 보석이 박힌 전설 검 (손잡이 위치는 같아요)
+const SWORD3 = ['...kk...', '..kLLk..', '.kLooLk.', 'kLLBBLLk', 'kLBBBBLk', '.kLBBLk.', 'kLLooLLk', 'kLBooBLk', '.kLBBLk.', 'kLLBBLLk', 'kLBBBBLk', '.kLooLk.',
+  'yykookyy', 'kyyooyyk', 'kkkkkkkk', '..knnk..', '..knnk..', '..knnk..', '..kook..', '...kk...'];
+const BOW3 = ['kko...yy.', 'kLok..yk.', 'kdBBk.k..', '.d.kBBk..', '.d..kLBk.', '.d...kLok', '.d...kLBk', '.d....kBk', '.d...kook', '.d..kyyyk', '.d..kooyk',
+  '.d..kyyyk', '.d...kook', '.d....kBk', '.d...kLBk', '.d...kLok', '.d..kLBk.', '.d.kBBk..', 'kdBBk.k..', 'kLok..yk.', 'kko...yy.'];
+// v15: 150강부터 무기 뒤에서 퍼덕이는 날개
+const WING = ['.......kk.', '.....kkLLk', '...kkLLBBk', '..kLLBBBk.', '.kLBBBBk..', 'kLBBoBkk..', 'kBBBBk....', '.kBBk.....', '..kk......'];
 // v13: 궁수의 활 (검과 같은 강화 단계 색을 써요 · 50강부터 보석 박힌 큰 활) / 화살
 const BOW = ['kk.......', 'kLk......', 'kdBk.....', '.d.kBk...', '.d..kBk..', '.d...kBk.', '.d...kLBk', '.d....kBk', '.d....kBk', '.d....kyk',
   '.d....kyk', '.d....kyk', '.d....kBk', '.d....kBk', '.d...kLBk', '.d...kBk.', '.d..kBk..', '.d.kBk...', 'kdBk.....', 'kLk......', 'kk.......'];
 const BOW2 = ['kko......', 'kLok.....', 'kdBBk....', '.d.kBBk..', '.d..kLBk.', '.d...kLBk', '.d...kLBk', '.d....kBk', '.d....kok', '.d...kyyk',
   '.d...kook', '.d...kyyk', '.d....kok', '.d....kBk', '.d...kLBk', '.d...kLBk', '.d..kLBk.', '.d.kBBk..', 'kdBBk....', 'kLok.....', 'kko......'];
 const ARROW = ['kk.......kk..', 'kBkk.....kLk.', '.kBnnnnnnkLLk', 'kBkk.....kLk.', 'kk.......kk..'];
-const BOW_NAMES = ['낡은 활', '강철 활', '푸른 활', '보랏빛 마궁', '불꽃 활', '전설의 황금 활', '얼음 수정 활', '번개 활', '숲의 정령 활', '용의 활', '어둠의 마궁', '별빛 활', '무지개 활', '우주 활', '신의 활'];
+const BOW_NAMES = ['낡은 활', '강철 활', '푸른 활', '보랏빛 마궁', '불꽃 활', '전설의 황금 활', '얼음 수정 활', '번개 활', '숲의 정령 활', '용의 활', '어둠의 마궁', '별빛 활', '무지개 활', '우주 활', '신의 활',
+  '태양 활', '얼음 용왕 활', '천둥 신의 활', '세계수 활', '불사조 활', '심연의 마궁', '은하 활', '시간의 활', '창세의 활', '절대 신궁'];          // v15
 const HAMMER = ['kkkkkkkk', 'kgllllgk', 'kddddddk', 'kkkkkkkk', '...kk...', '...nk...', '...nk...', '...nk...', '...nk...', '...nk...', '...kk...'];
 const ICON = {
   gem: ['..kkkk..', '.kCCcck.', 'kCCcccck', 'kkkkkkkk', '.kcccbk.', '..kcbk..', '...kk...'],
@@ -206,6 +215,17 @@ const TIERS = [
   { min: 80, name: '무지개 검', B: '#ec4899', L: '#a7f3d0', glow: 'rgba(236,72,153,.6)', o: '#38bdf8', y: '#facc15', big: 1 },
   { min: 90, name: '우주 검', B: '#1e293b', L: '#c4b5fd', glow: 'rgba(124,58,237,.7)', o: '#22d3ee', y: '#7c3aed', big: 1 },
   { min: 100, name: '신의 검', B: '#f59e0b', L: '#ffffff', glow: 'rgba(253,224,71,.85)', o: '#ef4444', y: '#fde047', big: 1 },
+  // v15: 200강까지 새 검들 (150강부터 날개 달린 전설 검)
+  { min: 110, name: '태양 검', B: '#ea580c', L: '#fef3c7', glow: 'rgba(234,88,12,.7)', o: '#fde047', y: '#b45309', big: 1 },
+  { min: 120, name: '얼음 용왕 검', B: '#0284c7', L: '#e0f2fe', glow: 'rgba(56,189,248,.7)', o: '#f0f9ff', y: '#1e3a8a', big: 1 },
+  { min: 130, name: '천둥 신의 검', B: '#7c3aed', L: '#fef08a', glow: 'rgba(250,204,21,.7)', o: '#facc15', y: '#4c1d95', big: 1 },
+  { min: 140, name: '세계수 검', B: '#15803d', L: '#fef9c3', glow: 'rgba(132,204,22,.7)', o: '#f472b6', y: '#713f12', big: 1 },
+  { min: 150, name: '불사조 검', B: '#dc2626', L: '#fde68a', glow: 'rgba(249,115,22,.8)', o: '#fde047', y: '#f97316', big: 2 },
+  { min: 160, name: '심연의 마검', B: '#0f172a', L: '#5eead4', glow: 'rgba(20,184,166,.75)', o: '#f0abfc', y: '#134e4a', big: 2 },
+  { min: 170, name: '은하 검', B: '#4338ca', L: '#f5d0fe', glow: 'rgba(129,140,248,.8)', o: '#fef08a', y: '#c084fc', big: 2 },
+  { min: 180, name: '시간의 검', B: '#a16207', L: '#e0e7ff', glow: 'rgba(202,138,4,.8)', o: '#38bdf8', y: '#e2e8f0', big: 2 },
+  { min: 190, name: '창세의 검', B: '#be185d', L: '#ffffff', glow: 'rgba(244,114,182,.85)', o: '#22d3ee', y: '#fde047', big: 2 },
+  { min: 200, name: '절대 신검', B: '#fbbf24', L: '#ffffff', glow: 'rgba(255,255,255,.95)', o: '#a855f7', y: '#f8fafc', big: 2 },
 ];
 const tierOf = (lv) => { let t = 0; TIERS.forEach((x, i) => { if (lv >= x.min) t = i; }); return t; };
 
@@ -265,14 +285,14 @@ function tool(key, map, pal, hx, hy, s, rot, gx, gy) {
 }
 const swordPal = (lv, fire) => { const t = TIERS[tierOf(lv)]; const p = palWith({ B: t.B, L: t.L }); if (t.o) p.o = t.o; if (t.y) p.y = t.y;
   if (fire) { p.B = '#f97316'; p.L = '#fde047'; } return p; };
-const swordMap = (lv) => TIERS[tierOf(lv)].big ? SWORD2 : SWORD;
-const swordKey = (lv, fire) => 'sword' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' : '') : tierOf(lv));
+const swordMap = (lv) => TIERS[tierOf(lv)].big === 2 ? SWORD3 : TIERS[tierOf(lv)].big ? SWORD2 : SWORD;
+const swordKey = (lv, fire) => 'sword' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' + TIERS[tierOf(lv)].big : '') : tierOf(lv));
 // v13: 검사 / 궁수 — 주 무기(검 또는 활)는 같은 강화 단계(G.lv)를 써요
 const isArcher = () => !!G && G.cls === 'archer';
 const wpnWord = () => isArcher() ? '활' : '검';
 const wpnName = (lv) => isArcher() ? BOW_NAMES[tierOf(lv)] : TIERS[tierOf(lv)].name;
-const bowKey = (lv, fire) => 'bow' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' : '') : tierOf(lv));
-const bowMap = (lv) => TIERS[tierOf(lv)].big ? BOW2 : BOW;
+const bowKey = (lv, fire) => 'bow' + (fire ? 'F' + (TIERS[tierOf(lv)].big ? 'b' + TIERS[tierOf(lv)].big : '') : tierOf(lv));
+const bowMap = (lv) => TIERS[tierOf(lv)].big === 2 ? BOW3 : TIERS[tierOf(lv)].big ? BOW2 : BOW;
 // 대장간·HUD에서 주 무기 그리기 (검은 rot 그대로, 활은 세워서)
 function drawWeapon(lv, x, y, s, rot) {
   if (isArcher()) spr(bowKey(lv), bowMap(lv), swordPal(lv), x, y, s * 0.95, { ay: 0.5, rot: rot === Math.PI / 2 ? 0 : rot * 0.5 });
@@ -403,7 +423,7 @@ function doEnhance() {
   if (G.anim || G.settings) return;
   if (G.gear !== 'sword') { doGearEnhance(G.gear); return; }          // v9
   const cost = enhCost(G.lv), L = forgeL();
-  if (G.lv >= MAX_LV) { J.pop(L.ax, L.fy - 120 * L.u, '벌써 최강 100강이에요!', { size: 22, color: '#f59e0b', life: 1.3 }); J.sfx.chord([1047, 1319, 1568], 0.05, 0.3, 'triangle', 0.05); J.sparkle(L.ax, L.fy - 70 * L.u, '#fde047'); return; }
+  if (G.lv >= MAX_LV) { J.pop(L.ax, L.fy - 120 * L.u, `벌써 최강 ${MAX_LV}강이에요!`, { size: 22, color: '#f59e0b', life: 1.3 }); J.sfx.chord([1047, 1319, 1568], 0.05, 0.3, 'triangle', 0.05); J.sparkle(L.ax, L.fy - 70 * L.u, '#fde047'); return; }
   if (G.minerals < cost) { noGem(L.ax, L.fy - 60); return; }
   G.minerals -= cost; G.anim = { type: 'enh', t: 0, hits: 0 }; G.didEnh = true; J.sfx.click();
 }
@@ -478,8 +498,21 @@ function resolveEnhance() {
     burst(x, y, { n: 30, color: ['#facc15', '#fff', TIERS[tierOf(G.lv)].B], speed: 300, shape: 'star', size: 6, life: 0.8 });
     J.pop(x, y - 40, `따란! +${G.lv} 성공!`, { size: 30, color: '#f59e0b', life: 1.3 });
     J.addScore(10 * G.lv, x, y - 4, { noCombo: true });
-    if (G.lv >= MAX_LV) {          // v4: 100강 달성!
-      banner('100강! ' + wpnName(G.lv) + ' 완성!','최강의 대장장이가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.6);
+    if (G.lv > 100) {          // v15: 100강 넘어서는 성공할 때마다 무지개 고리 + 높은 띠링
+      J.sfx.chord([1319, 1760, 2093], 0.05, 0.3, 'triangle', 0.045, 0.2);
+      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; burst(x + Math.cos(a) * 50, y + Math.sin(a) * 50, { n: 3, color: [`hsl(${i * 30},90%,60%)`, '#fff'], speed: 120, shape: 'star', size: 5, life: 0.6 }); }
+    }
+    if (G.lv === 100) {          // v15: 100강 돌파! 이제 200강까지
+      banner('100강 돌파! ' + wpnName(G.lv), '이제 200강까지 가 봐요!', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.5);
+      J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.07);
+      J.addScore(3000, x, y - 30, { noCombo: true });
+    } else if (G.lv === 150) {          // v15: 150강 날개 무기
+      banner('150강! 날개가 돋았어요', wpnName(G.lv) + ' 완성!', '#dc2626'); J.confetti(); J.flash('gold', 1); shk(0.5);
+      J.sfx.chord([587, 740, 880, 1175], 0.08, 0.8, 'square', 0.07); J.sfx.tone(300, 0.5, 'sawtooth', 0.05, 1500, 0.2);
+      for (let i = 0; i < 4; i++) burst(x + J.rand(-90, 90), y + J.rand(-50, 20), { n: 20, color: ['#f97316', '#fde047', '#fff'], speed: 340, shape: 'star', size: 6, life: 1 });
+      J.addScore(6000, x, y - 30, { noCombo: true });
+    } else if (G.lv >= MAX_LV) {          // v4·v15: 200강 달성!
+      banner(MAX_LV + '강! ' + wpnName(G.lv) + ' 완성!','최강의 대장장이가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.6);
       J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.07); J.sfx.chord([1047, 1568, 2093], 0.08, 1.2, 'triangle', 0.05, 0.45);
       for (let i = 0; i < 6; i++) burst(x + J.rand(-80, 80), y + J.rand(-60, 30), { n: 24, color: ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#fff'], speed: 380, shape: 'star', size: 7, life: 1.1 });
       J.addScore(5000, x, y - 30, { noCombo: true });
@@ -1035,8 +1068,19 @@ function drawForgeScene(ctx, L, o) {
     return;
   }
   J.glow(L.ax, sy2, (30 + Math.min(lv, 25) * 4) * u, t.glow);
+  if (lv >= 150) {          // v15: 150강부터 무기 뒤 날개 (퍼덕퍼덕)
+    const wp = palWith({ B: t.B, L: t.L, o: t.o || t.L }), fl = 1 + Math.sin(J.t * 6) * 0.12, ws = 3.6 * u;
+    spr('wing' + tierOf(lv), WING, wp, L.ax + 14 * u, sy2 - 4 * u, ws, { ay: 0.7, sy: fl });
+    spr('wing' + tierOf(lv), WING, wp, L.ax - 14 * u, sy2 - 4 * u, ws, { ay: 0.7, sy: fl, flip: true });
+  }
+  if (lv >= 100) {          // v15: 100강부터 바깥쪽에 거꾸로 도는 큰 구슬 고리 (10강마다 1개씩)
+    const n2 = Math.floor((lv - 100) / 10) + 2;
+    for (let i = 0; i < n2; i++) { const a = -J.t * 1.1 + i * Math.PI * 2 / n2, ox = Math.cos(a) * 86 * u, oy = Math.sin(a) * 34 * u;
+      ctx.fillStyle = '#111'; ctx.fillRect(L.ax + ox - 6, sy2 + oy - 6, 12, 12);
+      ctx.fillStyle = t.o || t.L; ctx.fillRect(L.ax + ox - 4, sy2 + oy - 4, 8, 8); ctx.fillStyle = '#fff'; ctx.fillRect(L.ax + ox - 3, sy2 + oy - 3, 3, 3); }
+  }
   if (lv >= 50) {          // v4: 50강부터 검 둘레를 도는 빛 구슬 (10강마다 1개씩 늘어요)
-    const n = Math.floor(lv / 10) - 3;
+    const n = Math.min(7, Math.floor(lv / 10) - 3);
     for (let i = 0; i < n; i++) { const a = J.t * 1.6 + i * Math.PI * 2 / n, ox = Math.cos(a) * 62 * u, oy = Math.sin(a) * 22 * u;
       ctx.fillStyle = '#111'; ctx.fillRect(L.ax + ox - 5, sy2 + oy - 5, 10, 10);
       ctx.fillStyle = lv >= 100 ? `hsl(${(J.t * 120 + i * 60) % 360},90%,60%)` : (t.o || t.L); ctx.fillRect(L.ax + ox - 3, sy2 + oy - 3, 6, 6); }
@@ -1115,10 +1159,10 @@ function drawForge(ctx) {
     else tx(`${D.name} 성공 확률 ${gch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 30강`, W / 2, L.info, 16, gch >= 70 ? '#15803d' : gch >= 45 ? '#b45309' : '#dc2626');
     tx(`${gearTier(gear, glv).name}: ${gearEffect(gear)}`, W / 2, L.info + 22, 13, gear === 'armor' ? '#1d4ed8' : '#7c3aed');
   } else if (G.lv >= MAX_LV) {
-    tx(`👑 100강 최강 ${wpnWord()}이에요!`, W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
+    tx(`👑 ${MAX_LV}강 최강 ${wpnWord()}이에요!`, W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
     tx(isArcher() ? '이제 몬스터를 마음껏 쏴요' : '이제 몬스터를 마음껏 베어요', W / 2, L.info + 22, 13, '#475569');
   } else {
-    tx(`성공 확률 ${ch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 100강`, W / 2, L.info, 17, ch >= 70 ? '#15803d' : ch >= 45 ? '#b45309' : '#dc2626');
+    tx(`성공 확률 ${ch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 ${MAX_LV}강`, W / 2, L.info, 17, ch >= 70 ? '#15803d' : ch >= 45 ? '#b45309' : '#dc2626');
     tx(G.lv >= 10 && G.lv % 10 === 0 ? `🔒 안전 단계! 실패해도 +${G.lv} 그대로예요`
       : G.lv >= 3 ? `실패하면 -1강, 가끔은 ${sl ? '🔒 +' + sl : '처음(+0)'}으로!` : '실패하면 -1강이 돼요', W / 2, L.info + 22, 13, '#475569');
   }
@@ -1129,7 +1173,7 @@ function drawForge(ctx) {
   // 버튼
   const busy = !!a, cost = enhCost(G.lv);
   const top = isSw ? G.lv >= MAX_LV : glv >= GEARS[gear].max, ecost = isSw ? cost : gearCost(glv);
-  btn(W * 0.05, L.r1, W * 0.42, L.bh, top ? '👑 최강!' : isSw ? '🔨 강화하기' : `🔨 ${GEARS[gear].name} 강화`, '#fde68a', doEnhance, { sub: top ? (isSw ? '100강 달성' : '30강 달성') : `광물 ${ecost}개`, off: busy || G.minerals < ecost || top, size: 20 });
+  btn(W * 0.05, L.r1, W * 0.42, L.bh, top ? '👑 최강!' : isSw ? '🔨 강화하기' : `🔨 ${GEARS[gear].name} 강화`, '#fde68a', doEnhance, { sub: top ? (isSw ? MAX_LV + '강 달성' : '30강 달성') : `광물 ${ecost}개`, off: busy || G.minerals < ecost || top, size: 20 });
   btn(W * 0.5, L.r1, W * 0.22, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST, size: 16 });
   btn(W * 0.75, L.r1, W * 0.2, L.bh, '🏪 상점', '#fef08a', openShop, { sub: '뽑기권', off: busy, size: 15 });          // v14
   drawTicket('gold', W * 0.95 - 6, L.r1 + 6 + Math.sin(J.t * 4) * 2, 1.6, { noSym: true, rot: 0.3 });
@@ -2177,7 +2221,7 @@ function shResolve(a) {
       J.sfx.chord([523, 659, 784, 1047], 0.07, 0.45, 'square', 0.07); J.sfx.tone(1568, 0.35, 'triangle', 0.05, 0, 0.3);
       if (tierOf(G.lv) > oldT) banner(wpnName(G.lv) + ' 완성!', wpnWord() + ' 모양이 바뀌었어요', TIERS[tierOf(G.lv)].B);
     } else { G.minerals += 5;
-      res = { text: G.lv >= MAX_LV ? '벌써 100강! 광물 5개' : '꽝! 위로 광물 5개', col: '#64748b', draw: (cx, cy, s) => icon('gem', cx, cy, s * 1.6) };
+      res = { text: G.lv >= MAX_LV ? `벌써 ${MAX_LV}강! 광물 5개` : '꽝! 위로 광물 5개', col: '#64748b', draw: (cx, cy, s) => icon('gem', cx, cy, s * 1.6) };
       J.sfx.tone(300, 0.25, 'square', 0.05, 150); }
   } else {
     const r = Math.random(); big = true;
@@ -2263,7 +2307,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (궁수 화살은 적을 꿰뚫어요)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v14 업데이트: 상점에서 뽑기권 5가지를 사요! 0.01% 확률로 0강이 될 수도 있어요',
+  update_note: 'v15 업데이트: 200강까지 강화해요! 새 검·활 10가지, 150강부터 날개가 돋아요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {

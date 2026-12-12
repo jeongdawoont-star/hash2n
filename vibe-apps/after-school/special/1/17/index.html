@@ -23,6 +23,9 @@
   .r2C small{display:block;font-size:12px;color:#cbd5e1;margin-top:4px;line-height:1.35}
   .r2K{display:inline-block;margin-top:6px;font-size:11px;color:#94a3b8}
   @keyframes r2In{from{transform:scale(.4) translateY(40px);opacity:0}}
+  #r2Jet{position:absolute;right:14px;bottom:18px;z-index:6;width:78px;height:78px;border-radius:50%;border:3px solid #facc15;background:radial-gradient(#334155,#0f172a);color:#fde047;font:900 13px 'Malgun Gothic',sans-serif;display:none;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 5px 0 rgba(0,0,0,.5);touch-action:none}
+  #r2Jet b{font-size:30px;line-height:1}
+  #r2Jet.on{transform:translateY(4px) scale(.95);background:radial-gradient(#f97316,#7c2d12)}
   #r2Stats{margin:4px 0 6px;background:rgba(255,255,255,.06);border-radius:14px;padding:10px 16px;font-size:15px;line-height:1.7;text-align:left;min-width:230px}
   #r2Stats .g{display:block;text-align:center;font-size:40px;font-weight:900;line-height:1.1;margin-bottom:4px}
 </style>
@@ -45,16 +48,17 @@ const STAGES = [
   { kills: 200, name: '4단계 · 미친 밤', msg: '좀비가 미쳤어요!!', sky: ['#000000', '#450a0a'], mid: '#1c0a0a', near: '#0a0202', ground: ['#1a0b0b', '#050101'], moon: '#ef4444', types: ['walk', 'run', 'jump', 'tank'] },
 ];
 const ZT = {
-  walk: { hp: 1, spd: 55,  score: 10, sc: 1,    c: '#78716c', p: '#57534e', g: '#4ade80', G: '#15803d' },
-  run:  { hp: 1, spd: 105, score: 15, sc: 0.92, c: '#b91c1c', p: '#7f1d1d', g: '#86efac', G: '#16a34a' },
-  jump: { hp: 1, spd: 70,  score: 20, sc: 0.95, c: '#7c3aed', p: '#5b21b6', g: '#22c55e', G: '#166534' },
-  tank: { hp: 5, spd: 35,  score: 40, sc: 1.5,  c: '#475569', p: '#1e293b', g: '#16a34a', G: '#14532d' },
+  walk: { hp: 1, spd: 40,  score: 10, sc: 1,    c: '#78716c', p: '#57534e', g: '#4ade80', G: '#15803d' },
+  run:  { hp: 1, spd: 75, score: 15, sc: 0.92, c: '#b91c1c', p: '#7f1d1d', g: '#86efac', G: '#16a34a' },
+  jump: { hp: 1, spd: 52,  score: 20, sc: 0.95, c: '#7c3aed', p: '#5b21b6', g: '#22c55e', G: '#166534' },
+  tank: { hp: 5, spd: 26,  score: 40, sc: 1.5,  c: '#475569', p: '#1e293b', g: '#16a34a', G: '#14532d' },
 };
 const ITEMS = {
-  sword:  { name: '검', w: 45 },
-  bolt:   { name: '번개 신발', w: 20 },
-  shield: { name: '방패', w: 20 },
-  heart:  { name: '하트', w: 15 },
+  sword:  { name: '검', w: 40 },
+  jet:    { name: '제트팩', w: 14 },
+  bolt:   { name: '번개 신발', w: 17 },
+  shield: { name: '방패', w: 17 },
+  heart:  { name: '하트', w: 12 },
 };
 const UPGRADES = [
   { id: 'dmg',   icon: '💪', name: '힘 세지기', desc: '공격력이 1 올라요' },
@@ -82,6 +86,7 @@ const IT_MAP = {
   sword:  { m: ['......kk', '.....kwk', '....kwk.', '...kwk..', 'k.kwk...', '.kyk....', '.kyyk...', 'k..kk...'], p: { k: '#0f172a', w: '#e2e8f0', y: '#facc15' } },
   heart:  { m: ['.kk..kk.', 'krrkkrrk', 'krwrrrrk', 'krrrrrrk', '.krrrrk.', '..krrk..', '...kk...'], p: { k: '#450a0a', r: '#ef4444', w: '#fecaca' } },
   shield: { m: ['kkkkkkkk', 'kbbwbbbk', 'kbwbbbbk', 'kbbbbbbk', '.kbbbbk.', '.kbbbbk.', '..kbbk..', '...kk...'], p: { k: '#0c4a6e', b: '#38bdf8', w: '#e0f2fe' } },
+  jet:    { m: ['..kkkk..', '.kwrrwk.', 'kgrrrrgk', 'kgrssrgk', 'kgrssrgk', 'kgrrrrgk', '.kkkkkk.', '.kok.kok', '..o...o.'], p: { k: '#1f2937', w: '#fecaca', r: '#dc2626', g: '#94a3b8', s: '#facc15', o: '#fb923c' } },
   bolt:   { m: ['....kkk.', '...kyyk.', '..kyyk..', '.kyyyykk', '.kkkyyyk', '...kyyk.', '..kyk...', '..kk....'], p: { k: '#422006', y: '#fde047' } },
 };
 function bake(map, pal, solid) {
@@ -117,7 +122,7 @@ const MID = [], NEAR = [], BATS = [], FOG = [];
 })();
 
 /* ---------- 상태 ---------- */
-let P, foes, shots, eshots, items, kills, stage, spawnT, fireT, scroll, boss, bossDone, card, banner, playT, swordT, shieldT, boltT, upg, st, dangerT, demo, fx2;
+let jetHold = false, P, foes, shots, eshots, items, kills, stage, spawnT, fireT, scroll, boss, bossDone, card, banner, playT, swordT, shieldT, boltT, superT, upg, st, dangerT, demo, fx2;
 let SAVE = JSON.parse(localStorage.getItem('run2_save') || '{"bestStage":1,"bossWins":0,"bestKills":0}');
 const GT = () => J.H * 0.46;                       // 길(땅) 시작 높이
 const MIDY = () => (GT() + J.H) / 2 + 10;
@@ -127,10 +132,12 @@ J.start({
   desc: '좀비가 가득한 깜깜한 밤, 노란 옷 소년이 달려요! 좀비 왕을 물리쳐요.',
   lives: 3, stars: [2500, 6500, 11000],
   sound: { sfx: 'heavy', bgm: 'tense' },
-  howto: ['⬆⬇⬅➡ 방향키나 화면을 끌어서 움직여요', '공격은 자동! 🗡️ 검을 먹으면 검이 날아가요', '좀비 왕을 물리치면 이겨요 (목숨 3개)'],
+  howto: ['⬆⬇⬅➡ 방향키나 화면을 끌어서 움직여요', '스페이스나 🚀 버튼을 누르면 제트팩으로 날아요', '공격은 자동! 제트팩 아이템을 먹으면 하늘 꼭대기로!', '좀비 왕을 물리치면 이겨요 (목숨 3개)'],
+  update_note: 'v2 업데이트: 처음부터 제트팩 · 제트팩 아이템 · 좀비가 더 느려졌어요',
   theme: { bg1: '#000000', bg2: '#0f172a', accent: '#facc15' },
   init() {
-    P = { x: 80, y: J.H ? MIDY() : 500, r: 13, anim: 0, throwT: 0, face: 1 };
+    P = { x: 80, y: J.H ? MIDY() : 500, r: 13, anim: 0, throwT: 0, face: 1, h: 0, vh: 0, fuel: 100, jetSfx: 0 };
+    superT = 0;
     foes = []; shots = []; eshots = []; items = [];
     kills = 0; stage = 0; spawnT = 1.2; fireT = 0.3; scroll = 0; boss = null; bossDone = false;
     card = null; banner = null; playT = 0; swordT = 0; shieldT = 0; boltT = 0; dangerT = 0;
@@ -155,13 +162,45 @@ J.start({
     P.x = J.clamp(P.x, 24, J.W * 0.62); P.y = J.clamp(P.y, GT() + 46, J.H - 14);
     P.anim += dt * (boltT > 0 ? 16 : 11);
     P.throwT = Math.max(0, P.throwT - dt);
+    // ── 제트팩 (v2: 처음부터 메고 있어요)
+    superT = Math.max(0, superT - dt);
+    const jetOn = (J.key(' ') || J.key('Shift') || jetHold) && P.fuel > 0;
+    jetBtn.classList.toggle('on', !!jetHold);
+    if (superT > 0) {
+      const top = P.y - GT() * 0.32;                   // 하늘 꼭대기
+      P.h = J.lerp(P.h, top, dt * 4); P.vh = 0; P.fuel = 100;
+      if (Math.random() < 0.9) jetFlame(1.6);
+      P.jetSfx -= dt; if (P.jetSfx <= 0) { P.jetSfx = 0.12; J.sfx.tone(90 + Math.random() * 40, 0.12, 'sawtooth', 0.025, 60); }
+    } else {
+      if (jetOn) {
+        P.vh = Math.min(P.vh + 900 * dt, 260); P.fuel = Math.max(0, P.fuel - 30 * dt); jetFlame(1);
+        P.jetSfx -= dt; if (P.jetSfx <= 0) { P.jetSfx = 0.1; J.sfx.tone(140 + Math.random() * 50, 0.1, 'sawtooth', 0.02, 80); }
+      } else P.vh -= 700 * dt;
+      P.h += P.vh * dt;
+      const maxH = 130;
+      if (P.h > maxH) { P.h = maxH; P.vh = Math.min(P.vh, 0); }
+      if (P.h <= 0) {
+        if (P.vh < -300) { J.smoke(P.x, P.y); J.shake(0.12); J.sfx.tone(110, 0.08, 'square', 0.04); }
+        P.h = 0; P.vh = 0; if (!jetOn) P.fuel = Math.min(100, P.fuel + 22 * dt);
+      }
+      if (P.fuel <= 0 && (J.pressed(' ') || (jetHold && Math.random() < dt))) J.pop(P.x, P.y - 90 - P.h, '연료가 없어요!', { size: 16, color: '#fca5a5', life: 0.8 });
+    }
     if (boltT > 0 && Math.random() < 0.6) J.burst(P.x - 10, P.y - 10, { n: 1, color: ['#fde047', '#facc15'], speed: 40, gravity: 0, life: 0.3, size: 4 });
 
     // ── 자동 공격 (돌멩이 / 검)
     fireT -= dt;
     if (fireT <= 0) {
-      const cy = P.y - 9 * S;
-      if (swordT > 0) {
+      const cy = P.y - 9 * S - P.h;
+      if (superT > 0) {
+        fireT = 0.16 / (1 + upg.rate * 0.25);
+        let tg = null, bd = 1e9;
+        for (const f of foes) { const d = J.dist({ x: P.x, y: cy }, { x: f.x, y: zcy(f) }); if (f.x > P.x && d < bd) { bd = d; tg = f; } }
+        const hasB = boss && !boss.dead;
+        const tx = tg ? tg.x : hasB ? boss.x : P.x + 300, ty = tg ? zcy(tg) : hasB ? boss.y - 70 : MIDY();
+        const an = Math.atan2(ty - cy, tx - P.x);
+        shots.push({ x: P.x + 14, y: cy, vx: Math.cos(an) * 620, vy: Math.sin(an) * 620, r: 11, dmg: 2 + upg.dmg, pierce: 2, sword: swordT > 0, rocket: swordT <= 0, rot: 0, hit: [] });
+        J.sfx.tone(700, 0.06, 'square', 0.03, 300);
+      } else if (swordT > 0) {
         fireT = 0.24 / (1 + upg.rate * 0.25);
         for (const d of [-0.1, 0.1]) shots.push({ x: P.x + 18, y: cy, vx: Math.cos(d) * 600, vy: Math.sin(d) * 600, r: 13, dmg: 2 + upg.dmg, pierce: 3, sword: true, rot: 0, hit: [] });
         J.sfx.tone(520, 0.08, 'sawtooth', 0.05, 900);
@@ -183,12 +222,12 @@ J.start({
     if (stage === 3 && kills >= BOSS_AT && !boss && !bossDone) spawnBoss();
 
     // ── 좀비 움직임
-    const mul = [1, 1.1, 1.4, 1.65][stage] * (1 + Math.min(playT, 200) * 0.002) * DIFF;
+    const mul = [1, 1.08, 1.3, 1.5][stage] * (1 + Math.min(playT, 200) * 0.0015) * DIFF;
     const crazy = stage >= 3;
     for (const f of foes) {
       f.ph += dt; f.hitT -= dt;
       let v = f.spd * mul;
-      if (crazy) { f.dashT -= dt; if (f.dashT < -1.5 && Math.random() < dt * 0.6) f.dashT = 0.45; if (f.dashT > 0) v *= 2.6; f.y += Math.sign(P.y - f.y) * 30 * dt; }
+      if (crazy) { f.dashT -= dt; if (f.dashT < -1.5 && Math.random() < dt * 0.6) f.dashT = 0.45; if (f.dashT > 0) v *= 2.1; f.y += Math.sign(P.y - f.y) * 30 * dt; }
       f.x -= v * dt;
       if (f.type === 'jump') { f.y += Math.cos(f.ph * 2.2) * 90 * dt; f.hop = Math.abs(Math.sin(f.ph * 5)) * 22; }
       else f.hop = f.type === 'run' ? Math.abs(Math.sin(f.ph * 12)) * 4 : 0;
@@ -203,7 +242,7 @@ J.start({
     for (const s of eshots) { s.x += s.vx * dt; s.y += s.vy * dt; }
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i];
-      if (s.x > J.W + 30 || s.y < GT() - 60 || s.y > J.H + 30) { shots.splice(i, 1); continue; }
+      if (s.x > J.W + 30 || s.x < -30 || s.y < -60 || s.y > J.H + 30) { shots.splice(i, 1); continue; }
       for (let j = foes.length - 1; j >= 0 && s.pierce > 0; j--) {
         const f = foes[j];
         if (s.hit.includes(f) || J.dist(s, { x: f.x, y: zcy(f) }) > s.r + zr(f)) continue;
@@ -223,11 +262,12 @@ J.start({
     }
 
     // ── 나와 부딪힘
-    const me = { x: P.x, y: P.y - 8 * S, r: P.r };
+    const me = { x: P.x, y: P.y - 8 * S - P.h, r: P.r };
     for (let i = foes.length - 1; i >= 0; i--) {
       const f = foes[i];
       if (f.x < -60) { foes.splice(i, 1); J.breakCombo(); continue; }
       if (J.dist(me, { x: f.x, y: zcy(f) }) < me.r + zr(f) * 0.8) {
+        if (superT > 0) continue;
         if (shieldT > 0) { f.hp = 0; killFoe(i); J.sfx.tone(300, 0.1, 'square', 0.06, 900); }
         else hurtMe('좀비에게 잡혔어요!');
       }
@@ -242,7 +282,7 @@ J.start({
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]; it.t += dt; it.x -= 60 * dt;
       if (it.x < -30) { items.splice(i, 1); continue; }
-      if (J.dist(me, { x: it.x, y: it.y - 14 }) < me.r + 22) { items.splice(i, 1); takeItem(it); }
+      if (J.dist(me, { x: it.x, y: it.y - 14 }) < me.r + 22 || (superT > 0 && Math.abs(it.x - P.x) < 30)) { items.splice(i, 1); takeItem(it); }
     }
 
     // ── 위험 경고 (목숨 1개)
@@ -269,6 +309,11 @@ const statBox = document.createElement('div'); statBox.id = 'r2Stats';
 document.getElementById('jEnd').insertBefore(statBox, document.getElementById('jRetry'));
 const cardEl = document.createElement('div'); cardEl.id = 'r2Card'; cardEl.className = 'hide';
 document.getElementById('jWrap').appendChild(cardEl);
+const jetBtn = document.createElement('button'); jetBtn.id = 'r2Jet'; jetBtn.innerHTML = '<b>🚀</b>날기';
+document.getElementById('jWrap').appendChild(jetBtn);
+jetBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); jetHold = true; });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jetBtn.addEventListener(ev, () => { jetHold = false; });
+setInterval(() => { jetBtn.style.display = J.state === 'play' ? 'flex' : 'none'; if (J.state !== 'play') jetHold = false; }, 200);
 
 /* ---------- 게임 규칙 함수 ---------- */
 function zr(f) { return 5.5 * S * f.sc; }
@@ -297,17 +342,23 @@ function takeItem(it) {
   const x = P.x, y = P.y - 60;
   J.sparkle(x, y + 20, '#fde047'); J.sfx.power(); J.punch(1.05);
   if (it.kind === 'sword') { swordT = 8 + upg.sword * 4; J.flash('gold', 0.7); J.pop(x, y, '🗡️ 검 발사!', { size: 26, color: '#fde047' }); }
+  if (it.kind === 'jet') {
+    superT = 5; P.fuel = 100; J.flash('gold', 0.9); J.shake(0.35); J.punch(1.1);
+    J.sfx.chord([523, 659, 784, 1047], 0.08, 0.25); J.sfx.tone(200, 0.6, 'sawtooth', 0.06, 1200);
+    J.burst(P.x, P.y - 10, { n: 30, color: ['#fb923c', '#facc15', '#fff', '#ef4444'], speed: 260 });
+    J.pop(x, y, '🚀 하늘 꼭대기로 슝!', { size: 26, color: '#fb923c' });
+  }
   if (it.kind === 'bolt') { boltT = 6; J.pop(x, y, '⚡ 번개 신발!', { size: 24, color: '#fde047' }); }
   if (it.kind === 'shield') { shieldT = 6; J.pop(x, y, '🛡️ 방패!', { size: 24, color: '#38bdf8' }); }
   if (it.kind === 'heart') { J.heal(1); J.pop(x, y, '❤️ 목숨 +1', { size: 24, color: '#f87171' }); }
 }
 function hurtMe(msg) {
-  if (J.invuln > 0 || fx2.deathT >= 0) return;
+  if (J.invuln > 0 || fx2.deathT >= 0 || superT > 0) return;
   if (J.hurt(msg)) {
     J.burst(P.x, P.y - 30, { n: 24, color: ['#f87171', '#facc15'], speed: 200 });
     if (J.lives <= 0) { finishGame(false); return; }
     // 기획서: 닿으면 처음 자리로!
-    P.x = 80; P.y = MIDY();
+    P.x = 80; P.y = MIDY(); P.h = 0; P.vh = 0;
     for (const f of foes) if (f.x < 260) f.x += 200;
     eshots.length = 0;
     J.pop(P.x + 40, P.y - 80, '처음 자리로!', { size: 22, color: '#fca5a5' });
@@ -352,7 +403,7 @@ function updateBoss(dt) {
   } else if (b.phase === 'dash') {
     b.x -= 780 * dt;
     if (Math.random() < 0.5) J.smoke(b.x + 40, b.y - 10);
-    if (J.dist({ x: P.x, y: P.y - 8 * S }, { x: b.x, y: b.y - 70 }) < 70) { if (shieldT <= 0) hurtMe('좀비 왕에게 부딪혔어요!'); }
+    if (J.dist({ x: P.x, y: P.y - 8 * S - P.h }, { x: b.x, y: b.y - 70 }) < 70) { if (shieldT <= 0) hurtMe('좀비 왕에게 부딪혔어요!'); }
     if (b.x < 40) { b.phase = 'back'; b.pt = 0; J.shake(0.4); }
   } else if (b.phase === 'back') {
     b.x += 380 * dt; if (b.x >= homeX) { b.phase = 'idle'; b.pt = 0; }
@@ -362,7 +413,7 @@ function updateBoss(dt) {
     J.sfx.tone(90, 0.5, 'square', 0.08, 200); J.pop(b.x - 40, b.y - 170, '부하들아!', { color: '#a3e635', size: 22 });
     b.phase = 'idle'; b.pt = 0;
   }
-  if (b.phase !== 'dash' && J.dist({ x: P.x, y: P.y - 8 * S }, { x: b.x, y: b.y - 70 }) < 60 && shieldT <= 0) hurtMe('좀비 왕에게 부딪혔어요!');
+  if (b.phase !== 'dash' && J.dist({ x: P.x, y: P.y - 8 * S - P.h }, { x: b.x, y: b.y - 70 }) < 60 && shieldT <= 0) hurtMe('좀비 왕에게 부딪혔어요!');
 }
 function killBoss() {
   boss.dead = true; bossDone = true; st.boss = true;
@@ -476,7 +527,7 @@ function drawWorld(ctx) {
   // 아이템
   for (const it of items) {
     const by = it.y - 14 - Math.abs(Math.sin(it.t * 4)) * 10;
-    J.glow(it.x, by - 10, 34, it.kind === 'shield' ? 'rgba(56,189,248,.55)' : it.kind === 'heart' ? 'rgba(248,113,113,.55)' : 'rgba(250,204,21,.6)');
+    J.glow(it.x, by - 10, 34, it.kind === 'shield' ? 'rgba(56,189,248,.55)' : it.kind === 'heart' ? 'rgba(248,113,113,.55)' : it.kind === 'jet' ? 'rgba(251,146,60,.6)' : 'rgba(250,204,21,.6)');
     dspr(J.ctx, SPR.it[it.kind], it.x, by + 14, 0.9 + Math.sin(it.t * 6) * 0.06, { shadow: false });
   }
   // 깊이 순서대로 (위 → 아래)
@@ -489,6 +540,12 @@ function drawWorld(ctx) {
   // 총알
   for (const s of shots) {
     if (s.sword) { J.glow(s.x, s.y, 26, 'rgba(250,204,21,.55)'); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.drawImage(SPR.it.sword, -13, -13, 26, 26); ctx.restore(); }
+    else if (s.rocket) {
+      J.glow(s.x, s.y, 20, 'rgba(251,146,60,.6)'); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.moveTo(-14, -4); ctx.lineTo(-24 - Math.random() * 8, 0); ctx.lineTo(-14, 4); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-14, -4, 18, 8); ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(11, 0); ctx.lineTo(4, 4); ctx.fill(); ctx.fillRect(-14, -7, 5, 14);
+      ctx.restore();
+    }
     else { J.glow(s.x, s.y, 14, 'rgba(250,204,21,.6)'); ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(s.x - 1, s.y - 2, 2, 2); }
   }
   for (const s of eshots) { J.glow(s.x, s.y, 20, 'rgba(132,204,22,.6)'); ctx.fillStyle = '#84cc16'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); ctx.fillStyle = '#d9f99d'; ctx.beginPath(); ctx.arc(s.x - 3, s.y - 3, 3, 0, 7); ctx.fill(); }
@@ -506,14 +563,41 @@ function drawBoy(ctx) {
   const blink = J.invuln > 0 && Math.floor(J.t * 16) % 2;
   const sy = 1 + Math.sin(J.t * 6) * 0.025;
   // 해금: 황금 망토
-  if (SAVE.bossWins > 0) { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(P.x - 6, P.y - 38); ctx.quadraticCurveTo(P.x - 30 - Math.sin(J.t * 10) * 6, P.y - 24, P.x - 22, P.y - 8); ctx.lineTo(P.x - 4, P.y - 20); ctx.fill(); }
-  if (swordT > 0) J.glow(P.x, P.y - 26, 46, 'rgba(250,204,21,.45)');
-  dspr(ctx, (P.throwT > 0 ? SPR.boyT : SPR.boy)[f], P.x, P.y, 1, { alpha: blink ? 0.35 : 1, sy, lift: Math.abs(Math.sin(P.anim * Math.PI / 2)) * 3 });
-  if (swordT > 0) { ctx.save(); ctx.translate(P.x + 14, P.y - 30); ctx.rotate(-0.6 + Math.sin(J.t * 12) * 0.2); ctx.drawImage(SPR.it.sword, -12, -12, 24, 24); ctx.restore(); }
-  if (shieldT > 0) {
-    ctx.strokeStyle = `rgba(56,189,248,${0.6 + 0.3 * Math.sin(J.t * 10)})`; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(P.x, P.y - 26, 36, 0, 7); ctx.stroke(); J.glow(P.x, P.y - 26, 40, 'rgba(56,189,248,.25)');
+  const H = P.h || 0, py = P.y - H, flying = H > 2;
+  if (flying) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(P.x, P.y, 18 * Math.max(0.4, 1 - H / 300), 4, 0, 0, 7); ctx.fill(); }
+  if (SAVE.bossWins > 0) { ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(P.x - 6, py - 38); ctx.quadraticCurveTo(P.x - 30 - Math.sin(J.t * 10) * 6, py - 24, P.x - 22, py - 8); ctx.lineTo(P.x - 4, py - 20); ctx.fill(); }
+  drawJetpack(ctx, P.x - 17, py - 34, flying);
+  if (superT > 0) J.glow(P.x, py - 26, 60, 'rgba(251,146,60,.45)');
+  if (swordT > 0) J.glow(P.x, py - 26, 46, 'rgba(250,204,21,.45)');
+  dspr(ctx, (P.throwT > 0 ? SPR.boyT : SPR.boy)[flying ? 1 : f], P.x, P.y, 1, { alpha: blink ? 0.35 : 1, sy, lift: H + (flying ? Math.sin(J.t * 9) * 2 : Math.abs(Math.sin(P.anim * Math.PI / 2)) * 3), shadow: !flying });
+  if (swordT > 0) { ctx.save(); ctx.translate(P.x + 14, py - 30); ctx.rotate(-0.6 + Math.sin(J.t * 12) * 0.2); ctx.drawImage(SPR.it.sword, -12, -12, 24, 24); ctx.restore(); }
+  if (shieldT > 0 || superT > 0) {
+    const sc = superT > 0 ? '251,146,60' : '56,189,248';
+    ctx.strokeStyle = `rgba(${sc},${0.6 + 0.3 * Math.sin(J.t * 10)})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(P.x, py - 26, 36, 0, 7); ctx.stroke(); J.glow(P.x, py - 26, 40, `rgba(${sc},.25)`);
   }
+}
+function drawJetpack(ctx, x, y, on) {
+  // 등에 멘 제트팩 (벡터): 빨간 통 2개 + 노즐 + 불꽃
+  ctx.save(); ctx.translate(x, y);
+  for (const dx of [0, 9]) {
+    ctx.fillStyle = '#111827'; ctx.fillRect(dx - 1, -1, 10, 24);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(dx, 0, 8, 22);
+    ctx.fillStyle = '#fca5a5'; ctx.fillRect(dx + 1, 2, 2, 14);
+    ctx.fillStyle = '#94a3b8'; ctx.fillRect(dx + 1, 22, 6, 5);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(dx, 8, 8, 3);
+    if (on) {
+      const fl = 14 + Math.random() * 12 + (superT > 0 ? 14 : 0);
+      J.glow(dx + 4, 30 + fl / 2, 16, 'rgba(251,146,60,.6)');
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.moveTo(dx, 27); ctx.lineTo(dx + 4, 27 + fl); ctx.lineTo(dx + 8, 27); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(dx + 2, 27); ctx.lineTo(dx + 4, 27 + fl * 0.55); ctx.lineTo(dx + 6, 27); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function jetFlame(k) {
+  J.burst(P.x - 13, P.y - P.h - 2, { n: 1, color: ['#f97316', '#facc15', '#ef4444'], speed: 60 * k, gravity: 300, life: 0.35, size: 4 });
+  if (Math.random() < 0.25) J.smoke(P.x - 13, P.y - P.h + 4);
 }
 function drawZombie(ctx, f) {
   const fr = Math.floor(f.ph * (f.type === 'run' ? 9 : 5)) % 2;
@@ -581,7 +665,13 @@ function drawHudExtra(ctx) {
   }
   // 파워업 남은 시간
   let y = J.H - 26;
-  for (const [k, t, max, col] of [['sword', swordT, 8 + upg.sword * 4, '#facc15'], ['shield', shieldT, 6, '#38bdf8'], ['bolt', boltT, 6, '#fde047']]) {
+  if (superT <= 0) {
+    J.roundRect(12, y - 12, 24, 24, 6, 'rgba(15,23,42,.72)'); ctx.drawImage(SPR.it.jet, 14, y - 10, 20, 20);
+    J.roundRect(42, y - 5, 90, 10, 5, 'rgba(0,0,0,.6)'); J.roundRect(42, y - 5, 90 * P.fuel / 100, 10, 5, P.fuel < 25 ? '#ef4444' : '#fb923c');
+    J.text('연료', 152, y, { size: 12, color: '#fed7aa' });
+    y -= 30;
+  }
+  for (const [k, t, max, col] of [['jet', superT, 5, '#fb923c'], ['sword', swordT, 8 + upg.sword * 4, '#facc15'], ['shield', shieldT, 6, '#38bdf8'], ['bolt', boltT, 6, '#fde047']]) {
     if (t <= 0) continue;
     ctx.drawImage(SPR.it[k], 12, y - 12, 24, 24);
     J.roundRect(42, y - 5, 90, 10, 5, 'rgba(0,0,0,.6)'); J.roundRect(42, y - 5, 90 * Math.min(1, t / max), 10, 5, col);
@@ -616,7 +706,8 @@ function drawTutorial(ctx) {
   } else {
     J.text('공격은 자동이에요!', cx, cy - 30, { size: 20, color: '#fde047' });
     J.text('🗡️ 검을 먹으면 검이 날아가요', cx, cy + 4, { size: 17 });
-    J.text('좀비에게 닿으면 처음 자리로!', cx, cy + 34, { size: 15, color: '#fca5a5' });
+    J.text('🚀 스페이스·버튼을 누르면 날아요', cx, cy + 34, { size: 15, color: '#fed7aa' });
+    J.text('좀비에게 닿으면 처음 자리로!', cx, cy + 58, { size: 15, color: '#fca5a5' });
   }
   ctx.restore();
 }
