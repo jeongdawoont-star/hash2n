@@ -43,7 +43,11 @@
    분위기: 으스스·모험 · 밤하늘색 배경 · 빨간색
    소리: 묵직한 액션 효과음 + 웅장한 모험 음악 + 햄버거 먹으면 "졸리비!"
    ========================================================================= */
-const GOAL = 100;          // 햄버거 100개 먹으면 성공
+const GOAL = 100;          // 햄버거 100개 먹으면 1부 성공 → 2부로
+const GOAL2 = 1000;        // v6: 2부는 햄버거 1000개를 먹어야 이겨요
+const PBOSS_AT = [250, 500, 750];   // v6: 2부에서 피자 대마왕이 나오는 햄버거 수
+const PBOSS_HP = 24;
+const goalNow = () => (S && S.stage >= 5 ? GOAL2 : GOAL);
 const VEG_LIMIT = 10;      // 채소 10개 먹으면 끝
 const DIFF = 1.3;          // 어려움
 const TH = [0, 30, 60, 90]; // 다음 단계로 가는 햄버거 수 (30개 → 채소가 많아져요)
@@ -56,6 +60,8 @@ const STAGES = [null,
     far: '#2a0c26', mid: '#300a1c', ground: '#16050c', edge: '#f97316', mix: { pizza: 0.22, veg: 0.38, king: 0.2, slice: 0.2 } },
   { name: '보스 · 버거킹 대왕의 성', sub: '햄버거를 먹으면 꿀 광선이 나가요!', sky: ['#10030a', '#4a0614'], moon: '#f87171', glow: 'rgba(248,113,113,.4)',
     far: '#26050f', mid: '#2e0712', ground: '#120206', edge: '#dc2626', mix: { veg: 1 } },
+  { name: '2부 · 황금 햄버거 도시', sub: '햄버거 1000개를 먹어요! 핫도그 미사일 조심!', sky: ['#0b0620', '#3b1d5e'], moon: '#fde047', glow: 'rgba(253,224,71,.4)',
+    far: '#1d1240', mid: '#22164a', ground: '#0d0820', edge: '#facc15', mix: { pizza: 0.34, veg: 0.24, king: 0.14, hotdog: 0.28 } },
 ];
 const UPGRADES = [
   { ic: '🪽', name: '날개 힘', d: '톡 누르면 더 힘차게 날아요', f: () => { S.flapMul *= 1.12; } },
@@ -77,11 +83,11 @@ const curSpeed = () => Math.min(190 + S.stage * 22 + S.time * 1.1, 360) * DIFF *
 J.start({
   id: 'jollibee-burgerking', title: '졸리비 버거킹',
   desc: '밤이 되자 버거킹 대왕이 햄버거를 다 가져가려 해요!<br>요리사 독수리 졸리비가 먼저 100개를 먹어요!',
-  author: '07번 이루안', lives: 1, stars: [600, 1400, 2400],
+  author: '07번 이루안', lives: 2, stars: [600, 1400, 2400],   // v6: 두 번 맞아야 끝나요
   sound: { sfx: 'heavy', bgm: 'epic' },
   joystick: false,
-  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피하고, 🥦 채소 10개 먹으면 끝!', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!'],
-  update_note: 'v5 업데이트: 보스를 물리치면 황금 햄버거 10개를 받아요!',
+  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피해요. 두 번 맞으면 끝!', '🥦 채소 10개 먹어도 끝나요', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 대왕 아이스크림이 나와요! 피자를 쏴서 물리쳐요', '🍜 짜장면·라면을 먹으면 잠깐 무적이에요!', '🏆 보스를 물리치면 황금 햄버거 10개를 받아요!', '🌆 100개를 먹으면 2부! 1000개를 먹으면 진짜 승리예요'],
+  update_note: 'v6 업데이트: 피자는 두 번 맞아야 끝나요! 100개 뒤 2부(1000개)와 피자 대마왕·핫도그 미사일이 나와요!',
   theme: { bg1: '#070b2a', bg2: '#25205e', accent: '#ef4444' },
   init() {
     S = {
@@ -94,6 +100,7 @@ J.start({
       ice: null, iceDone: false,                                                   // v3: 대왕 아이스크림 보스
       invinc: 0, noodleFirst: true,                                                // v4: 짜장면·라면 무적
       rewards: [], winWait: 0,                                                     // v5: 보스 보상 황금 햄버거 10개
+      pboss: null, pbossIdx: 0, part2: false,                                      // v6: 2부 · 피자 대마왕
       bee: { x: J.W * 0.24, y: J.H * 0.48, vy: 0, r: 20, tilt: 0, chomp: 0, flapT: 0, hurtT: 0 },
       mids: Array.from({ length: 9 }, (_, i) => ({ x: i * 150 + J.rand(-20, 20), k: Math.random(), w: J.rand(55, 90), h: J.rand(50, 110) })),
       fogs: Array.from({ length: 4 }, () => ({ x: J.rand(0, J.W), y: J.rand(J.H * 0.45, J.H * 0.8), w: J.rand(120, 220) })),
@@ -122,12 +129,12 @@ J.start({
 
     // 시간이 갈수록 빨라져요
     S.speedT += dt;
-    if (S.speedT > 20 && S.stage < 4) { S.speedT = 0; J.pop(J.W / 2, J.H * 0.3, '점점 빨라져요!', { size: 26, color: '#fca5a5', life: 1.2 }); J.sfx.tone(330, 0.25, 'sawtooth', 0.06, 660); }
+    if (S.speedT > 20 && S.stage !== 4) { S.speedT = 0; J.pop(J.W / 2, J.H * 0.3, '점점 빨라져요!', { size: 26, color: '#fca5a5', life: 1.2 }); J.sfx.tone(330, 0.25, 'sawtooth', 0.06, 660); }
 
     // 만들기 (처음 3.5초는 햄버거만 나와요)
     if (!S.ice && !S.winWait) S.burgerT -= dt;                     // 대왕 아이스크림과 싸울 때는 아무것도 안 나와요
-    if (S.burgerT <= 0) { S.burgerT = J.rand(1.25, 1.85) * (S.stage === 4 ? 0.8 : 1); spawnBurgers(); }
-    if (S.time > 3.5 && !S.ice && !S.winWait) {
+    if (S.burgerT <= 0) { S.burgerT = J.rand(1.25, 1.85) * (S.stage === 4 ? 0.8 : S.stage === 5 ? 0.62 : 1); spawnBurgers(); }
+    if (S.time > 3.5 && !S.ice && !S.winWait && !S.pboss) {      // v6: 피자 대마왕과 싸울 때는 적이 안 나와요
       S.enemyT -= dt;
       if (S.enemyT <= 0) {
         S.enemyT = Math.max(0.42, 1.5 - S.stageT * 0.01 - S.stage * 0.12) / DIFF * J.rand(0.75, 1.25);
@@ -143,9 +150,10 @@ J.start({
     updEnts(dt);
     if (S.ice) updIceBoss(dt);
     if (S.boss) updBoss(dt);
+    if (S.pboss) updPBoss(dt);
     updBeams(dt);
     updRewards(dt);
-    if (S.winWait > 0 && (S.winWait -= dt) <= 0) winGame();   // v5: 혹시 못 먹어도 승리
+    if (S.winWait > 0 && (S.winWait -= dt) <= 0) { S.rewards = []; goPart2(); }   // v6: 혹시 못 먹어도 2부로
     if (J.state !== 'play') return;
     for (let i = S.warns.length - 1; i >= 0; i--) if ((S.warns[i].t -= dt) <= 0) S.warns.splice(i, 1);
 
@@ -160,6 +168,7 @@ J.start({
     for (const e of S.ents) drawEnt(ctx, e);
     if (S.ice) drawIceBoss(ctx, S.ice);
     if (S.boss) drawBoss(ctx, S.boss);
+    if (S.pboss) drawPBoss(ctx, S.pboss);
     for (const b of S.beams) drawBeam(ctx, b);
     for (const r of S.rewards) drawReward(ctx, r);
     for (const s of S.shots) drawPizzaShot(ctx, s);
@@ -216,6 +225,7 @@ function edgeHit(b, side) {
   b.hurtT = 0.5;
   J.hurt(top ? '하늘 끝 번개 구름에 닿았어요!' : '뾰족한 땅에 닿았어요!');
   if (J.state === 'play') J.pop(b.x, b.y + (top ? 40 : -40), '아야!', { color: '#f87171', size: 28 });
+  hurtAfter();
 }
 
 /* ---------------------------------------------------------- v2: 🍦 아이스크림 → 피자 쏘기 */
@@ -257,8 +267,8 @@ function updPizzaGun(dt) {
       S.shots.splice(i, 1); hitIceBoss(s.x, s.y);
       continue;
     }
-    const b = S.boss;
-    if (b && !b.dying && Math.hypot(b.x - s.x, b.y - s.y) < 62) {     // 대왕은 햄버거로만 줄어요 (피자는 따끔!)
+    const b = S.boss || S.pboss;
+    if (b && !b.dying && b.mode !== 'enter' && Math.hypot(b.x - s.x, b.y - s.y) < 62) {     // 대왕은 햄버거로만 줄어요 (피자는 따끔!)
       S.shots.splice(i, 1); b.hitT = 0.08;
       J.burst(s.x, s.y, { n: 8, color: ['#facc15', '#dc2626', '#fff'], speed: 160 }); J.sfx.tone(300, 0.05, 'square', 0.04);
       J.addScore(2, s.x, s.y - 10, { noCombo: true });
@@ -282,7 +292,7 @@ function updPizzaGun(dt) {
 /* ---------------------------------------------------------- 만들기 */
 function pickMix(m) { let r = Math.random(), a = 0; for (const k in m) { a += m[k]; if (r < a) return k; } return Object.keys(m)[0]; }
 function spawnBurgers() {
-  const n = J.randi(3, 5), y0 = J.rand(130, gy() - 60), arc = Math.random() < 0.5, sp = curSpeed();
+  const n = S.stage === 5 ? J.randi(6, 9) : J.randi(3, 5), y0 = J.rand(130, gy() - 60), arc = Math.random() < 0.5, sp = curSpeed();
   for (let i = 0; i < n; i++)
     S.ents.push({ type: 'burger', x: J.W + 30 + i * 46, y: J.clamp(y0 - (arc ? Math.sin((i / (n - 1)) * Math.PI) * 55 : 0), 110, gy() - 30), r: 16, vx: -sp, vy: 0, ph: i, age: 0 });
 }
@@ -292,6 +302,13 @@ function spawnEnemy(kind) {
   else if (kind === 'veg') S.ents.push({ type: 'veg', sub: J.pick(['broc', 'carrot', 'tomato']), x: J.W + 40, y0: y, y, r: 17, vx: -sp * 0.95, vy: 0, ph: Math.random() * 6, amp: J.rand(30, 70), age: 0, rot: 0, vr: 0 });
   else if (kind === 'king') S.ents.push({ type: 'king', x: J.W + 50, y, r: 22, vx: -sp * 0.72, vy: 0, age: 0 });
   else if (kind === 'slice') { S.warns.push({ y, t: 0.8 }); S.ents.push({ type: 'slice', x: J.W + 60, y, r: 15, vx: -sp * 2.2, vy: 0, delay: 0.8, age: 0 }); J.sfx.tone(880, 0.1, 'square', 0.04); }
+  else if (kind === 'hotdog') spawnHotdog(J.W + 60, y, 0.9);
+}
+// v6 새 적: 🌭 핫도그 미사일 (빨간 줄로 미리 알려 주고, 졸리비 쪽으로 살짝 휘어 날아와요)
+function spawnHotdog(x, y, delay) {
+  S.warns.push({ y, t: delay, hot: true });
+  S.ents.push({ type: 'hotdog', x, y, r: 16, vx: -curSpeed() * 1.7, vy: 0, delay, age: 0, rot: 0 });
+  J.sfx.tone(1200, 0.08, 'square', 0.04, 1500); J.sfx.tone(1200, 0.08, 'square', 0.04, 1500);
 }
 function spawnItem() {
   if (S.iceOn && Math.random() < 0.2) { spawnIce(); return; }   // 50개를 넘으면 아이스크림도 가끔 나와요
@@ -314,6 +331,13 @@ function updEnts(dt) {
     const sl = food ? 1 : S.slow;
     if (e.type === 'veg') { e.x += e.vx * dt * sl; e.y0 += e.vy * dt; e.y = e.y0 + Math.sin(e.age * 3 + e.ph) * e.amp; e.rot = Math.sin(e.age * 5) * 0.25; }
     else if (e.type === 'king') { e.x += e.vx * dt * sl; e.y += J.clamp((bee.y - e.y) * 1.3, -85, 85) * dt; }
+    else if (e.type === 'hotdog') {
+      if (!e.launched) { e.launched = true; J.sfx.tone(300, 0.25, 'sawtooth', 0.06, 900); J.burst(e.x, e.y, { n: 10, color: ['#f97316', '#fde047', '#fff'], speed: 160, gravity: 0 }); }
+      e.x += e.vx * dt * sl;
+      if (e.x > bee.x + 60) e.vy = J.clamp((bee.y - e.y) * 1.4, -110, 110);
+      e.y += e.vy * dt * sl; e.rot = Math.atan2(e.vy, e.vx) - Math.PI;
+      if (Math.random() < 0.7) J.burst(e.x + 26, e.y, { n: 1, color: ['#f97316', '#fde047', '#94a3b8'], speed: 50, gravity: -20, size: 5, life: 0.35 });
+    }
     else { e.x += e.vx * dt * sl; e.y += e.vy * dt * sl; }
     if (e.rot !== undefined && e.type !== 'veg') e.rot += (e.vr || 0) * dt;
     if (S.magnet > 0 && e.type === 'burger') {
@@ -329,7 +353,7 @@ function collide(e) {
   if (e.type === 'burger') eatBurger(e);
   else if (e.type === 'item') useItem(e);
   else if (e.type === 'veg') eatVeg(e);
-  else hitBad(e, e.type === 'king' ? '버거킹에게 잡혔어요!' : '피자에 맞았어요!');
+  else hitBad(e, e.type === 'king' ? '버거킹에게 잡혔어요!' : e.type === 'hotdog' ? '핫도그 미사일에 맞았어요!' : '피자에 맞았어요!');
 }
 let lastSay = 0;
 function jolly() {                                // 꼭 넣을 소리: 햄버거 먹으면 "졸리비!"
@@ -354,6 +378,24 @@ function eatBurger(e) {
     S.beams.push({ x: S.bee.x + 20, y: S.bee.y, t: 0 });
     J.sfx.shoot();
   } else if (S.stage < 4 && S.burgers >= TH[S.stage]) openCards(S.stage + 1);
+  else if (S.stage === 5) part2Burger();
+}
+// v6: 2부 햄버거 세기 · 피자 대마왕 · 1000개 승리
+function part2Burger() {
+  if (S.burgers % 50 === 0) { J.pop(J.W / 2, J.H * 0.34, `햄버거 ${S.burgers}개!`, { size: 32, color: '#fde047', life: 1.2 }); J.flash('gold', 0.35); J.sfx.chord([784, 988, 1319], 0.05, 0.2, 'triangle', 0.06); }
+  if (S.burgers % 100 === 0) J.confetti();
+  const pb = S.pboss;
+  if (pb && !pb.dying && pb.mode !== 'enter') { S.beams.push({ x: S.bee.x + 20, y: S.bee.y, t: 0 }); J.sfx.shoot(); }
+  if (!pb && S.pbossIdx < PBOSS_AT.length && S.burgers >= PBOSS_AT[S.pbossIdx]) { S.pbossIdx++; startPBoss(); }
+  if (S.burgers >= GOAL2 && !S.won) winGame();
+}
+function hurtAfter() {                              // v6: 한 번 맞으면 알려 주고 잠깐 안전해요
+  if (J.state !== 'play') return;
+  J.invuln = 1.8;
+  if (J.lives === 1) {
+    J.pop(J.W / 2, J.H * 0.3, '한 번 더 맞으면 끝나요!', { size: 28, color: '#fca5a5', life: 1.6 });
+    J.sfx.tone(880, 0.12, 'square', 0.05); J.sfx.tone(660, 0.2, 'square', 0.05);
+  }
 }
 function eatVeg(e) {
   if (S.invinc > 0) { smashInvinc(e); return; }
@@ -370,11 +412,11 @@ function eatVeg(e) {
 function hitBad(e, msg) {
   const bee = S.bee;
   if (S.invinc > 0) {                              // v4: 무적이면 부딪힌 적을 날려 버려요
-    if (e === S.boss || e === S.ice) { if (Math.random() < 0.15) J.burst(bee.x + 20, bee.y, { n: 6, shape: 'star', color: ['#fde047', '#f472b6', '#60a5fa'], speed: 160, gravity: 0 }); return; }
+    if (e === S.boss || e === S.ice || e === S.pboss) { if (Math.random() < 0.15) J.burst(bee.x + 20, bee.y, { n: 6, shape: 'star', color: ['#fde047', '#f472b6', '#60a5fa'], speed: 160, gravity: 0 }); return; }
     smashInvinc(e); return;
   }
   if (S.shield > 0) {
-    if (e === S.boss || e === S.ice) { S.shield = 0; bee.vy = -320; J.burst(bee.x, bee.y, { n: 24, color: ['#fde047', '#f59e0b'] }); J.sfx.hit(); J.shake(0.5); J.pop(bee.x, bee.y - 30, '꿀 방패가 막았어요!', { size: 20 }); return; }
+    if (e === S.boss || e === S.ice || e === S.pboss) { S.shield = 0; bee.vy = -320; J.burst(bee.x, bee.y, { n: 24, color: ['#fde047', '#f59e0b'] }); J.sfx.hit(); J.shake(0.5); J.pop(bee.x, bee.y - 30, '꿀 방패가 막았어요!', { size: 20 }); return; }
     S.kills++; J.addScore(15, e.x, e.y, { noCombo: true });
     J.burst(e.x, e.y, { n: 24, color: ['#fde047', '#f59e0b', '#fff', '#dc2626'], speed: 260 });
     J.sfx.explode(); J.shake(0.4); J.hitstop(0.05);
@@ -385,6 +427,7 @@ function hitBad(e, msg) {
   bee.hurtT = 0.5; bee.vy = -200;
   J.hurt(msg);
   if (J.state === 'play') J.pop(bee.x, bee.y - 34, '아야!', { color: '#f87171', size: 28 });
+  hurtAfter();
 }
 function addLife() { if (J.lives >= J.maxLives && J.maxLives < 5) J.maxLives++; J.heal(); }
 function useItem(e) {
@@ -463,7 +506,7 @@ function startStage(n) {
   for (const e of S.ents) if (e.type !== 'burger' && e.type !== 'item') J.smoke(e.x, e.y);
   S.ents = S.ents.filter((e) => e.type === 'burger' || e.type === 'item');
   S.warns = [];
-  S.banner = { text: n === 4 ? '보스 등장!' : `${n}단계!`, sub: STAGES[n].name, t: 0, tip: STAGES[n].sub };
+  S.banner = { text: n === 4 ? '보스 등장!' : n === 5 ? '2부 시작!' : `${n}단계!`, sub: STAGES[n].name, t: 0, tip: STAGES[n].sub };
   J.shake(0.5); J.flash('gold', 0.7);
   if (n === 4) {
     S.boss = { x: J.W + 140, y: J.H * 0.45, r: 70, hp: GOAL - S.burgers, max: GOAL - S.burgers, t: 0, mode: 'enter', atkT: 1.5, pat: 0, hitT: 0, dying: 0, boomT: 0, warnT: 0, warnY: 0 };
@@ -603,8 +646,8 @@ function updBoss(dt) {
       J.flash('white', 1); J.shake(1); J.hitstop(0.25); J.confetti(); J.confetti();
       for (const e of S.ents) J.smoke(e.x, e.y);
       S.ents = []; S.warns = [];
-      S.boss = null; S.kills++;
-      dropRewards(b.x, b.y); S.winWait = 4;          // v5: 보상 햄버거 10개를 다 먹으면 승리!
+      S.boss = null; S.kills++; S.bossDying = false;
+      dropRewards(b.x, b.y); S.winWait = 4;          // v5: 보상 햄버거 10개를 다 먹으면 → v6: 2부로!
     }
     return;
   }
@@ -649,9 +692,10 @@ function bossRain(n) {                    // 공격 3: 채소 비
 function updBeams(dt) {
   for (let i = S.beams.length - 1; i >= 0; i--) {
     const bm = S.beams[i]; bm.t += dt;
-    const b = S.boss;
-    if (!b) { S.beams.splice(i, 1); continue; }
+    const b = S.boss || S.pboss;
+    if (!b || b.dying) { S.beams.splice(i, 1); continue; }
     const dx = b.x - bm.x, dy = b.y - bm.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 34 && b === S.pboss) { S.beams.splice(i, 1); hitPBoss(bm.x, bm.y); continue; }   // v6
     if (d < 34) {
       S.beams.splice(i, 1);
       b.hitT = 0.15; J.hitstop(0.05); J.shake(0.4); J.sfx.hit();
@@ -698,17 +742,175 @@ function eatReward(r) {
   J.sparkle(r.x, r.y, '#fde047');
   J.burst(r.x, r.y, { n: 10, color: ['#fde047', '#facc15', '#d97706', '#fff'], speed: 170, size: 4, life: 0.45 });
   S.bee.chomp = 0.22;
+  if (S.stage === 5 && S.burgers >= GOAL2 && !S.won) { winGame(); return; }
   if (S.rewards.length > 0) return;
   // 10개를 다 먹었어요!
   jolly();
   J.pop(S.bee.x + 30, S.bee.y - 50, '황금 햄버거 10개 냠냠!', { size: 28, color: '#fde047', life: 1.6 });
   J.flash('gold', 0.7); J.shake(0.4); J.confetti(); J.sfx.power();
-  if (S.winWait > 0) { winGame(); return; }
+  if (S.winWait > 0) { goPart2(); return; }
   if (S.stage < 4 && S.burgers >= TH[S.stage] && !S.card) openCards(S.stage + 1);
+}
+// v6: 햄버거 100개(1부)를 다 먹으면 끝나지 않고 2부로 가요
+function goPart2() {
+  if (S.part2) return;
+  S.winWait = 0; S.part2 = true;
+  localStorage.setItem(LS.clears, lsGet(LS.clears) + 1);     // 1부 성공 → 황금 요리사 모자 해금
+  J.addScore(500, J.W / 2, J.H * 0.5, { noCombo: true });
+  J.pop(J.W / 2, J.H * 0.26, '1부 성공! 이제 1000개 도전!', { size: 30, color: '#fde047', life: 2 });
+  J.confetti(); J.confetti(); J.flash('gold', 0.9); J.shake(0.6);
+  J.sfx.chord([523, 659, 784, 1047, 1319, 1568], 0.08, 0.6, 'square', 0.07);
+  S.burgerT = 0.6; S.enemyT = 2.5; S.itemT = 3; S.speedT = 0;
+  startStage(5);
 }
 function winGame() {
   S.winWait = 0; S.won = true; S.rewards = [];
-  J.win('버거킹 대왕을 물리치고 황금 햄버거 10개까지 먹었어요!');
+  J.win('햄버거 1000개를 다 먹었어요! 진짜 버거킹이에요!');
+}
+
+/* ---------------------------------------------------------- v6 새 보스: 🍕 피자 대마왕 (2부 250·500·750개) */
+function startPBoss() {
+  for (const e of S.ents) if (e.type !== 'burger' && e.type !== 'item') J.smoke(e.x, e.y);
+  S.ents = S.ents.filter((e) => e.type === 'burger' || e.type === 'item'); S.warns = [];
+  const lv = S.pbossIdx;                              // 1, 2, 3번째일수록 세져요
+  S.pboss = { x: J.W + 150, y: J.H * 0.45, r: 70, hp: PBOSS_HP + (lv - 1) * 6, max: PBOSS_HP + (lv - 1) * 6, lv, t: 0, mode: 'enter', atkT: 1.4, pat: 0, hitT: 0, dying: 0, boomT: 0, mouth: 0, spin: 0 };
+  S.banner = { text: '피자 대마왕!', sub: `${lv}번째 대마왕이 나타났어요`, t: 0, tip: '햄버거를 먹으면 꿀 광선이 나가요!' };
+  J.flash('hurt', 0.9); J.shake(1); J.hitstop(0.12);
+  J.sfx.explode(); J.sfx.tone(90, 0.9, 'sawtooth', 0.09, 50); J.sfx.chord([196, 233, 277], 0.1, 0.6, 'sawtooth', 0.06);
+}
+function updPBoss(dt) {
+  const b = S.pboss, bee = S.bee;
+  b.t += dt; b.hitT = Math.max(0, b.hitT - dt); b.mouth = Math.max(0, b.mouth - dt); b.spin += dt * (b.hp <= b.max * 0.35 ? 3 : 1.4);
+  if (b.dying > 0) {
+    b.dying -= dt; b.boomT -= dt; b.x += J.rand(-3, 3);
+    if (b.boomT <= 0) {
+      b.boomT = 0.11;
+      J.burst(b.x + J.rand(-60, 60), b.y + J.rand(-60, 60), { n: 22, color: ['#facc15', '#dc2626', '#b45309', '#fff'], speed: 280 }); J.sfx.explode(); J.shake(0.6);
+    }
+    if (b.dying <= 0) {
+      J.burst(b.x, b.y, { n: 90, color: ['#facc15', '#dc2626', '#b45309', '#fff', '#16a34a'], speed: 520, size: 8, life: 1.2 });
+      J.burst(b.x, b.y, { n: 30, shape: 'star', color: ['#fde047', '#fff'], speed: 380, gravity: 0, size: 9, life: 1.2 });
+      J.flash('white', 1); J.shake(1); J.hitstop(0.25); J.confetti();
+      J.addScore(400, b.x, b.y - 40, { noCombo: true });
+      S.pboss = null; S.kills++; S.bossDying = false;
+      S.enemyT = 2.2; S.itemT = 3;
+      S.banner = { text: '대마왕 퇴치!', sub: `햄버거 ${S.burgers} / ${GOAL2}`, t: 0, tip: '보상 햄버거 10개를 받아요!' };
+      dropRewards(b.x, b.y);
+    }
+    return;
+  }
+  if (b.mode === 'enter') {
+    b.x = J.lerp(b.x, J.W - 100, dt * 2);
+    if (Math.abs(b.x - (J.W - 100)) < 4) { b.mode = 'idle'; b.atkT = 1; J.pop(b.x - 40, b.y - 100, '햄버거는 내 거야!', { size: 22, color: '#fca5a5' }); J.sfx.tone(150, 0.4, 'sawtooth', 0.07, 90); }
+    return;
+  }
+  const angry = b.hp <= b.max * 0.35;
+  b.y = J.lerp(b.y, J.H * 0.46 + Math.sin(b.t * (angry ? 1.7 : 1.15)) * J.H * 0.22, dt * 3);
+  b.atkT -= dt;
+  if (b.atkT <= 0) {
+    const p = b.pat++ % 3;
+    b.mouth = 0.4;
+    if (p === 0) {                                                      // 공격 1: 피자 고리 (빙글 퍼져요)
+      const n = angry ? 10 : 8, off = Math.random();
+      for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; S.ents.push({ type: 'pizza', x: b.x, y: b.y, r: 15, vx: Math.cos(a) * 200 - 60, vy: Math.sin(a) * 200, rot: 0, vr: -6, age: 0 }); }
+      J.sfx.shoot(); J.sfx.tone(180, 0.25, 'sawtooth', 0.07, 110); J.shake(0.3);
+      J.burst(b.x, b.y, { n: 16, color: ['#facc15', '#dc2626'], speed: 220 });
+    } else if (p === 1) {                                               // 공격 2: 핫도그 미사일 2~3발
+      const n = angry ? 3 : 2;
+      for (let i = 0; i < n; i++) spawnHotdog(b.x - 50, J.clamp(bee.y + (i - (n - 1) / 2) * 90, 120, gy() - 40), 0.75 + i * 0.12);
+    } else {                                                            // 공격 3: 졸리비를 노리는 큰 피자
+      const a = Math.atan2(bee.y - b.y, bee.x - b.x);
+      S.ents.push({ type: 'pizza', x: b.x - 50, y: b.y, r: 28, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, rot: 0, vr: -3, age: 0 });
+      J.sfx.tone(110, 0.3, 'sawtooth', 0.08, 60); J.shake(0.25);
+    }
+    b.atkT = (angry ? 1.35 : 1.85) - b.lv * 0.08;
+  }
+  if (J.dist(b, bee) < b.r * 0.7 + bee.r * 0.7) hitBad(b, '피자 대마왕에게 부딪혔어요!');
+}
+function hitPBoss(x, y) {
+  const b = S.pboss;
+  b.hp = Math.max(0, b.hp - 1); b.hitT = 0.15;
+  J.hitstop(0.04); J.shake(0.35); J.sfx.hit();
+  J.burst(x, y, { n: 18, color: ['#fde047', '#f59e0b', '#fff', '#dc2626'], speed: 240 });
+  J.pop(b.x, b.y - 80, '-1', { color: '#fde047', size: 30 });
+  if (b.hp === Math.ceil(b.max * 0.35)) { J.pop(b.x - 40, b.y - 110, '화났어요! 더 세져요', { size: 22, color: '#fca5a5' }); J.flash('hurt', 0.5); J.sfx.tone(140, 0.5, 'sawtooth', 0.08, 80); }
+  if (b.hp <= 0) {
+    b.dying = 1.6; b.boomT = 0; S.bossDying = true;
+    for (const e of S.ents) if (e.type !== 'burger' && e.type !== 'item') J.smoke(e.x, e.y);
+    S.ents = S.ents.filter((e) => e.type === 'burger' || e.type === 'item'); S.warns = [];
+    J.flash('white', 0.9); J.hitstop(0.2);
+    J.pop(J.W / 2, J.H * 0.35, '피자 대마왕을 물리쳤어요!', { size: 30, color: '#fde047', life: 1.8 });
+  }
+}
+function drawPBoss(ctx, b) {
+  const angry = b.hp <= b.max * 0.35;
+  J.glow(b.x, b.y, 130, angry ? 'rgba(239,68,68,.5)' : 'rgba(250,204,21,.38)');
+  const sq = 1 + Math.sin(b.t * 4) * 0.04, R = 62;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.scale(1 / sq, sq);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
+  // 망토
+  ctx.fillStyle = '#4c1d95'; ctx.beginPath(); ctx.moveTo(-40, -30);
+  ctx.quadraticCurveTo(-20, 70 + Math.sin(b.t * 5) * 6, 10, 80); ctx.quadraticCurveTo(40, 70 + Math.sin(b.t * 5 + 1) * 6, 52, -20); ctx.closePath();
+  ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  // 빙글 도는 큰 피자 몸
+  ctx.save(); ctx.rotate(b.spin);
+  ell(ctx, 0, 0, R, R); ctx.fillStyle = '#b45309'; ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
+  ell(ctx, 0, 0, R * 0.82, R * 0.82); const g = ctx.createRadialGradient(-15, -15, 5, 0, 0, R); g.addColorStop(0, '#fef08a'); g.addColorStop(1, '#eab308');
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = 'rgba(146,64,14,.7)'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; ctx.moveTo(Math.cos(a) * R * 0.82, Math.sin(a) * R * 0.82); ctx.lineTo(-Math.cos(a) * R * 0.82, -Math.sin(a) * R * 0.82); }
+  ctx.stroke();
+  ctx.fillStyle = '#b91c1c'; for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.4, d = i % 2 ? 0.62 : 0.38; ell(ctx, Math.cos(a) * R * d, Math.sin(a) * R * d, 7, 7); ctx.fill(); }
+  ctx.fillStyle = '#16a34a'; for (let i = 0; i < 5; i++) { const a = i * 1.3 + 1; ell(ctx, Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, 4, 2.5, a); ctx.fill(); }
+  ctx.restore();
+  // 얼굴 (돌지 않아요)
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  for (const d of [-1, 1]) {
+    ell(ctx, d * 18, -10, 11, 11); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    ell(ctx, d * 18 - 3, -8, 5, 5); ctx.fillStyle = angry ? '#dc2626' : '#111'; ctx.fill();
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(d * 32, -28); ctx.lineTo(d * 6, -20); ctx.stroke(); ctx.lineWidth = 3;
+  }
+  ell(ctx, 0, 22, 18, 4 + b.mouth * 26); ctx.fillStyle = '#450a0a'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; for (const tx of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(tx - 4, 22 - 4 - b.mouth * 6); ctx.lineTo(tx, 22 + 3); ctx.lineTo(tx + 4, 22 - 4 - b.mouth * 6); ctx.fill(); }
+  // 뿔 달린 왕관
+  ctx.beginPath(); ctx.moveTo(-30, -54); ctx.lineTo(-38, -86); ctx.lineTo(-16, -66); ctx.lineTo(0, -92); ctx.lineTo(16, -66); ctx.lineTo(38, -86); ctx.lineTo(30, -54); ctx.closePath();
+  const cg = ctx.createLinearGradient(0, -92, 0, -54); cg.addColorStop(0, '#e9d5ff'); cg.addColorStop(1, '#7c3aed');
+  ctx.fillStyle = cg; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fde047'; ell(ctx, 0, -66, 5, 5); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  if (b.hitT > 0) { ctx.save(); ctx.globalAlpha = b.hitT * 4; J.glow(b.x, b.y, 90, 'rgba(255,255,255,.9)'); ctx.restore(); }
+  if (b.dying > 0) return;
+  const w = Math.min(260, J.W - 40), x = (J.W - w) / 2, y = 96;
+  J.roundRect(x - 3, y - 3, w + 6, 18, 9, 'rgba(15,23,42,.85)');
+  J.roundRect(x, y, Math.max(0, w * (b.hp / b.max)), 12, 6, angry ? '#f97316' : '#a855f7');
+  J.text(`🍕 피자 대마왕 ${b.lv}`, J.W / 2, y + 26, { size: 15, color: '#e9d5ff' });
+}
+// v6: 핫도그 미사일 그림 (왼쪽을 봐요)
+function drawHotdog(ctx, e) {
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot || 0);
+  for (let i = 0; i < 4; i++) {                    // 로켓 불꽃
+    const fl = 1 + Math.sin(J.t * 32 + i) * 0.25;
+    ctx.globalAlpha = 0.7 - i * 0.14; ctx.fillStyle = i % 2 ? '#f97316' : '#fde047';
+    ell(ctx, 28 + i * 11, 0, 11 * fl, 6 * fl); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+  // 꼬리 날개
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(26, -18); ctx.lineTo(24, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14, 8); ctx.lineTo(26, 18); ctx.lineTo(24, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 빵
+  rr(ctx, -20, -2, 42, 14, 7); ctx.fillStyle = '#d97706'; ctx.fill(); ctx.stroke();
+  // 소시지 (앞이 뾰족)
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(-26, -10, -16, -9); ctx.lineTo(22, -9); ctx.quadraticCurveTo(28, -4, 22, 2); ctx.lineTo(-16, 2); ctx.quadraticCurveTo(-26, 4, -30, 0); ctx.closePath();
+  const g = ctx.createLinearGradient(0, -9, 0, 2); g.addColorStop(0, '#f87171'); g.addColorStop(1, '#991b1b');
+  ctx.fillStyle = g; ctx.fill(); ctx.stroke();
+  // 머스터드 지그재그
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-12, -5);
+  for (let i = 1; i <= 8; i++) ctx.lineTo(-12 + i * 4, i % 2 ? -8 : -2);
+  ctx.stroke(); ctx.strokeStyle = INK;
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ell(ctx, -20, -6, 4, 1.6, -0.3); ctx.fill();
+  ctx.restore();
+  angryEyes(ctx, e.x - 12, e.y - 4, 0.55);
 }
 function drawReward(ctx, r) {
   if (r.delay > 0) return;
@@ -727,16 +929,16 @@ function showStats() {
   S.statsShown = true;
   const best = Math.max(lsGet(LS.best), S.burgers);
   localStorage.setItem(LS.best, best);
-  if (S.won) localStorage.setItem(LS.clears, lsGet(LS.clears) + 1);
-  let g;
-  if (S.won) g = S.veg <= 3 && J.score >= 1800 ? 'S' : 'A';
+  let g;                                            // v6: 1부 성공 기록은 goPart2 에서 저장해요
+  if (S.won) g = 'S';
+  else if (S.part2) g = S.burgers >= 500 ? 'S' : 'A';
   else g = S.burgers >= 60 ? 'A' : S.burgers >= 30 ? 'B' : 'C';
   const m = Math.floor(S.time / 60), s = Math.floor(S.time % 60);
   const el = document.getElementById('jbStats');
   if (el) el.innerHTML = `<div class="jbGrade g${g}">${g}등급</div><div class="jbGrid">
     <div>🍔 햄버거<b>${S.burgers}개</b></div><div>🥦 먹은 채소<b>${S.veg}개</b></div>
     <div>💥 물리친 적<b>${S.kills}</b></div><div>🔥 최대 콤보<b>${S.maxCombo}</b></div>
-    <div>⏱ 버틴 시간<b>${m}분 ${s}초</b></div><div>🚩 도달 단계<b>${S.stage === 4 ? '보스' : S.stage + '단계'}</b></div></div>`;
+    <div>⏱ 버틴 시간<b>${m}분 ${s}초</b></div><div>🚩 도달 단계<b>${S.stage === 5 ? '2부' : S.stage === 4 ? '보스' : S.stage + '단계'}</b></div></div>`;
   updateUnlock();
 }
 function updateUnlock() {
@@ -1107,6 +1309,7 @@ function drawEnt(ctx, e) {
     drawBurger(ctx, e.x, e.y + Math.sin(J.t * 5 + e.ph) * 4, 34, { rot: Math.sin(J.t * 3 + e.ph) * 0.12 });
   } else if (e.type === 'pizza') drawPizza(ctx, e);
   else if (e.type === 'slice') drawSlice(ctx, e);
+  else if (e.type === 'hotdog') { J.glow(e.x, e.y, 34, 'rgba(249,115,22,.4)'); drawHotdog(ctx, e); }
   else if (e.type === 'veg') drawVeg(ctx, e);
   else if (e.type === 'king') {
     J.glow(e.x, e.y, 44, 'rgba(220,38,38,.35)');
@@ -1137,8 +1340,9 @@ function drawBeam(ctx, b) {
 }
 function drawWarn(ctx, w) {
   const a = Math.abs(Math.sin(J.t * 16));
-  ctx.fillStyle = `rgba(249,115,22,${0.15 + a * 0.2})`; ctx.fillRect(J.W * 0.35, w.y - 16, J.W * 0.65, 32);
+  ctx.fillStyle = w.hot ? `rgba(239,68,68,${0.15 + a * 0.25})` : `rgba(249,115,22,${0.15 + a * 0.2})`; ctx.fillRect(J.W * 0.35, w.y - 16, J.W * 0.65, 32);
   J.text('❗', J.W - 26, w.y, { size: 26 });
+  if (w.hot) J.text('핫도그 미사일!', J.W - 100, w.y, { size: 15, color: '#fee2e2', alpha: 0.5 + a * 0.5 });
 }
 function drawShield(ctx, b) {
   const r = 38 + Math.sin(J.t * 8) * 3, blink = S.shield < 1.5 && Math.floor(J.t * 10) % 2;
@@ -1224,6 +1428,14 @@ function drawMid(ctx, x, base, m, st) {
   } else if (stg === 3) {                                              // 피자 화산
     ctx.beginPath(); ctx.moveTo(x - 30, base); ctx.lineTo(x + 20, base - m.h - 30); ctx.lineTo(x + 50, base - m.h - 30); ctx.lineTo(x + 100, base); ctx.fill();
     J.glow(x + 35, base - m.h - 32, 30 + Math.sin(J.t * 5 + m.x) * 6, 'rgba(249,115,22,.55)');
+  } else if (stg === 5) {                                              // v6: 황금 햄버거 도시 빌딩
+    const w = m.w * 0.8, h = m.h + 50;
+    ctx.fillRect(x, base - h, w, h);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
+      ctx.fillStyle = Math.sin(J.t * 1.5 + m.x + r * 3 + c) > -0.3 ? 'rgba(253,224,71,.55)' : 'rgba(253,224,71,.12)';
+      ctx.fillRect(x + 8 + c * (w / 2 - 4), base - h + 14 + r * 22, 9, 11);
+    }
+    if (m.k < 0.5) { J.glow(x + w / 2, base - h - 16, 26, 'rgba(250,204,21,.45)'); drawBurger(ctx, x + w / 2, base - h - 14, 26, { gold: true, rot: Math.sin(J.t * 2 + m.x) * 0.1 }); }
   } else {                                                             // 버거킹 성
     const w = 46, h = m.h + 40;
     ctx.fillRect(x, base - h, w, h);
@@ -1238,10 +1450,11 @@ function drawMid(ctx, x, base, m, st) {
 function drawTopBars(ctx) {
   const w = Math.min(320, J.W - 24), x = 12, y = 54;
   J.roundRect(x, y, w, 20, 10, 'rgba(15,23,42,.75)');
-  const k = Math.min(1, S.burgers / GOAL);
-  const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#f59e0b'); g.addColorStop(1, '#ef4444');
+  const p2 = S.stage === 5, k = Math.min(1, p2 ? (S.burgers - GOAL) / (GOAL2 - GOAL) : S.burgers / GOAL);
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  if (p2) { g.addColorStop(0, '#fde047'); g.addColorStop(1, '#a855f7'); } else { g.addColorStop(0, '#f59e0b'); g.addColorStop(1, '#ef4444'); }
   if (k > 0) J.roundRect(x + 2, y + 2, Math.max(16, (w - 4) * k), 16, 8, g);
-  J.text(`🍔 ${S.burgers} / ${GOAL}`, x + w / 2, y + 10, { size: 13 });
+  J.text(`${p2 ? '2부 ' : ''}🍔 ${S.burgers} / ${goalNow()}`, x + w / 2, y + 10, { size: 13 });
   // 채소 계량기
   const vx = Math.min(J.W - 70, x + w + 40), vDanger = S.veg >= VEG_LIMIT - 3;
   if (J.W - (x + w) > 90) {
