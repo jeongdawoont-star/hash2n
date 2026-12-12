@@ -80,7 +80,8 @@ J.start({
   author: '07번 이루안', lives: 1, stars: [600, 1400, 2400],
   sound: { sfx: 'heavy', bgm: 'epic' },
   joystick: false,
-  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피하고, 🥦 채소 10개 먹으면 끝!'],
+  howto: ['👆 화면을 톡 누르면 위로 날아요 (스페이스·↑ 키)', '🍔 햄버거 100개를 먹으면 이겨요', '🍕 피자·👑 버거킹은 피하고, 🥦 채소 10개 먹으면 끝!', '⚡ 땅이나 하늘 끝에 닿으면 아야! 조심해요', '🍦 햄버거 50개면 아이스크림! 먹으면 피자를 쏴요'],
+  update_note: 'v2 업데이트: 땅·하늘 끝에 닿으면 아야! · 햄버거 50개면 🍦 아이스크림 → 피자 쏘기!',
   theme: { bg1: '#070b2a', bg2: '#25205e', accent: '#ef4444' },
   init() {
     S = {
@@ -89,6 +90,7 @@ J.start({
       enemyT: 1.2, burgerT: 0.5, itemT: 8, speedT: 0, dangerT: 0,
       shield: 0, magnet: 0, dbl: 0, magDur: 6, flapMul: 1, eatBonus: 0, slow: 1,
       won: false, statsShown: false,
+      pizzaGun: 0, shotT: 0, shots: [], iceOn: false, iceT: 0, edgeMsgT: 0,   // v2: 아이스크림 피자 쏘기 · 땅/하늘 위험
       bee: { x: J.W * 0.24, y: J.H * 0.48, vy: 0, r: 20, tilt: 0, chomp: 0, flapT: 0, hurtT: 0 },
       mids: Array.from({ length: 9 }, (_, i) => ({ x: i * 150 + J.rand(-20, 20), k: Math.random(), w: J.rand(55, 90), h: J.rand(50, 110) })),
       fogs: Array.from({ length: 4 }, () => ({ x: J.rand(0, J.W), y: J.rand(J.H * 0.45, J.H * 0.8), w: J.rand(120, 220) })),
@@ -131,6 +133,9 @@ J.start({
       S.itemT -= dt;
       if (S.itemT <= 0) { S.itemT = J.rand(8, 12); spawnItem(); }
     }
+    if (S.iceT > 0 && (S.iceT -= dt) <= 0) spawnIce();   // 놓친 아이스크림은 다시 나와요
+    updPizzaGun(dt);
+    if (J.state !== 'play') return;
     updEnts(dt);
     if (S.boss) updBoss(dt);
     updBeams(dt);
@@ -147,7 +152,9 @@ J.start({
     for (const e of S.ents) drawEnt(ctx, e);
     if (S.boss) drawBoss(ctx, S.boss);
     for (const b of S.beams) drawBeam(ctx, b);
+    for (const s of S.shots) drawPizzaShot(ctx, s);
     const bee = S.bee, blink = J.invuln > 0 && Math.floor(J.t * 16) % 2;
+    if (S.pizzaGun > 0) J.glow(bee.x, bee.y, 64, 'rgba(244,114,182,.45)');
     if (S.dbl > 0) J.glow(bee.x, bee.y, 60, 'rgba(250,204,21,.45)');
     if (S.magnet > 0) drawMagnetAura(ctx, bee);
     drawBee(ctx, bee.x, bee.y, 1, { t: J.t, tilt: bee.tilt, chomp: bee.chomp, alpha: blink ? 0.35 : 1, flap: J.state === 'play' ? 1 : 0.6,
@@ -172,11 +179,85 @@ function updBee(dt) {
   if (J.key('ArrowDown') || J.key('s')) b.vy += 900 * dt;
   b.vy = J.clamp(b.vy, -470, 520);
   b.y += b.vy * dt;
-  if (b.y < 96) { b.y = 96; b.vy = Math.max(0, b.vy); }
-  if (b.y > gy() - 24) { b.y = gy() - 24; b.vy = 0; }
+  S.edgeMsgT = Math.max(0, S.edgeMsgT - dt);
+  if (b.y < 96) { b.y = 96; edgeHit(b, 'top'); }
+  if (b.y > gy() - 24) { b.y = gy() - 24; edgeHit(b, 'bot'); }
   b.tilt = J.lerp(b.tilt, J.clamp(b.vy / 900, -0.4, 0.45), dt * 10);
   b.chomp = Math.max(0, b.chomp - dt); b.flapT = Math.max(0, b.flapT - dt); b.hurtT = Math.max(0, b.hurtT - dt);
   if (S.shield > 0 && Math.random() < 0.5) J.burst(b.x - 20, b.y, { n: 1, color: ['#fde047', '#f59e0b'], speed: 40, gravity: 0, size: 4, life: 0.4, shape: 'star' });
+}
+
+// v2 버그 수정: 땅이나 하늘 끝에 닿으면 아야! (처음 3초 · 꿀 방패 · 무적일 때는 튕겨 나와요)
+function edgeHit(b, side) {
+  const top = side === 'top';
+  b.vy = top ? 240 : -380;
+  const safe = S.time < 3 || S.shield > 0 || J.invuln > 0 || S.bossDying;
+  J.burst(b.x, b.y + (top ? -22 : 22), { n: safe ? 8 : 26, color: top ? ['#a78bfa', '#fde047', '#fff'] : ['#ef4444', '#f97316', '#fde047'], speed: safe ? 140 : 280 });
+  if (safe) {
+    J.sfx.tone(top ? 700 : 260, 0.1, 'square', 0.05, top ? 400 : 520);
+    if (S.edgeMsgT <= 0) {
+      S.edgeMsgT = 1.2;
+      J.pop(b.x + 30, b.y + (top ? 40 : -40), S.shield > 0 ? '꿀 방패로 튕겼어요!' : top ? '하늘 끝은 위험해요!' : '땅은 위험해요!', { size: 20, color: '#fde68a' });
+    }
+    return;
+  }
+  if (top) J.sfx.tone(1200, 0.25, 'sawtooth', 0.08, 300); else J.sfx.tone(160, 0.3, 'sawtooth', 0.08, 60);
+  b.hurtT = 0.5;
+  J.hurt(top ? '하늘 끝 번개 구름에 닿았어요!' : '뾰족한 땅에 닿았어요!');
+  if (J.state === 'play') J.pop(b.x, b.y + (top ? 40 : -40), '아야!', { color: '#f87171', size: 28 });
+}
+
+/* ---------------------------------------------------------- v2: 🍦 아이스크림 → 피자 쏘기 */
+function spawnIce() {
+  if (!S || J.state !== 'play') return;
+  S.ents.push({ type: 'item', sub: 'ice', x: J.W + 30, y: J.rand(150, gy() - 70), r: 20, vx: -curSpeed() * 0.7, vy: 0, age: 0, ph: Math.random() * 6 });
+  J.pop(J.W * 0.6, J.H * 0.3, '🍦 아이스크림이 나왔어요!', { size: 28, color: '#f9a8d4', life: 1.6 });
+  J.sfx.chord([1047, 1319, 1568], 0.07, 0.25, 'triangle', 0.07); J.flash('gold', 0.4);
+}
+function eatIce(e) {
+  S.pizzaGun = 10; S.shotT = 0;
+  J.sfx.power(); J.sfx.chord([523, 659, 784, 1047], 0.06, 0.3, 'square', 0.06);
+  J.flash('gold', 0.7); J.punch(1.06); J.shake(0.3); J.confetti();
+  J.burst(e.x, e.y, { n: 30, color: ['#f9a8d4', '#fef3c7', '#dc2626', '#d97706'], speed: 260 });
+  J.pop(J.W / 2, J.H * 0.34, '피자 쏘기 발사!', { size: 34, color: '#f9a8d4', life: 1.5 });
+}
+function updPizzaGun(dt) {
+  const bee = S.bee;
+  if (S.pizzaGun > 0) {
+    S.pizzaGun = Math.max(0, S.pizzaGun - dt);
+    if (S.pizzaGun <= 0) J.pop(bee.x + 40, bee.y - 40, '피자 쏘기 끝!', { size: 20, color: '#fca5a5' });
+    S.shotT -= dt;
+    if (S.shotT <= 0 && J.state === 'play') {
+      S.shotT = 0.3;
+      for (const a of [-0.16, 0, 0.16]) S.shots.push({ x: bee.x + 26, y: bee.y, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, rot: 0 });
+      J.sfx.tone(620, 0.06, 'square', 0.035, 900);
+      J.burst(bee.x + 28, bee.y, { n: 3, color: ['#facc15', '#dc2626'], speed: 90, gravity: 0, size: 3, life: 0.25 });
+    }
+  }
+  for (let i = S.shots.length - 1; i >= 0; i--) {
+    const s = S.shots[i];
+    s.x += s.vx * dt; s.y += s.vy * dt; s.rot += dt * 14;
+    if (s.x > J.W + 40 || s.y < -40 || s.y > J.H + 40) { S.shots.splice(i, 1); continue; }
+    const b = S.boss;
+    if (b && !b.dying && Math.hypot(b.x - s.x, b.y - s.y) < 62) {     // 대왕은 햄버거로만 줄어요 (피자는 따끔!)
+      S.shots.splice(i, 1); b.hitT = 0.08;
+      J.burst(s.x, s.y, { n: 8, color: ['#facc15', '#dc2626', '#fff'], speed: 160 }); J.sfx.tone(300, 0.05, 'square', 0.04);
+      J.addScore(2, s.x, s.y - 10, { noCombo: true });
+      continue;
+    }
+    for (let j = S.ents.length - 1; j >= 0; j--) {
+      const e = S.ents[j];
+      if (e.delay > 0 || e.type === 'burger' || e.type === 'item') continue;
+      if (Math.hypot(e.x - s.x, e.y - s.y) < e.r + 10) {
+        S.ents.splice(j, 1); S.shots.splice(i, 1); S.kills++;
+        J.addScore(15, e.x, e.y, { noCombo: true });
+        J.burst(e.x, e.y, { n: 20, color: e.type === 'veg' ? ['#22c55e', '#f97316', '#fff'] : ['#facc15', '#dc2626', '#b45309', '#fff'], speed: 240 });
+        J.sfx.hit(); J.shake(0.15);
+        if (e.type === 'king') { J.sfx.explode(); J.pop(e.x, e.y - 30, '버거킹 퇴치!', { size: 22, color: '#fde047' }); }
+        break;
+      }
+    }
+  }
 }
 
 /* ---------------------------------------------------------- 만들기 */
@@ -194,6 +275,7 @@ function spawnEnemy(kind) {
   else if (kind === 'slice') { S.warns.push({ y, t: 0.8 }); S.ents.push({ type: 'slice', x: J.W + 60, y, r: 15, vx: -sp * 2.2, vy: 0, delay: 0.8, age: 0 }); J.sfx.tone(880, 0.1, 'square', 0.04); }
 }
 function spawnItem() {
+  if (S.iceOn && Math.random() < 0.2) { spawnIce(); return; }   // 50개를 넘으면 아이스크림도 가끔 나와요
   const r = Math.random(), sub = r < 0.3 ? 'heart' : r < 0.55 ? 'honey' : r < 0.8 ? 'magnet' : 'star';
   S.ents.push({ type: 'item', sub, x: J.W + 30, y: J.rand(130, gy() - 50), r: 17, vx: -curSpeed() * 0.8, vy: 0, age: 0, ph: Math.random() * 6 });
 }
@@ -217,7 +299,7 @@ function updEnts(dt) {
     }
     const reach = food ? bee.r + S.eatBonus : bee.r * 0.78;
     if (!S.bossDying && J.dist(e, bee) < e.r + reach) { S.ents.splice(i, 1); collide(e); if (J.state !== 'play' || S.card) return; continue; }
-    if (e.x < -80 || e.y > J.H + 80 || e.y < -140) { S.ents.splice(i, 1); if (!food) S.dodged++; }
+    if (e.x < -80 || e.y > J.H + 80 || e.y < -140) { S.ents.splice(i, 1); if (!food) S.dodged++; if (e.sub === 'ice' && S.pizzaGun <= 0) S.iceT = 3; }
   }
 }
 function collide(e) {
@@ -242,6 +324,7 @@ function eatBurger(e) {
   J.sparkle(e.x, e.y, '#fde047');
   J.burst(e.x, e.y, { n: 8, color: ['#d97706', '#65a30d', '#facc15', '#7c2d12'], speed: 160, size: 4, life: 0.5 });
   S.bee.chomp = 0.22;
+  if (S.burgers >= 50 && !S.iceOn) { S.iceOn = true; spawnIce(); }
   if (S.burgers % 10 === 0 && S.stage < 4) { J.pop(J.W / 2, J.H * 0.34, `햄버거 ${S.burgers}개!`, { size: 32, color: '#fbbf24', life: 1.2 }); J.flash('gold', 0.35); }
   if (S.stage === 4 && S.boss && !S.boss.dying) {
     S.boss.hp = Math.max(0, GOAL - S.burgers);
@@ -278,7 +361,8 @@ function hitBad(e, msg) {
 function addLife() { if (J.lives >= J.maxLives && J.maxLives < 5) J.maxLives++; J.heal(); }
 function useItem(e) {
   J.sparkle(e.x, e.y, '#ffffff'); J.burst(e.x, e.y, { n: 14, shape: 'star', color: ['#fde047', '#f9a8d4', '#fff'], speed: 180, gravity: 0 });
-  if (e.sub === 'heart') {
+  if (e.sub === 'ice') eatIce(e);
+  else if (e.sub === 'heart') {
     if (J.lives >= 5) J.addScore(50, e.x, e.y, { noCombo: true });
     addLife();
     J.pop(e.x, e.y - 20, '목숨 +1 ❤️', { color: '#f9a8d4', size: 24 });
@@ -613,11 +697,12 @@ function drawVeg(ctx, e) {
   ctx.restore();
 }
 function drawItem(ctx, e) {
-  const y = e.y + Math.sin(J.t * 4 + e.ph) * 5, glowC = { heart: 'rgba(244,114,182,.5)', honey: 'rgba(250,204,21,.55)', magnet: 'rgba(96,165,250,.5)', star: 'rgba(253,224,71,.6)' }[e.sub];
+  const y = e.y + Math.sin(J.t * 4 + e.ph) * 5, glowC = { heart: 'rgba(244,114,182,.5)', honey: 'rgba(250,204,21,.55)', magnet: 'rgba(96,165,250,.5)', star: 'rgba(253,224,71,.6)', ice: 'rgba(244,114,182,.6)' }[e.sub];
   J.glow(e.x, y, 38 + Math.sin(J.t * 6) * 4, glowC);
   ctx.save(); ctx.translate(e.x, y); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
   const pul = 1 + Math.sin(J.t * 8) * 0.08; ctx.scale(pul, pul);
-  if (e.sub === 'heart') {
+  if (e.sub === 'ice') drawIce(ctx);
+  else if (e.sub === 'heart') {
     drawHeartPath(ctx, 0, 2, 13); const g = ctx.createLinearGradient(0, -14, 0, 14); g.addColorStop(0, '#fb7185'); g.addColorStop(1, '#be123c');
     ctx.fillStyle = g; ctx.fill(); ctx.stroke(); ell(ctx, -6, -5, 3, 2, -0.5); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill();
   } else if (e.sub === 'honey') {
@@ -635,6 +720,65 @@ function drawItem(ctx, e) {
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 7 : 16, a = (i / 10) * Math.PI * 2 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
     ctx.closePath(); ctx.fillStyle = '#fde047'; ctx.fill(); ctx.stroke();
   }
+  ctx.restore();
+}
+// v2: 아이스크림 (와플 콘 + 딸기·바닐라·초코 + 체리)
+function drawIce(ctx) {
+  ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(0, 26); ctx.closePath();
+  ctx.fillStyle = '#d97706'; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(120,53,15,.8)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = -24; i <= 24; i += 6) { ctx.moveTo(i, 0); ctx.lineTo(i + 26, 26); ctx.moveTo(i, 0); ctx.lineTo(i - 26, 26); }
+  ctx.stroke(); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(0, 26); ctx.closePath(); ctx.stroke();
+  ell(ctx, -6, -4, 9, 8); ctx.fillStyle = '#fef3c7'; ctx.fill(); ctx.stroke();
+  ell(ctx, 6, -4, 9, 8); ctx.fillStyle = '#f9a8d4'; ctx.fill(); ctx.stroke();
+  ell(ctx, 0, -14, 9, 8); ctx.fillStyle = '#92400e'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f9a8d4'; ell(ctx, 9, 4, 2.4, 3.5); ctx.fill();           // 녹아 흐르는 방울
+  ctx.fillStyle = '#fef3c7'; ell(ctx, -9, 5, 2.2, 3.2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ell(ctx, -3, -17, 3, 1.8, -0.4); ctx.fill();
+  const cols = ['#f472b6', '#60a5fa', '#facc15', '#4ade80'];               // 스프링클
+  [[-4, -11], [3, -16], [5, -10], [-2, -19]].forEach(([sx, sy], i) => { ctx.fillStyle = cols[i]; ctx.fillRect(sx, sy, 3, 1.6); });
+  ctx.strokeStyle = '#166534'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(3, -30, 6, -31); ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ell(ctx, 0, -23, 4, 4); ctx.fillStyle = '#dc2626'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ell(ctx, -1.2, -24.4, 1.2, 1.2); ctx.fill();
+}
+// v2: 졸리비가 쏘는 빙글빙글 피자 조각
+function drawPizzaShot(ctx, s) {
+  J.glow(s.x, s.y, 20, 'rgba(250,204,21,.45)');
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+  ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -10); ctx.quadraticCurveTo(-12, 0, -8, 10); ctx.closePath();
+  ctx.fillStyle = '#facc15'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-8, -10); ctx.quadraticCurveTo(-13, 0, -8, 10); ctx.lineTo(-11, 9); ctx.quadraticCurveTo(-16, 0, -11, -9); ctx.closePath();
+  ctx.fillStyle = '#b45309'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dc2626'; ell(ctx, -2, -3, 2.4, 2.4); ctx.fill(); ell(ctx, 1, 4, 2, 2); ctx.fill();
+  ctx.restore();
+}
+// v2: 위험한 하늘 끝(번개 구름)과 뾰족한 땅
+function drawDangerEdges(ctx) {
+  const base = gy(), pulse = 0.55 + Math.sin(J.t * 6) * 0.25, b = S.bee;
+  const nearTop = b.y < 140, nearBot = b.y > base - 70;
+  // 하늘 끝: 보라 번개 구름 + 아래로 뾰족
+  const n = Math.ceil(J.W / 28) + 2, off = mod(S.scroll * 0.5, 28);
+  ctx.save();
+  ctx.fillStyle = '#1e1b4b';
+  for (let i = 0; i < n; i++) { const x = i * 28 - off; ell(ctx, x, 58, 20, 12); ctx.fill(); }
+  ctx.fillStyle = nearTop ? `rgba(239,68,68,${pulse + 0.2})` : `rgba(167,139,250,${pulse})`;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) { const x = i * 28 - off; ctx.moveTo(x - 8, 64); ctx.lineTo(x, 78); ctx.lineTo(x + 8, 64); }
+  ctx.fill();
+  if (Math.sin(J.t * 3.1) > 0.96) {                        // 번쩍!
+    const lx = mod(J.t * 400, J.W);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(lx, 66); ctx.lineTo(lx - 6, 80); ctx.lineTo(lx + 4, 82); ctx.lineTo(lx - 3, 96); ctx.stroke();
+  }
+  // 땅: 빨갛게 빛나는 가시
+  const m = Math.ceil(J.W / 22) + 2, off2 = mod(S.scroll, 22);
+  if (nearBot) J.glow(b.x, base, 80, 'rgba(239,68,68,.5)');
+  ctx.fillStyle = nearBot ? `rgba(248,113,113,${pulse + 0.2})` : `rgba(220,38,38,${pulse})`;
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < m; i++) { const x = i * 22 - off2; ctx.moveTo(x - 7, base + 1); ctx.lineTo(x, base - 12); ctx.lineTo(x + 7, base + 1); }
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 function drawEnt(ctx, e) {
@@ -736,6 +880,7 @@ function drawBG(ctx) {
     rr(ctx, x + 6, ly - 7, 12, 15, 4); ctx.fillStyle = '#dc2626'; ctx.fill();
     ctx.fillStyle = '#fde047'; ctx.fillRect(x + 10, ly - 2, 4, 5);
   }
+  drawDangerEdges(ctx);
 }
 function drawMid(ctx, x, base, m, st) {
   ctx.fillStyle = st.mid; ctx.strokeStyle = st.mid;
@@ -792,6 +937,7 @@ function drawTopBars(ctx) {
   if (S.shield > 0) chips.push(`🍯 ${Math.ceil(S.shield)}`);
   if (S.magnet > 0) chips.push(`🧲 ${Math.ceil(S.magnet)}`);
   if (S.dbl > 0) chips.push(`⭐x2 ${Math.ceil(S.dbl)}`);
+  if (S.pizzaGun > 0) chips.push(`🍕 ${Math.ceil(S.pizzaGun)}`);
   chips.forEach((c, i) => { J.roundRect(12 + i * 74, gy() + 8, 68, 22, 11, 'rgba(15,23,42,.8)'); J.text(c, 46 + i * 74, gy() + 19, { size: 13, color: '#fde68a' }); });
 }
 function drawTutorial(ctx) {
