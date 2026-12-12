@@ -20,7 +20,8 @@
 /* ================= 학생 맞춤 영역 (04번 최민준 「짱돌」) =================
    주인공: 회색 돌멩이 짱돌  /  적: 울퉁불퉁 돌·하트 돌·삼각형 돌·빛나는 돌·거대한 돌·보스 돌
    규칙 1) 돌 조각 50개 → 적이 더 아프게 때려요   2) 돌 조각 10개마다 능력 카드   3) 돌 조각 100개 → 보스 등장
-   v2) 돌 조각 20개마다 12가지 중 하나로 랜덤 진화!  · 75개에 새 맵 「용암 골짜기」 · 보스 체력이 내 힘에 맞춰 늘어나요 */
+   v2) 돌 조각 20개마다 12가지 중 하나로 랜덤 진화!  · 75개에 새 맵 「용암 골짜기」 · 보스 체력이 내 힘에 맞춰 늘어나요
+   v3) 진화가 겹쳐요(능력이 모두 함께 작동) · 머리띠·어깨 갑옷·진화 보석·발밑 마법진으로 더 멋있는 짱돌 */
 const CARD_EVERY = 10, ANGRY_AT = 50, BOSS_AT = 100, EVO_EVERY = 20, LAVA_AT = 75;
 const ME = { speed: 235, r: 19, col: ['#f3f4f6', '#9ca3af', '#374151'] };       // 주인공만 회색!
 const BASE = { dmg: 5, fire: 0.5, range: 240, bullet: 6 };                       // 공격력 5 → 보통 적은 한 방
@@ -83,13 +84,15 @@ function saveRec(won, grade) {
 let c;   // 그리기 도구(ctx)
 let me, shots, foes, eshots, items, shards, stage, spawnT, fireT, up, cardUI, pendingCards, boss, bossOn, banner, stats, pw, credits, deco, clouds, demo, dangerT;
 let evo, evoN, evoUI, pendingEvo, usedEvo, bolts, spikeT, steelT;   // v2 진화
+let evos = [];   // v3: 진화가 차곡차곡 겹쳐요 (evo = 가장 최근 진화)
+function has(id) { return evos.some(e => e.id === id); }
 
 J.start({
   id: 'jjangdol-04', title: '짱돌', author: '04번 최민준', lives: 3, stars: [800, 2500, 4500],
   desc: '들판에 돌 군단이 쳐들어왔어요! 회색 돌멩이 짱돌이 돌을 던져 물리쳐요.',
   sound: { sfx: 'heavy', bgm: 'epic' },
-  howto: ['⬅️➡️⬆️⬇️ 방향키나 화면을 끌어서 움직여요', '돌은 가까운 적에게 저절로 날아가요', '돌 조각 10개마다 능력 카드, 20개마다 진화해요!', '돌 조각 100개면 보스가 나와요'],
-  update_note: 'v2 업데이트: 12가지 랜덤 진화 · 새 맵 용암 골짜기 · 더 튼튼한 보스',
+  howto: ['⬅️➡️⬆️⬇️ 방향키나 화면을 끌어서 움직여요', '돌은 가까운 적에게 저절로 날아가요', '돌 조각 10개마다 능력 카드, 20개마다 진화가 겹쳐요!', '돌 조각 100개면 보스가 나와요'],
+  update_note: 'v3 업데이트: 진화가 차곡차곡 겹쳐요 · 머리띠 짱돌로 더 멋있게!',
   theme: { bg1: '#14532d', bg2: '#16a34a', accent: '#4ade80' },
   init() {
     me = { x: J.W / 2, y: J.H * 0.55, r: ME.r, vx: 0, vy: 0, step: 0, lookX: 0, lookY: -1, recoil: 0, tilt: 0 };
@@ -98,7 +101,7 @@ J.start({
     banner = null; credits = null; dangerT = 0;
     pw = { triple: 0, magnet: 0, shield: 0 };
     stats = { kills: 0, maxCombo: 0, time: 0, bossKilled: false, hurt: 0 };
-    evo = null; evoN = 0; evoUI = null; pendingEvo = 0; usedEvo = []; bolts = []; spikeT = 2.5; steelT = 3;
+    evo = null; evos = []; evoN = 0; evoUI = null; pendingEvo = 0; usedEvo = []; bolts = []; spikeT = 2.5; steelT = 3;
     if (!deco) makeDeco();
   },
   idle(dt) { if (demo) demo.t += dt; },
@@ -113,7 +116,7 @@ J.start({
     if (pendingEvo > 0) { openEvo(); return; }
     if (pendingCards > 0) { openCards(); return; }
     for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].t -= dt; if (bolts[i].t <= 0) bolts.splice(i, 1); }
-    if (evo) evoTick(dt);
+    if (evos.length) evoTick(dt);
     if (shards >= BOSS_AT && !bossOn) { summonBoss(); }
     for (const k in pw) pw[k] = Math.max(0, pw[k] - dt);
     dangerT += dt;
@@ -121,7 +124,7 @@ J.start({
     // ---- 짱돌 움직이기 (방향키 · 화면 끌기)
     const a = J.axis(), m = Math.hypot(a.x, a.y);
     const ax = m > 1 ? a.x / m : a.x, ay = m > 1 ? a.y / m : a.y;
-    const mySp = ME.speed * (evo && evo.id === 'wind' ? 1.4 : 1);
+    const mySp = ME.speed * (has('wind') ? 1.4 : 1);
     me.vx = J.lerp(me.vx, ax * mySp, dt * 12); me.vy = J.lerp(me.vy, ay * mySp, dt * 12);
     me.x = J.clamp(me.x + me.vx * dt, 22, J.W - 22); me.y = J.clamp(me.y + me.vy * dt, 96, J.H - 40);
     me.step += Math.hypot(me.vx, me.vy) * dt * 0.06;
@@ -137,7 +140,7 @@ J.start({
       const base = Math.atan2(tg.y - me.y, tg.x - me.x);
       const dirs = volley();
       const sp = 470 + up.rng * 25;
-      for (const d of dirs) shots.push({ x: me.x, y: me.y - 4, vx: Math.cos(base + d) * sp, vy: Math.sin(base + d) * sp, r: BASE.bullet + up.rng * 1.6 + evoN * 0.6, go: 0, spin: J.rand(0, 6), tr: [], col: evo ? evo.shot : null, pierce: evo && evo.id === 'star' ? 2 : 0, hitList: [] });
+      for (const d of dirs) shots.push({ x: me.x, y: me.y - 4, vx: Math.cos(base + d) * sp, vy: Math.sin(base + d) * sp, r: BASE.bullet + up.rng * 1.6 + evoN * 0.6, go: 0, spin: J.rand(0, 6), tr: [], col: evo ? evo.shot : null, cols: evos.map(e => e.shot), pierce: has('star') ? 2 : 0, hitList: [] });
       J.sfx.shoot(); me.recoil = 1;
     }
 
@@ -175,7 +178,7 @@ J.start({
       }
       if (!used && boss && boss.mode !== 'dead' && J.hit(s, boss)) {
         used = true; hurtBoss(power, s.x, s.y);
-        if (evo && evo.id === 'poison') boss.poison = 3;
+        if (has('poison')) boss.poison = 3;
       }
       if (used) shots.splice(i, 1);
     }
@@ -201,7 +204,7 @@ J.start({
     if (boss && boss.mode !== 'dead' && boss.mode !== 'enter' && J.hit(boss, meHit)) dmg(BOSS.touch + angry, '보스 돌에 깔렸어요! (즉사)');
 
     // ---- 아이템 (돌 조각 · 하트 · 파워업)
-    const pull = pw.magnet > 0 || (evo && evo.id === 'magnet') ? 9999 : 85 + up.rng * 12;
+    const pull = pw.magnet > 0 || has('magnet') ? 9999 : 85 + up.rng * 12;
     if (st.lava && Math.random() < dt * 5) J.burst(J.rand(0, J.W), J.rand(70, J.H), { n: 1, color: ['#fb923c', '#fde047'], speed: 20, gravity: -60, size: 3, life: 1.2 });
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]; it.t += dt;
@@ -235,10 +238,10 @@ J.start({
 });
 
 /* ============================== 규칙 도우미 ============================== */
-function fireGap() { return Math.max(0.11, BASE.fire * Math.pow(0.8, up.spd) * (evo && evo.id === 'wind' ? 0.8 : 1)); }
-function myPower() { return BASE.dmg + up.atk * 5 + evoN + (evo && evo.id === 'fire' ? 3 : 0) + (evo && evo.id === 'diamond' ? 6 : 0); }
+function fireGap() { return Math.max(0.11, BASE.fire * Math.pow(0.8, up.spd) * (has('wind') ? 0.8 : 1)); }
+function myPower() { return BASE.dmg + up.atk * 5 + evoN + (has('fire') ? 3 : 0) + (has('diamond') ? 6 : 0); }
 function volley() {
-  const twin = evo && evo.id === 'twin';
+  const twin = has('twin');
   if (pw.triple > 0) return twin ? [-0.38, -0.13, 0.13, 0.38] : [-0.26, 0, 0.26];
   return twin ? [-0.1, 0.1] : [0];
 }
@@ -258,8 +261,9 @@ function hurtBoss(n, x, y) {
 }
 /* ---- v2 진화 능력 ---- */
 function evoOnHit(f, s, power) {
-  if (!evo) return;
-  const id = evo.id;
+  for (const e of evos) evoHitOne(e.id, f, power);
+}
+function evoHitOne(id, f, power) {
   if (id === 'fire') J.burst(f.x, f.y, { n: 8, color: ['#fb923c', '#fde047', '#ef4444'], speed: 120, gravity: -120, size: 4 });
   else if (id === 'ice') { f.slow = 2.2; J.burst(f.x, f.y, { n: 8, color: ['#e0f2fe', '#7dd3fc', '#fff'], speed: 130, shape: 'star', gravity: 0, size: 4 }); J.sfx.tone(1568, 0.06, 'triangle', 0.05); }
   else if (id === 'thunder') {
@@ -273,14 +277,15 @@ function evoOnHit(f, s, power) {
   else if (id === 'diamond') J.sparkle(f.x, f.y - 8, '#99f6e4');
 }
 function evoTick(dt) {
-  if (evo.id === 'spike') {
+  if (has('spike')) {
     spikeT -= dt;
     if (spikeT <= 0) {
       spikeT = 2.5;
       for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; shots.push({ x: me.x, y: me.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, r: 6, go: 0, spin: a, tr: [], col: '#bef264', pierce: 0, hitList: [], spike: true }); }
       J.sfx.tone(700, 0.1, 'square', 0.06, 1400); J.burst(me.x, me.y, { n: 12, color: ['#bef264', '#65a30d'], speed: 200, gravity: 0, size: 3 });
     }
-  } else if (evo.id === 'steel') {
+  }
+  if (has('steel')) {
     steelT -= dt;
     if (steelT <= 0) {
       steelT = 12;
@@ -288,14 +293,14 @@ function evoTick(dt) {
     }
   }
   if (Math.random() < dt * 6) {
-    const k = evo.id === 'fire' || evo.id === 'volcano' ? ['#fb923c', '#fde047'] : [evo.col[1], '#fff'];
+    const e = J.pick(evos), k = e.id === 'fire' || e.id === 'volcano' ? ['#fb923c', '#fde047'] : [e.col[1], '#fff'];
     J.burst(me.x + J.rand(-14, 14), me.y + J.rand(-10, 10), { n: 1, color: k, speed: 20, gravity: -70, size: 3, life: 0.6 });
   }
 }
 function openEvo() {
   pendingEvo--;
-  let pool = EVOS.filter(e => !usedEvo.includes(e.id));
-  if (!pool.length) { usedEvo = evo ? [evo.id] : []; pool = EVOS.filter(e => !usedEvo.includes(e.id)); }
+  const pool = EVOS.filter(e => !has(e.id));   // v3: 이미 가진 진화는 빼고 새 진화를 더해요
+  if (!pool.length) return;
   const pick = J.pick(pool);
   evoUI = { t: 0, pick, done: false, tick: 0, show: 0 };
   J.sfx.tone(110, 0.3, 'sawtooth', 0.14, 220); J.shake(0.3); J.flash('gold', 0.5);
@@ -308,16 +313,20 @@ function updateEvo(dt) {
     if (u.tick <= 0 && u.t < 2.1) { u.tick = gap; u.show = (u.show + 1) % EVOS.length; J.sfx.tone(600 + u.show * 40, 0.04, 'square', 0.04); }
     if (u.t >= 2.1) {
       u.done = true; u.doneT = u.t;
-      evo = u.pick; evoN++; usedEvo.push(evo.id); spikeT = 1; steelT = 0.5;
+      evo = u.pick; evos.push(evo); evoN++; usedEvo.push(evo.id); spikeT = 1; steelT = 0.5;
       J.sfx.power(); J.sfx.chord([523, 659, 784, 1046, 1319], 0.06, 0.4);
       J.flash('gold', 1); J.shake(0.5); J.punch(1.08); J.hitstop(0.1);
       J.burst(J.W / 2, J.H * 0.45, { n: 60, color: [evo.col[0], evo.col[1], '#fff', '#fde047'], speed: 380, shape: 'star', gravity: 0 });
       J.burst(me.x, me.y, { n: 30, color: [evo.col[1], '#fff'], speed: 260, shape: 'star', gravity: 0 });
+      if (evos.length >= 2) {   // v3: 겹친 진화 → 합체 연출
+        J.sfx.chord([392, 523, 659, 784, 1046].map(f => f * (1 + evos.length * 0.06)), 0.05, 0.5, 'triangle', 0.07);
+        for (let k = 0; k < evos.length; k++) { const a = k / evos.length * Math.PI * 2; J.burst(J.W / 2 + Math.cos(a) * 90, J.H * 0.45 + Math.sin(a) * 90, { n: 14, color: [evos[k].col[1], '#fff'], speed: 200, shape: 'star', gravity: 0 }); }
+      }
     }
     return;
   }
   if (u.t - u.doneT > 3 || (u.t - u.doneT > 0.8 && (J.action() || J.input.pointer.tapped))) {
-    J.pop(me.x, me.y - 44, evo.name + '!', { size: 24, color: evo.col[0], life: 1.2 });
+    J.pop(me.x, me.y - 44, evos.length >= 2 ? evos.length + '단 합체 ' + evo.name + '!' : evo.name + '!', { size: 24, color: evo.col[0], life: 1.2 });
     J.invuln = Math.max(J.invuln, 1);
     evoUI = null;
   }
@@ -493,7 +502,7 @@ function summonBoss() {
   for (const f of foes) { J.smoke(f.x, f.y); J.burst(f.x, f.y, { n: 8, color: f.d.col, speed: 120 }); }
   foes = []; eshots = [];
   // v2: 보스 체력 = 내 1초 공격 힘 × 38초 (최소 400) → 강해져도 금방 안 쓰러져요
-  const dps = myPower() * volley().length * (evo && evo.id === 'star' ? 1.5 : 1) / fireGap();
+  const dps = myPower() * volley().length * (has('star') ? 1.5 : 1) / fireGap();
   const hp = Math.round(Math.max(BOSS.hp, dps * BOSS_SEC) / 10) * 10;
   boss = { x: J.W / 2, y: -100, r: BOSS.r, hp, max: hp, t: 0, mode: 'enter', cd: 1.5, pat: 0, hitT: 0, seed: lumps(14), tx: 0, ty: 0, poison: 0, pt: 0, rage: false };
   setStage(STAGES.length - 1); sayJjangdol(); J.shake(1); J.flash('hurt', 1);
@@ -660,9 +669,11 @@ function drawMe() {
   if (pw.triple > 0) J.glow(me.x, me.y, 46, 'rgba(250,204,21,.45)');
   if (pw.magnet > 0) { c.strokeStyle = 'rgba(56,189,248,.5)'; c.lineWidth = 2; for (let k = 0; k < 2; k++) { const rr = 26 + ((J.t * 50 + k * 25) % 50); c.globalAlpha = (blink ? 0.4 : 1) * (1 - (rr - 26) / 50); c.beginPath(); c.arc(me.x, me.y, rr, 0, 7); c.stroke(); } c.globalAlpha = blink ? 0.4 : 1; }
   const myR = me.r + evoN * 1.5;
-  if (evo) { J.glow(me.x, me.y - bob, myR * 2.4, hexA(evo.col[1], 0.4)); drawEvoBack(evo.id, me.x, me.y - bob, myR, J.t); }
+  drawHeroAura(me.x, me.y - bob, myR, J.t, evos);
+  for (const e of evos) drawEvoBack(e.id, me.x, me.y - bob, myR, J.t);
   drawRock(me.x, me.y - bob, myR, 'hex', evo ? evo.col : ME.col, { t: J.t, rot: me.tilt, sq: -me.recoil * 0.08, lx: me.lookX, ly: me.lookY, mood: 'hero', facet: true });
-  if (evo) drawEvoFront(evo.id, me.x, me.y - bob, myR, J.t);
+  drawHeroGear(me.x, me.y - bob, myR, me.tilt, J.t, me.vx, evos);
+  drawEvoFronts(me.x, me.y - bob, myR, J.t, evos);
   if (rec.cleared) {   // 해금: 황금 왕관
     const x = me.x, y = me.y - bob - me.r - 4;
     c.fillStyle = '#facc15'; c.strokeStyle = '#854d0e'; c.lineWidth = 2;
@@ -673,6 +684,82 @@ function drawMe() {
     c.beginPath(); c.arc(me.x, me.y - bob, me.r + 12, 0, 7); c.fill(); c.stroke();
   }
   c.restore();
+}
+/* ---- v3: 더 멋있는 짱돌 (머리띠 · 어깨 갑옷 · 진화 오라) ---- */
+function drawHeroAura(x, y, r, t, list) {
+  if (!list.length) { J.glow(x, y, r * 1.9, 'rgba(226,232,240,.25)'); return; }
+  for (let k = 0; k < list.length; k++) J.glow(x + Math.cos(t * 2 + k * 2.1) * 4, y + Math.sin(t * 2 + k * 2.1) * 4, r * (2.2 + k * 0.25), hexA(list[k].col[1], 0.32 / Math.sqrt(k + 1)));
+  // 발밑 마법진: 진화 개수만큼 빛나는 고리
+  c.save(); c.translate(x, y + r * 0.95); c.scale(1, 0.32);
+  for (let k = 0; k < list.length; k++) {
+    const rr = r * (1.25 + k * 0.28), rot = t * (k % 2 ? -1.3 : 1.6);
+    c.strokeStyle = hexA(list[k].col[1], 0.8); c.lineWidth = 3;
+    c.setLineDash([10, 7]); c.lineDashOffset = rot * 20; c.beginPath(); c.arc(0, 0, rr, 0, 7); c.stroke();
+  }
+  c.setLineDash([]);
+  if (list.length >= 2) {   // 2단 이상: 회전하는 별 마크
+    star5(0, 0, r * 1.1, t * 0.8); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke();
+  }
+  c.restore();
+  // 진화 보석이 짱돌 주위를 빙글빙글
+  for (let k = 0; k < list.length; k++) {
+    const a = t * 2.2 + k / list.length * Math.PI * 2, gx = x + Math.cos(a) * r * 1.9, gy = y + Math.sin(a) * r * 0.75 - r * 0.2;
+    if (Math.sin(a) < 0) continue;   // 앞쪽 보석만 (뒤쪽은 몸에 가려요)
+    drawEvoGem(gx, gy, 6.5, list[k], t + k);
+  }
+}
+function drawEvoGem(x, y, s, e, t) {
+  c.save(); c.translate(x, y); c.rotate(Math.sin(t * 3) * 0.3);
+  J.glow(0, 0, s * 3, hexA(e.col[1], 0.6));
+  c.beginPath(); c.moveTo(0, -s * 1.4); c.lineTo(s, -s * 0.3); c.lineTo(s * 0.6, s * 1.1); c.lineTo(-s * 0.6, s * 1.1); c.lineTo(-s, -s * 0.3); c.closePath();
+  const g = c.createLinearGradient(0, -s, 0, s); g.addColorStop(0, e.col[0]); g.addColorStop(1, e.col[1]);
+  c.fillStyle = g; c.fill(); c.lineWidth = 1.8; c.strokeStyle = e.col[2]; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.moveTo(-s * 0.3, -s * 0.8); c.lineTo(0, -s * 0.3); c.lineTo(-s * 0.55, -s * 0.2); c.closePath(); c.fill();
+  c.restore();
+}
+function drawHeroGear(x, y, r, tilt, t, vx, list) {
+  const n = list.length, bandCol = n ? list[n - 1].col[1] : '#dc2626', bandDark = n ? list[n - 1].col[2] : '#7f1d1d';
+  c.save(); c.translate(x, y); c.rotate(tilt || 0); c.lineJoin = 'round'; c.lineCap = 'round';
+  // 휘날리는 머리띠 꼬리 (달리는 반대쪽으로)
+  const dir = (vx || 0) > 20 ? -1 : (vx || 0) < -20 ? 1 : -1, sp = Math.min(1, Math.abs(vx || 0) / 200);
+  for (let k = 0; k < 2; k++) {
+    const len = r * (1.1 + k * 0.25) * (0.8 + sp * 0.5), wv = Math.sin(t * 12 + k * 1.5) * r * 0.18, bx = dir * r * 0.9, by = -r * 0.55;
+    c.fillStyle = k ? bandDark : bandCol; c.strokeStyle = '#111827'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(bx, by - 3);
+    c.quadraticCurveTo(bx + dir * len * 0.5, by - 4 + wv + k * 6, bx + dir * len, by + wv * 1.4 + k * 10 - sp * 8);
+    c.lineTo(bx + dir * len * 0.92, by + 7 + wv * 1.4 + k * 10 - sp * 8);
+    c.quadraticCurveTo(bx + dir * len * 0.45, by + 5 + wv + k * 6, bx, by + 4); c.closePath(); c.fill(); c.stroke();
+  }
+  // 머리띠
+  c.beginPath(); c.moveTo(-r * 1.0, -r * 0.48); c.quadraticCurveTo(0, -r * 0.72, r * 1.0, -r * 0.48);
+  c.lineTo(r * 0.98, -r * 0.3); c.quadraticCurveTo(0, -r * 0.52, -r * 0.98, -r * 0.3); c.closePath();
+  c.fillStyle = bandCol; c.fill(); c.lineWidth = 2; c.strokeStyle = '#111827'; c.stroke();
+  // 이마 금속판 + 진화 단계 문양
+  c.beginPath(); c.moveTo(-r * 0.24, -r * 0.62); c.lineTo(r * 0.24, -r * 0.62); c.lineTo(r * 0.2, -r * 0.4); c.lineTo(-r * 0.2, -r * 0.4); c.closePath();
+  const mg = c.createLinearGradient(0, -r * 0.62, 0, -r * 0.4); mg.addColorStop(0, '#f8fafc'); mg.addColorStop(1, '#64748b');
+  c.fillStyle = mg; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#1e293b'; c.stroke();
+  if (n) { star5(0, -r * 0.51, r * 0.1, 0); c.fillStyle = '#facc15'; c.fill(); }
+  // 볼의 결의 상처 + 어깨 갑옷 (진화하면 생겨요)
+  c.strokeStyle = 'rgba(17,24,39,.65)'; c.lineWidth = Math.max(1.5, r * 0.06);
+  c.beginPath(); c.moveTo(r * 0.5, r * 0.02); c.lineTo(r * 0.72, r * 0.18); c.moveTo(r * 0.56, r * 0.2); c.lineTo(r * 0.68, r * 0.04); c.stroke();
+  if (n >= 1) for (const sd of [-1, 1]) {
+    c.save(); c.translate(sd * r * 0.92, r * 0.12); c.rotate(sd * 0.35);
+    c.beginPath(); c.ellipse(0, 0, r * 0.32, r * 0.22, 0, Math.PI, 0); c.closePath();
+    c.fillStyle = list[0].col[1]; c.fill(); c.lineWidth = 2; c.strokeStyle = '#111827'; c.stroke();
+    if (n >= 3) { c.beginPath(); c.moveTo(-r * 0.1, -r * 0.18); c.lineTo(0, -r * 0.5); c.lineTo(r * 0.1, -r * 0.18); c.closePath(); c.fillStyle = '#e2e8f0'; c.fill(); c.stroke(); }
+    c.restore();
+  }
+  c.restore();
+}
+// 머리 위에 올라가는 장식은 겹치지 않게 양옆으로 나눠요
+const TOP_EVO = ['thunder', 'magnet', 'volcano', 'star'];
+function drawEvoFronts(x, y, r, t, list) {
+  const sorted = list.slice().sort((a, b) => (a.id === 'steel' ? -1 : 0) - (b.id === 'steel' ? -1 : 0));
+  let ti = 0; const offs = [0, -0.75, 0.75, -1.4, 1.4];
+  for (const e of sorted) {
+    if (TOP_EVO.includes(e.id)) { const o = offs[ti++ % offs.length]; drawEvoFront(e.id, x + o * r, y + Math.abs(o) * r * 0.35, r * (o ? 0.85 : 1), t); }
+    else drawEvoFront(e.id, x, y, r, t);
+  }
 }
 function drawFoe(f) {
   const d = f.d, lx = (me.x - f.x) / (J.dist(f, me) || 1), ly = (me.y - f.y) / (J.dist(f, me) || 1);
@@ -710,7 +797,7 @@ function drawBoss() {
 function drawShot(s) {
   c.save();
   if (s.col) J.glow(s.x, s.y, s.r * 2.6, hexA(s.col, 0.45));
-  for (let i = 0; i < s.tr.length; i += 2) { c.globalAlpha = (i / s.tr.length) * 0.4; c.fillStyle = s.col || '#e5e7eb'; c.beginPath(); c.arc(s.tr[i], s.tr[i + 1], s.r * (0.4 + i / s.tr.length * 0.5), 0, 7); c.fill(); }
+  for (let i = 0; i < s.tr.length; i += 2) { c.globalAlpha = (i / s.tr.length) * 0.4; c.fillStyle = s.cols && s.cols.length > 1 ? s.cols[(i / 2) % s.cols.length] : s.col || '#e5e7eb'; c.beginPath(); c.arc(s.tr[i], s.tr[i + 1], s.r * (0.4 + i / s.tr.length * 0.5), 0, 7); c.fill(); }
   c.globalAlpha = 1; c.translate(s.x, s.y); c.rotate(s.spin);
   const g = c.createRadialGradient(-s.r * 0.3, -s.r * 0.3, 1, 0, 0, s.r * 1.2); g.addColorStop(0, '#f9fafb'); g.addColorStop(1, s.col || '#6b7280');
   c.fillStyle = g; c.strokeStyle = '#374151'; c.lineWidth = 2;
@@ -816,14 +903,18 @@ function drawEvo() {
   c.globalAlpha = 1;
   if (u.done) { J.glow(cx, cy, 150, hexA(e.col[1], 0.6)); c.save(); c.translate(cx, cy); c.rotate(u.t); c.fillStyle = hexA(e.col[0], 0.18); for (let k = 0; k < 12; k++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-14, -170); c.lineTo(14, -170); c.closePath(); c.fill(); } c.restore(); }
   const pop = u.done ? 1 + Math.max(0, 0.3 - (u.t - u.doneT)) * 1.2 : 1;
-  drawEvoBack(e.id, cx, cy, R * pop, J.t);
+  const show = u.done ? evos : evos.concat([e]);   // v3: 지금까지의 진화가 모두 겹쳐 보여요
+  drawHeroAura(cx, cy, R * pop, J.t, show);
+  for (const s of show) drawEvoBack(s.id, cx, cy, R * pop, J.t);
   drawRock(cx, cy, R * pop, 'hex', e.col, { t: J.t, mood: 'hero', facet: true, ly: -0.3 });
-  drawEvoFront(e.id, cx, cy, R * pop, J.t);
+  drawHeroGear(cx, cy, R * pop, 0, J.t, 0, show);
+  drawEvoFronts(cx, cy, R * pop, J.t, show);
   J.text(u.done ? '진화했어요!' : '짱돌이 진화해요…', cx, cy - 170, { size: 30, color: '#fde047' });
   J.text(`${u.done ? evoN : evoN + 1}번째 진화 · 돌 조각 ${shards}개`, cx, cy - 138, { size: 14, color: '#cbd5e1' });
   J.text(e.name, cx, cy + 92, { size: u.done ? 32 : 24, color: u.done ? e.col[0] : '#fff' });
   if (u.done) {
     J.text(e.desc, cx, cy + 128, { size: 16, color: '#fef9c3' });
+    if (evos.length >= 2) J.text(evos.length + '단 합체: ' + evos.map(v => v.name.replace(' 돌', '')).join(' + '), cx, cy + 154, { size: 14, color: '#a5f3fc' });
     if (u.t - u.doneT > 0.8) J.text('화면을 누르면 계속해요', cx, H - 40, { size: 13, color: '#94a3b8' });
   }
 }
@@ -929,7 +1020,8 @@ function drawHUD() {
     const ek = (shards % EVO_EVERY) / EVO_EVERY;
     J.roundRect(W - 154, 78, 144, 24, 12, 'rgba(15,23,42,.72)', evo ? evo.col[1] : 'rgba(255,255,255,.18)');
     c.beginPath(); c.arc(W - 140, 90, 7, 0, 7); c.fillStyle = evo ? evo.col[1] : '#9ca3af'; c.fill();
-    J.text(evo ? evo.name : '진화 전', W - 128, 90, { size: 12, align: 'left', color: '#fff' });
+    J.text(evo ? (evos.length >= 2 ? evos.length + '단 진화' : evo.name) : '진화 전', W - 128, 90, { size: 12, align: 'left', color: '#fff' });
+    for (let k = 0; k < evos.length; k++) drawEvoGem(W - 146 + k * 15, 112, 5, evos[k], J.t + k);   // 모은 진화 보석
     J.roundRect(W - 62, 87, 46, 7, 3, 'rgba(255,255,255,.15)'); J.roundRect(W - 62, 87, 46 * ek, 7, 3, evo ? evo.col[0] : '#fde047');
   }
   // 왼쪽 아래: 능력 카드 보관함
@@ -1041,7 +1133,9 @@ function drawTitle() {
   const sx = J.lerp(cx, tgt.x, prog), sy = J.lerp(cy, tgt.y, prog) - Math.sin(prog * Math.PI) * 30;
   drawShot({ x: sx, y: sy, r: 6, spin: t * 14, tr: [] });
   const dl = Math.hypot(tgt.x - cx, tgt.y - cy) || 1;
+  drawHeroAura(cx, cy + Math.sin(t * 3) * 3, 26, t, []);
   drawRock(cx, cy + Math.sin(t * 3) * 3, 26, 'hex', ME.col, { t, lx: (tgt.x - cx) / dl, ly: (tgt.y - cy) / dl, mood: 'hero', facet: true, sq: prog < 0.15 ? -0.08 : 0 });
+  drawHeroGear(cx, cy + Math.sin(t * 3) * 3, 26, 0, t, 0, []);
   if (rec.cleared) J.text('👑', cx, cy - 40, { size: 24 });
   // 로고
   const ly = H * 0.15, size = Math.min(W * 0.27, 120);
