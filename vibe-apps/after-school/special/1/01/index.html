@@ -38,6 +38,7 @@
    - v6: 적 체력 대폭 늘림(2.2배) · 보스 체력 늘림 · 새 적 「결정 기사」(방패를 들면 거의 안 아파요, 대왕이 불러요)
    - v7: 적들이 더 빨리 와요(1.35배) · 보스도 빨라짐 · 새 보스 「결정 거미 여왕」(점프 내려찍기·거미줄) · 새 적 「결정 거미」(줄을 바꾸며 빨리 와요)
    - v8: 넉백 없앰(베어도 적이 뒤로 안 밀려요, 부딪힌 적은 붙어서 깨물어요) · 새 보스 「결정 해골 마왕」(순간이동 지팡이 내려치기·결정 구슬·해골 부르기, 첫 보스로 등장) · 새 적 「결정 해골」(뼈다귀를 던지고, 쓰러져도 한 번 다시 일어나요)
+   - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -197,6 +198,34 @@ const TIERS = [
 ];
 const tierOf = (lv) => { let t = 0; TIERS.forEach((x, i) => { if (lv >= x.min) t = i; }); return t; };
 
+/* ---------------- v9: 검 말고 다른 장비도 강화! (갑옷 · 반지) ---------------- */
+// 갑옷 = 받는 피해가 줄어요 (1강마다 -2%, 30강이면 -60%) · 반지 = 치명타 +1%/강, 몬스터를 베면 광물 보너스 3%/강
+const ARMOR = ['..kk....kk..', '.kBBk..kBBk.', 'kBLBBkkBBLBk', 'kBBBBBBBBBBk', '.kkBBLLBBkk.', '..kBBooBBk..', '..kBBBBBBk..', '..kBLBBLBk..', '..kBBBBBBk..', '..kkkkkkkk..'];
+const RING = ['...kkk...', '..kLook..', '...kok...', '..kBBBk..', '.kBk.kBk.', 'kBk...kBk', 'kBk...kBk', '.kBk.kBk.', '..kBBBk..', '...kkk...'];
+const GEARS = {
+  armor: { name: '갑옷', max: 30, map: ARMOR, sc: 4.6, tiers: [
+    { min: 0, name: '가죽 갑옷', B: '#a16207', L: '#fde68a', o: '#78350f', glow: 'rgba(161,98,7,.35)' },
+    { min: 5, name: '철 갑옷', B: '#64748b', L: '#e2e8f0', o: '#334155', glow: 'rgba(100,116,139,.45)' },
+    { min: 10, name: '결정 갑옷', B: '#06b6d4', L: '#ecfeff', o: '#a855f7', glow: 'rgba(6,182,212,.55)' },
+    { min: 20, name: '황금 갑옷', B: '#f59e0b', L: '#fef08a', o: '#ef4444', glow: 'rgba(250,204,21,.65)' },
+    { min: 30, name: '용비늘 갑옷', B: '#b91c1c', L: '#fca5a5', o: '#facc15', glow: 'rgba(185,28,28,.7)' }] },
+  ring: { name: '반지', max: 30, map: RING, sc: 4.4, tiers: [
+    { min: 0, name: '구리 반지', B: '#b45309', L: '#fed7aa', o: '#9ca3af', glow: 'rgba(180,83,9,.35)' },
+    { min: 5, name: '은 반지', B: '#94a3b8', L: '#ffffff', o: '#60a5fa', glow: 'rgba(148,163,184,.45)' },
+    { min: 10, name: '사파이어 반지', B: '#eab308', L: '#ffffff', o: '#2563eb', glow: 'rgba(37,99,235,.55)' },
+    { min: 20, name: '루비 반지', B: '#facc15', L: '#ffffff', o: '#dc2626', glow: 'rgba(220,38,38,.6)' },
+    { min: 30, name: '무지개 반지', B: '#a855f7', L: '#ffffff', o: '#22d3ee', glow: 'rgba(168,85,247,.7)' }] },
+};
+const GEAR_KEYS = ['sword', 'armor', 'ring'];
+const gearLv = (g) => g === 'armor' ? G.armorLv : g === 'ring' ? G.ringLv : G.lv;
+const gearTierI = (g, lv) => { let t = 0; GEARS[g].tiers.forEach((x, i) => { if (lv >= x.min) t = i; }); return t; };
+const gearTier = (g, lv) => GEARS[g].tiers[gearTierI(g, lv)];
+const gearPal = (g, lv) => { const t = gearTier(g, lv); return palWith({ B: t.B, L: t.L, o: t.o }); };
+const gearCost = (lv) => 3 + lv;
+const gearChance = (lv) => J.clamp(1 - lv * 0.03 + G.chance, 0.05, 1);
+const armorRed = () => Math.min(0.6, (G ? G.armorLv : 0) * 0.02);
+function drawGear(g, lv, x, y, s, o = {}) { spr(g + gearTierI(g, lv), GEARS[g].map, gearPal(g, lv), x, y, s, Object.assign({ ay: 0.5 }, o)); }
+
 const SPR = {};
 function sprC(key, map, pal) {
   if (SPR[key]) return SPR[key];
@@ -312,6 +341,7 @@ function newGame() {
   G = {
     scene: 'forge', stage: 1, lv: SAVE.clears > 0 ? 1 : 0, minerals: START_GEMS,
     items: { potion: 1, shield: 0, luck: 0, bomb: 0, fire: 0 },
+    gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -346,10 +376,56 @@ function clang(x, y) {
 /* ---------------- 대장간: 강화 · 뽑기 ---------------- */
 function doEnhance() {
   if (G.anim || G.settings) return;
+  if (G.gear !== 'sword') { doGearEnhance(G.gear); return; }          // v9
   const cost = enhCost(G.lv), L = forgeL();
   if (G.lv >= MAX_LV) { J.pop(L.ax, L.fy - 120 * L.u, '벌써 최강 100강이에요!', { size: 22, color: '#f59e0b', life: 1.3 }); J.sfx.chord([1047, 1319, 1568], 0.05, 0.3, 'triangle', 0.05); J.sparkle(L.ax, L.fy - 70 * L.u, '#fde047'); return; }
   if (G.minerals < cost) { noGem(L.ax, L.fy - 60); return; }
   G.minerals -= cost; G.anim = { type: 'enh', t: 0, hits: 0 }; G.didEnh = true; J.sfx.click();
+}
+/* v9: 갑옷·반지 강화 */
+function selectGear(g) {
+  if (G.anim || G.settings || G.gear === g) return;
+  const L = forgeL(); G.gear = g; if (g !== 'sword') G.didGear = true;
+  J.sfx.tone(g === 'armor' ? 520 : g === 'ring' ? 1320 : 880, 0.08, 'square', 0.05, g === 'ring' ? 1760 : 1040);
+  J.sfx.tone(g === 'armor' ? 260 : 1760, 0.06, 'triangle', 0.03, 0, 0.06);
+  burst(L.ax, L.fy - 62 * L.u, { n: 14, color: ['#fff', '#facc15', g === 'sword' ? TIERS[tierOf(G.lv)].B : gearTier(g, gearLv(g)).B], speed: 180, shape: 'star', size: 4, life: 0.5 });
+  J.pop(L.ax, L.fy - 120 * L.u, g === 'sword' ? '검을 올렸어요' : GEARS[g].name + '을 올렸어요', { size: 17, color: '#2563eb', life: 0.8 });
+}
+function doGearEnhance(g) {
+  const L = forgeL(), D = GEARS[g], lv = gearLv(g);
+  if (lv >= D.max) { J.pop(L.ax, L.fy - 120 * L.u, `${D.name}은 벌써 최강이에요!`, { size: 20, color: '#f59e0b', life: 1.3 }); J.sfx.chord([1047, 1319, 1568], 0.05, 0.3, 'triangle', 0.05); J.sparkle(L.ax, L.fy - 70 * L.u, '#fde047'); return; }
+  const cost = gearCost(lv);
+  if (G.minerals < cost) { noGem(L.ax, L.fy - 60); return; }
+  G.minerals -= cost; G.anim = { type: 'enh', t: 0, hits: 0, gear: g }; G.didEnh = true; J.sfx.click();
+}
+function gearEffect(g) {
+  return g === 'armor' ? `받는 피해 -${Math.round(armorRed() * 100)}%` : `치명타 +${G.ringLv}% · 광물 보너스 ${G.ringLv * 3}%`;
+}
+function resolveGear(g) {
+  const L = forgeL(), x = L.ax, y = L.fy - 60 * L.u, D = GEARS[g], lv = gearLv(g), key = g + 'Lv';
+  let ch = gearChance(lv); if (G.items.luck > 0) { G.items.luck--; ch = Math.min(1, ch + 0.2); }
+  if (Math.random() < ch) {
+    const oldT = gearTierI(g, lv), n = lv + 1, t = gearTier(g, n); G[key] = n;
+    if (g === 'armor') { J.sfx.chord([392, 494, 587, 784], 0.07, 0.45, 'square', 0.07); J.sfx.tone(196, 0.3, 'triangle', 0.06, 0, 0.25); }      // 묵직한 따란!
+    else { J.sfx.chord([784, 988, 1175, 1568], 0.06, 0.45, 'triangle', 0.06); J.sfx.tone(2093, 0.4, 'sine', 0.04, 0, 0.3); }                      // 반짝 따란!
+    J.flash('gold', 0.8); J.punch(1.06); J.hitstop(0.07); shk(0.3);
+    burst(x, y, { n: 30, color: ['#facc15', '#fff', t.B, t.o], speed: 300, shape: 'star', size: 6, life: 0.8 });
+    J.pop(x, y - 40, `따란! ${D.name} +${n} 성공!`, { size: 28, color: '#f59e0b', life: 1.3 });
+    J.pop(x, y - 2, gearEffect(g), { size: 16, color: g === 'armor' ? '#2563eb' : '#7c3aed', life: 1.5 });
+    J.addScore(8 * n, x, y + 20, { noCombo: true });
+    if (n >= D.max) { banner(`${D.name} 30강! ${t.name}!`, '최강 장비가 되었어요', '#f59e0b'); J.confetti(); J.flash('gold', 1); shk(0.5); J.sfx.chord([523, 659, 784, 1047, 1319], 0.09, 0.9, 'square', 0.06); }
+    else if (gearTierI(g, n) > oldT) { banner(t.name + ' 완성!', `${D.name} 모양이 바뀌었어요`, t.B); J.confetti(); }
+  } else if (G.items.shield > 0) {
+    G.items.shield--; J.sfx.tone(600, 0.15, 'square', 0.06, 900); burst(x, y, { n: 20, color: ['#60a5fa', '#fff'], speed: 200, size: 5 });
+    J.pop(x, y - 40, '실패! 보호 부적이 지켜 줬어요', { size: 19, color: '#2563eb', life: 1.4 });
+  } else if (lv % 10 === 0 && lv >= 10) {
+    J.sfx.tone(700, 0.15, 'triangle', 0.06, 900); burst(x, y, { n: 18, color: ['#60a5fa', '#fff'], speed: 200, size: 5 }); shk(0.2);
+    J.pop(x, y - 40, `실패! 🔒 +${lv} 안전 단계라 그대로예요`, { size: 18, color: '#2563eb', life: 1.4 });
+  } else {
+    G[key] = Math.max(0, lv - 1); J.sfx.tone(260, 0.3, 'square', 0.07, 120); shk(0.4); J.flash('hurt', 0.4);
+    burst(x, y, { n: 14, color: ['#9ca3af', '#111'], speed: 180, gravity: 400 });
+    J.pop(x, y - 40, lv > 0 ? `실패! ${D.name} -1강` : '실패! 다시 해 봐요', { size: 24, color: '#ef4444', life: 1.2 });
+  }
 }
 function noGem(x, y) { J.pop(x, y, '광물이 모자라요! 출격해서 모아요', { color: '#ef4444', size: 17, life: 1.4 }); J.sfx.tone(160, 0.2, 'square', 0.06); shk(0.15); }
 function resolveEnhance() {
@@ -464,7 +540,13 @@ const monBox = (m) => { const map = m.d.map[0], s = m.d.sc * U(); const w = map[
 const dmgNow = () => (1 + G.lv + G.atk) * (G.fireT > 0 ? 2 : 1);
 function hurtPlayer(d) {
   if (G.inv > 0 || G.over) return;
-  const L = battleL(); d = Math.round(d); G.hp -= d; G.inv = 0.35;
+  const L = battleL();
+  const red = armorRed(), blocked = Math.round(d * red);          // v9: 갑옷이 피해를 줄여요
+  if (blocked > 0) { d = Math.max(1, d - blocked); const t = gearTier('armor', G.armorLv);
+    J.sfx.tone(1800, 0.05, 'square', 0.04, 1300); J.sfx.tone(900, 0.08, 'triangle', 0.03);
+    burst(L.px + 6, L.gy - 34 * L.u, { n: 10, color: [t.B, t.L, '#fff'], speed: 220, gravity: 300, shape: 'star', size: 4, life: 0.4 });
+    J.pop(L.px + 50, L.gy - 64 * L.u, '갑옷 -' + blocked, { color: '#2563eb', size: 16, life: 0.7 }); }
+  d = Math.round(d); G.hp -= d; G.inv = 0.35;
   J.flash('hurt', 1); shk(0.7); J.hitstop(0.06); J.vibrate(60); J.sfx.hurt(); J.breakCombo();
   J.pop(L.px, L.gy - 90 * L.u, '-' + d, { color: '#ef4444', size: 28 });
   burst(L.px, L.gy - 40 * L.u, { n: 14, color: ['#ef4444', '#fff', '#111'], speed: 200 });
@@ -472,7 +554,7 @@ function hurtPlayer(d) {
 }
 function slash(target, kind) {
   const L = battleL(); G.swing = 0.16;
-  let dmg = dmgNow(); const crit = Math.random() < G.crit; if (crit) dmg *= 2;
+  let dmg = dmgNow(); const crit = Math.random() < G.crit + G.ringLv * 0.01; if (crit) dmg *= 2;
   let cx, cy;
   if (kind === 'boss') { const b = target, bb = bossBox(b); cx = bb.x + bb.w / 2; cy = bb.y + bb.h / 2; }
   else { const bx = monBox(target); cx = target.x; cy = bx.y + bx.h / 2; }
@@ -546,6 +628,12 @@ function killMon(m) {
   burst(cx, cy, { n: 8, color: ['#ffffff'], speed: 120, shape: 'star', size: 6, life: 0.5 });
   shk(big ? 0.45 : 0.2); if (big) { J.sfx.explode(); J.hitstop(0.07); } else J.sfx.tone(700, 0.08, 'square', 0.05, 1400);
   addFly('gem', cx, cy, m.d.gem);
+  if (G.ringLv && Math.random() < G.ringLv * 0.03) {          // v9: 반지 광물 보너스
+    const t = gearTier('ring', G.ringLv); addFly('gem', cx, cy, 1 + Math.floor(G.ringLv / 10));
+    J.sfx.chord([1568, 2093], 0.04, 0.18, 'triangle', 0.04); J.sparkle(cx, cy - 10, t.o);
+    burst(cx, cy, { n: 8, color: [t.o, t.L, '#fff'], speed: 160, shape: 'star', size: 4, life: 0.5 });
+    J.pop(cx, cy - 66, '반지 보너스!', { size: 15, color: '#7c3aed', life: 0.7 });
+  }
   if (Math.random() < 0.13) addFly(J.pick(['potion', 'potion', 'bomb', 'fire']), cx, cy, 1);
   if (m.type === 'bigslime') { spawn('mini', m.x - 18, m.y - 6); spawn('mini', m.x + 22, m.y + 6); J.pop(cx, cy - 50, '쪼개졌어요!', { size: 16, color: '#a855f7' }); }
 }
@@ -800,10 +888,13 @@ function drawStick(ctx, x, fy, s, armA, toolKind, walk, lv, fire) {
   const frame = walk ? (Math.floor(J.t * 8) % 2 ? STICK_B : STICK_A) : STICK_A;
   const breath = 1 + Math.sin(J.t * 3) * 0.03;
   spr('stick' + (frame === STICK_A ? 'A' : 'B'), frame, PAL, x, fy, s, { sy: breath });
+  if (G && G.armorLv > 0) drawGear('armor', G.armorLv, x, fy - 6 * s * breath, s * 0.6);          // v9: 갑옷 입기
   const shx = x + 0.5 * s, shy = fy - 6.5 * s * breath, len = 4 * s;
   const hx = shx + Math.cos(armA) * len, hy = shy + Math.sin(armA) * len;
   ctx.strokeStyle = '#111'; ctx.lineWidth = s; ctx.lineCap = 'square';
   ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(hx, hy); ctx.stroke();
+  if (G && G.ringLv > 0) { const t = gearTier('ring', G.ringLv);          // v9: 손가락에 반지
+    J.glow(hx, hy, 3 * s, t.glow); ctx.fillStyle = '#111'; ctx.fillRect(hx - s * 0.9, hy - s * 0.9, s * 1.8, s * 1.8); ctx.fillStyle = t.o; ctx.fillRect(hx - s * 0.5, hy - s * 0.5, s, s); }
   if (toolKind === 'hammer') tool('hammer', HAMMER, PAL, hx, hy, s * 0.9, armA + Math.PI / 2, 4, 8);
   else if (toolKind === 'sword') {
     if (fire) J.glow(hx + Math.cos(armA) * 10 * s, hy + Math.sin(armA) * 10 * s, 14 * s, 'rgba(249,115,22,.5)');
@@ -831,6 +922,16 @@ function drawForgeScene(ctx, L, o) {
   drawAnvil(ctx, L.ax, fy, u);
   // 모루 위 검
   const lv = o.lv, t = TIERS[tierOf(lv)], bob = Math.sin(J.t * 2.4) * 3, sy2 = fy - 62 * u + bob;
+  if (o.gear && o.gear !== 'sword') {          // v9: 모루 위 갑옷·반지
+    const g = o.gear, gt = gearTier(g, lv), gy = fy - 72 * u + bob;
+    J.glow(L.ax, gy, (34 + Math.min(lv, 30) * 3) * u, gt.glow);
+    if (lv >= GEARS[g].max) J.glow(L.ax, gy, 110 * u, `hsla(${(J.t * 90) % 360},90%,65%,.4)`);
+    drawGear(g, lv, L.ax, gy, GEARS[g].sc * u, { rot: g === 'ring' ? Math.sin(J.t * 2) * 0.15 : 0 });
+    if (lv >= 10 && SET.hq && Math.random() < 0.25) J.sparkle(L.ax + J.rand(-26, 26) * u, gy + J.rand(-20, 20) * u, gt.L);
+    tx('+' + lv, L.ax, gy - 40 * u, 30 * u, '#fff', 'center', { stroke: '#111', sw: 6 });
+    drawStick(ctx, L.sx, fy, 4.4 * u, o.arm, 'hammer', false);
+    return;
+  }
   J.glow(L.ax, sy2, (30 + Math.min(lv, 25) * 4) * u, t.glow);
   if (lv >= 50) {          // v4: 50강부터 검 둘레를 도는 빛 구슬 (10강마다 1개씩 늘어요)
     const n = Math.floor(lv / 10) - 3;
@@ -869,6 +970,9 @@ function drawHud(ctx) {
     tx(`👑 보스까지 ${mm}:${String(ss).padStart(2, '0')}`, W / 2, y + 70, warn ? 16 + Math.sin(J.t * 12) * 2 : 13, warn ? '#dc2626' : '#475569', 'center', { stroke: '#fff', sw: 4 });
   }
   if (G.fireT > 0) tx(`🔥 ${G.fireT.toFixed(1)}초`, W * 0.55, y + 39, 13, '#ea580c');
+  { let gx = W * 0.66;          // v9: 갑옷·반지 강화 표시
+    for (const g of ['armor', 'ring']) { const lv = gearLv(g); if (!lv) continue;
+      drawGear(g, lv, gx, y + 39, 1.5); tx('+' + lv, gx + 11, y + 39, 12, '#111', 'left'); gx += 44; } }
   void u;
 }
 function drawForge(ctx) {
@@ -876,14 +980,29 @@ function drawForge(ctx) {
   let arm = -0.5 + Math.sin(J.t * 2) * 0.15, power = 0;
   if (a && a.type === 'enh') { const ph = (a.t % 0.3) / 0.3; arm = a.t < 0.9 ? J.lerp(-2.4, 0.45, ph * ph) : 0.45; }
   if (a && a.type === 'gacha') power = Math.sin(a.t / 0.9 * Math.PI) * 1.5;
-  drawForgeScene(ctx, L, { lv: G.lv, arm, power });
+  const gear = G.gear, isSw = gear === 'sword', glv = gearLv(gear);
+  drawForgeScene(ctx, L, { lv: glv, gear, arm, power });
   tx('대장간', W / 2, 122, 18, '#111', 'center', { stroke: '#fff', sw: 5 });
+  // v9: 장비 고르기 (검 · 갑옷 · 반지)
+  { const tw = Math.min(118, (W - 40) / 3), th = 40, ty = 138, x0 = (W - (tw * 3 + 16)) / 2;
+    GEAR_KEYS.forEach((g, i) => { const x = x0 + i * (tw + 8), sel = g === gear, lv = gearLv(g);
+      if (sel) J.glow(x + tw / 2, ty + th / 2, tw * 0.6, 'rgba(96,165,250,.35)');
+      btn(x, ty, tw, th, '', sel ? '#bfdbfe' : '#fff', () => selectGear(g), { off: !!a && !sel });
+      if (g === 'sword') spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x + 18, ty + th / 2, 1.1, { ay: 0.5, rot: 0.785 });
+      else drawGear(g, lv, x + 18, ty + th / 2, 2);
+      tx((g === 'sword' ? '검' : GEARS[g].name) + ' +' + lv, x + tw / 2 + 12, ty + th / 2, 14, sel ? '#1d4ed8' : '#111');
+      tx('' + (i + 1), x + tw - 7, ty + 8, 10, '#94a3b8'); }); }
   // 행운·보호 표시
   if (G.items.luck > 0) { icon('luck', L.ax - 50 * u, L.fy - 100 * u + Math.sin(J.t * 3) * 3, 2.4 * u); }
   if (G.items.shield > 0) { icon('shield', L.ax + 50 * u, L.fy - 100 * u + Math.cos(J.t * 3) * 3, 2.4 * u); }
   // 강화 정보
   const ch = Math.round(Math.min(1, enhChance(G.lv) + (G.items.luck > 0 ? 0.2 : 0)) * 100), sl = safeLv(G.lv);
-  if (G.lv >= MAX_LV) {
+  if (!isSw) {          // v9: 갑옷·반지 정보
+    const D = GEARS[gear], gch = Math.round(Math.min(1, gearChance(glv) + (G.items.luck > 0 ? 0.2 : 0)) * 100);
+    if (glv >= D.max) tx(`👑 ${gearTier(gear, glv).name} · 최강이에요!`, W / 2, L.info, 18, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
+    else tx(`${D.name} 성공 확률 ${gch}%${G.items.luck > 0 ? ' (🍀+20%)' : ''} · 목표 30강`, W / 2, L.info, 16, gch >= 70 ? '#15803d' : gch >= 45 ? '#b45309' : '#dc2626');
+    tx(`${gearTier(gear, glv).name}: ${gearEffect(gear)}`, W / 2, L.info + 22, 13, gear === 'armor' ? '#1d4ed8' : '#7c3aed');
+  } else if (G.lv >= MAX_LV) {
     tx('👑 100강 최강 검이에요!', W / 2, L.info, 18 + Math.sin(J.t * 4) * 1.5, `hsl(${(J.t * 90) % 360},80%,45%)`, 'center', { stroke: '#fff', sw: 4 });
     tx('이제 몬스터를 마음껏 베어요', W / 2, L.info + 22, 13, '#475569');
   } else {
@@ -897,15 +1016,19 @@ function drawForge(ctx) {
     icon(k, p.x - 6 * u, p.y, 2.6 * u); tx('' + G.items[k], p.x + 14 * u, p.y + 8 * u, 13, G.items[k] ? '#111' : '#9ca3af'); });
   // 버튼
   const busy = !!a, cost = enhCost(G.lv);
-  btn(W * 0.05, L.r1, W * 0.56, L.bh, G.lv >= MAX_LV ? '👑 최강!' : '🔨 강화하기', '#fde68a', doEnhance, { sub: G.lv >= MAX_LV ? '100강 달성' : `광물 ${cost}개`, off: busy || G.minerals < cost || G.lv >= MAX_LV, size: 20 });
+  const top = isSw ? G.lv >= MAX_LV : glv >= GEARS[gear].max, ecost = isSw ? cost : gearCost(glv);
+  btn(W * 0.05, L.r1, W * 0.56, L.bh, top ? '👑 최강!' : isSw ? '🔨 강화하기' : `🔨 ${GEARS[gear].name} 강화`, '#fde68a', doEnhance, { sub: top ? (isSw ? '100강 달성' : '30강 달성') : `광물 ${ecost}개`, off: busy || G.minerals < ecost || top, size: 20 });
   btn(W * 0.65, L.r1, W * 0.3, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST });
   btn(W * 0.05, L.r2, W * 0.42, L.bh, '⚔ 출격', '#111', sortie, { col: '#fff', sub: STAGES[G.stage].boss ? '보스에게!' : `${G.stage}단계로`, off: busy, size: 22 });
   btn(W * 0.79, L.r2, W * 0.16, L.bh, '⚙', '#fff', () => { G.settings = true; J.sfx.click(); }, { size: 24, off: busy });
-  tx('스페이스 강화 · F 뽑기 · 엔터 출격', W * 0.61, L.r2 + L.bh / 2, 11, '#64748b');
+  tx('1·2·3 장비 · 스페이스 강화 · F 뽑기 · 엔터 출격', W * 0.61, L.r2 + L.bh / 2, 11, '#64748b');
   // 튜토리얼 손가락
   if (!G.settings && !busy) {
     if (!G.didEnh && G.minerals >= cost) hand(W * 0.33, L.r1 + L.bh * 0.6, '검을 강화해 봐요!');
     else if (!G.didBattle && (G.didEnh || G.minerals < cost)) hand(W * 0.26, L.r2 + L.bh * 0.6, '광물을 모으러 출격!');
+    else if (G.didBattle && !G.didGear && G.stage >= 2 && G.minerals >= gearCost(0)) {          // v9: 장비 칸 아래에서 손가락이 위를 가리켜요
+      const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '갑옷·반지도 강화해 봐요!', w = msg.length * 15 + 24;
+      J.sprite('👆', W / 2, 206 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 232, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 247, 14, '#fff'); }
   }
 }
 function hand(x, y, msg) {
@@ -1154,13 +1277,14 @@ function updForge(dt) {
   const a = G.anim;
   if (a) {
     a.t += dt; const L = forgeL();
-    if (a.type === 'enh') { while (a.hits < 3 && a.t >= 0.3 * (a.hits + 1)) { a.hits++; clang(L.ax, L.fy - 50 * L.u); } if (a.t >= 1.15) { G.anim = null; resolveEnhance(); } }
+    if (a.type === 'enh') { while (a.hits < 3 && a.t >= 0.3 * (a.hits + 1)) { a.hits++; clang(L.ax, L.fy - 50 * L.u); } if (a.t >= 1.15) { G.anim = null; if (a.gear && a.gear !== 'sword') resolveGear(a.gear); else resolveEnhance(); } }
     else if (a.type === 'gacha') { if (Math.random() < 0.5) burst(L.fx, L.fy - 50 * L.u, { n: 2, color: ['#f97316', '#facc15'], speed: 120, gravity: -200, size: 5 }); if (SET.shake) J.shake(0.08); if (a.t >= 0.9) { G.anim = null; resolveGacha(); } }
     return;
   }
   if (J.pressed(' ') || J.pressed('e') || J.pressed('E')) doEnhance();
   else if (J.pressed('f') || J.pressed('F')) doGacha();
   else if (J.pressed('Enter') || J.pressed('s') || J.pressed('S')) sortie();
+  else GEAR_KEYS.forEach((g, i) => { if (J.pressed('' + (i + 1))) selectGear(g); });          // v9: 1 검 · 2 갑옷 · 3 반지
 }
 function updBattle(dt) {
   const L = battleL(), st = STAGES[G.stage];
@@ -1294,8 +1418,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검을 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v8 업데이트: 넉백이 없어졌어요! · 새 보스 결정 해골 마왕 · 새 적 결정 해골',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v9 업데이트: 검 말고 갑옷·반지도 강화해요! (갑옷은 덜 아프고, 반지는 치명타·광물이 늘어요)',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
