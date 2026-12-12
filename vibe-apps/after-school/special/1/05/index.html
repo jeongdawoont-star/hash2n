@@ -68,16 +68,19 @@ const STAGES = [
 const BOSS_ST = STAGES.length + 1;
 const POWER_MAX = 520;            // v2: 필살 레이저 게이지
 const SHIPS = [                   // v2: 우주선 상점
-  { id: 'blue', name: '파란 우주선', price: 0, desc: '처음 우주선이에요', extra: '',
+  { id: 'blue', name: '파란 우주선', price: 0, desc: '빨간 총알 + 큰 파란 구슬 탄', extra: '',
     c: { w1: '#1d4ed8', w2: '#60a5fa', line: '#bfdbfe', leg: '#1e3a8a', b1: '#1e40af', b2: '#93c5fd', tail: '#2563eb', fl: '#38bdf8' } },
-  { id: 'red', name: '빨간 번개호', price: 60, desc: '더 빠르고 연사가 빨라요', extra: 'fins',
+  { id: 'red', name: '빨간 번개호', price: 60, desc: '빠른 번개 총알 · 번개가 적 3마리에 튀어요', extra: 'fins',
     c: { w1: '#b91c1c', w2: '#f87171', line: '#fecaca', leg: '#7f1d1d', b1: '#991b1b', b2: '#fca5a5', tail: '#dc2626', fl: '#fb923c' } },
-  { id: 'green', name: '초록 거북호', price: 120, desc: '목숨 +1, 보호막으로 시작해요', extra: 'armor',
+  { id: 'green', name: '초록 거북호', price: 120, desc: '목숨 +1 · 적을 따라가는 미사일', extra: 'armor',
     c: { w1: '#15803d', w2: '#4ade80', line: '#bbf7d0', leg: '#14532d', b1: '#166534', b2: '#86efac', tail: '#16a34a', fl: '#a3e635' } },
-  { id: 'purple', name: '보라 별빛호', price: 200, desc: '총알이 세고 무기 level +1', extra: 'crest',
+  { id: 'purple', name: '보라 별빛호', price: 200, desc: '별 총알이 적을 뚫고 나가요 · 무기 level +1', extra: 'crest',
     c: { w1: '#6d28d9', w2: '#c084fc', line: '#f5d0fe', leg: '#3b0764', b1: '#5b21b6', b2: '#d8b4fe', tail: '#7c3aed', fl: '#e879f9' } },
 ];
 const HLV_MAX = 5;
+const SHIP_XP = [0, 200, 550, 1050, 1700];   // v3: 게임 중 우주선 level 업 (적을 부수면 경험치)
+const SLV_MAX = SHIP_XP.length;
+const SLV_LOOK = ['', '', '빛나는 줄무늬!', '큰 날개!', '빙글빙글 호위 구슬!', '황금 왕관 우주선!'];
 const PALS = [
   { a: '#000000', b: '#0a0f2c', neb: '56,189,248' },
   { a: '#030008', b: '#26093a', neb: '168,85,247' },
@@ -94,7 +97,7 @@ const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(sa
 const curShip = () => SHIPS.find((s) => s.id === save.ship) || SHIPS[0];
 
 let me, shots, eshots, foes, items, boss, stage, stageT, phase, clearT, spawnT, bombs, stats, modal, banner, warnT,
-    tutT, lastTap, joy, ringFX, palIdx, palPrev, palMix, bgScroll, hitSfxT, cardTimer, laserSfxT;
+    tutT, lastTap, joy, ringFX, palIdx, palPrev, palMix, bgScroll, hitSfxT, cardTimer, laserSfxT, zaps, smokeT;
 
 /* ---------- 빛나는 총알 스프라이트 (미리 그려 두기) ---------- */
 function glowSprite(rgb, size) {
@@ -104,6 +107,7 @@ function glowSprite(rgb, size) {
   g.fillStyle = gr; g.fillRect(0, 0, size, size); return c;
 }
 const GLOW_RED = glowSprite('255,45,85', 48), GLOW_PINK = glowSprite('217,70,239', 40), GLOW_GOLD = glowSprite('250,204,21', 64), GLOW_BLUE = glowSprite('56,189,248', 96);
+const GLOW_GREEN = glowSprite('74,222,128', 48), GLOW_VIOLET = glowSprite('192,132,252', 48), GLOW_ORANGE = glowSprite('251,146,60', 40);
 
 /* ---------- 배경 (3겹 패럴랙스) ---------- */
 let farStars = [], nebs = [], dust = [], planets = [];
@@ -150,6 +154,12 @@ function drawBg(c) {
     drawSaturn(c, p.x, y, p.r, p.c1, p.c2, p.ring, t);
   }
   if (palIdx === 3) drawStation(c, W * 0.3, ((bgScroll * 0.12) % (H + 400)) - 200, Math.min(W, H) * 0.22, t, palMix);
+  // 가까운 먼지 (빠름) — v3 버그 고침: 정거장 그림 안에 있어서 4단계부터 화면이 멈췄어요
+  c.strokeStyle = `rgba(${neb},.35)`; c.lineWidth = 2;
+  for (const d of dust) {
+    const y = (d.y + bgScroll * 1.6) % H;
+    c.beginPath(); c.moveTo(d.x, y); c.lineTo(d.x, y + d.l); c.stroke();
+  }
 }
 /* v2: 4단계 「붉은 요새」 배경 — 멀리서 도는 고리 우주 정거장 */
 function drawStation(c, x, y, r, t, a) {
@@ -165,26 +175,39 @@ function drawStation(c, x, y, r, t, a) {
   const g = c.createRadialGradient(0, 0, 2, 0, 0, r * 0.26); g.addColorStop(0, '#fda4af'); g.addColorStop(1, '#881337');
   c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 0.24, 0, 7); c.fill();
   c.restore();
-  // 가까운 먼지 (빠름)
-  c.strokeStyle = `rgba(${neb},.35)`; c.lineWidth = 2;
-  for (const d of dust) {
-    const y = (d.y + bgScroll * 1.6) % H;
-    c.beginPath(); c.moveTo(d.x, y); c.lineTo(d.x, y + d.l); c.stroke();
-  }
 }
 
 /* ---------- 그림: 주인공 파란 우주선 (기획서 손그림: 뾰족한 코, 넓은 날개, 날개 밑 다리, 꼬리) ---------- */
 function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-function drawHero(c, x, y, sc, tilt, lvl, gold, alpha, t, skin) {
-  skin = skin || curShip(); const K = skin.c;
+function drawHero(c, x, y, sc, tilt, lvl, gold, alpha, t, skin, tier) {
+  skin = skin || curShip(); const K = skin.c; tier = tier || 1;
   c.save(); c.translate(x, y); c.rotate(tilt);
   const br = Math.sin(t * 4) * 0.03; c.scale(sc * (1 + br), sc * (1 - br));
   c.globalAlpha = alpha; c.lineJoin = 'round'; c.lineCap = 'round';
-  // 엔진 불꽃
-  const fl = 12 + Math.random() * 10;
+  // v3: 우주선 level 4 — 뒤에서 도는 호위 구슬 (뒤쪽 반)
+  const orb = (front) => {
+    if (tier < 4) return;
+    for (let k = 0; k < 2; k++) {
+      const a = t * 3 + k * Math.PI, ox = Math.cos(a) * 46, oy = Math.sin(a) * 16 + 6;
+      if ((Math.sin(a) > 0) !== front) continue;
+      c.drawImage(GLOW_BLUE, ox - 14, oy - 14, 28, 28);
+      const og = c.createRadialGradient(ox - 1.5, oy - 1.5, 0.5, ox, oy, 5.5); og.addColorStop(0, '#fff'); og.addColorStop(1, K.fl);
+      c.fillStyle = og; c.strokeStyle = '#0b1a3f'; c.lineWidth = 1.5; c.beginPath(); c.arc(ox, oy, 5.5, 0, 7); c.fill(); c.stroke();
+    }
+  };
+  orb(false);
+  // 엔진 불꽃 (level이 오를수록 길고 밝아요)
+  const fl = 12 + tier * 2 + Math.random() * 10;
   let g = c.createLinearGradient(0, 26, 0, 34 + fl * 1.4);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, K.fl); g.addColorStop(1, 'rgba(0,0,0,0)');
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, tier >= 5 ? '#fde047' : K.fl); g.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = g; c.beginPath(); c.moveTo(-8, 28); c.quadraticCurveTo(0, 34 + fl * 1.5, 8, 28); c.fill();
+  if (tier >= 5) for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 13, 28); c.quadraticCurveTo(s * 13, 34 + fl, s * 17, 28); c.fill(); }
+  // v3: 우주선 level 3 — 날개 끝이 더 길어져요
+  if (tier >= 3) {
+    c.fillStyle = K.w2; c.strokeStyle = '#0b1a3f'; c.lineWidth = 3;
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 30, 11); c.lineTo(s * 50, 24); c.lineTo(s * 48, 29); c.lineTo(s * 32, 19); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = (Math.floor(t * 4) % 2) ? '#fff' : K.fl; c.beginPath(); c.arc(s * 48, 26, 2.2, 0, 7); c.fill(); c.fillStyle = K.w2; }
+  }
   // v2: 빨간 번개호 — 뒤로 젖힌 꼬리 날개
   if (skin.extra === 'fins') {
     c.fillStyle = '#fb923c'; c.strokeStyle = '#0b1a3f'; c.lineWidth = 3;
@@ -196,6 +219,12 @@ function drawHero(c, x, y, sc, tilt, lvl, gold, alpha, t, skin) {
   c.beginPath(); c.moveTo(-7, -4); c.lineTo(-37, 12); c.lineTo(-37, 19); c.lineTo(-7, 15); c.lineTo(7, 15); c.lineTo(37, 19); c.lineTo(37, 12); c.lineTo(7, -4); c.closePath(); c.fill(); c.stroke();
   c.strokeStyle = gold ? '#facc15' : K.line; c.lineWidth = 2;
   c.beginPath(); c.moveTo(-34, 14); c.lineTo(-9, 2); c.moveTo(34, 14); c.lineTo(9, 2); c.stroke();
+  // v3: 우주선 level 2 — 날개에 빛나는 줄무늬
+  if (tier >= 2) {
+    c.strokeStyle = K.fl; c.lineWidth = 2.5; c.globalAlpha = alpha * (0.7 + 0.3 * Math.sin(t * 6));
+    c.beginPath(); c.moveTo(-33, 17.5); c.lineTo(-10, 13); c.moveTo(33, 17.5); c.lineTo(10, 13); c.stroke();
+    c.globalAlpha = alpha;
+  }
   // v2: 초록 거북호 — 날개 갑옷판
   if (skin.extra === 'armor') {
     c.strokeStyle = '#052e16'; c.lineWidth = 2;
@@ -233,6 +262,15 @@ function drawHero(c, x, y, sc, tilt, lvl, gold, alpha, t, skin) {
   c.fillStyle = '#ef4444'; c.beginPath(); c.arc(0, -13, 3.8, Math.PI, Math.PI * 2); c.fill();
   c.fillStyle = '#111'; c.fillRect(-1.8, -12, 1.1, 1.4); c.fillRect(0.8, -12, 1.1, 1.4);
   c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.ellipse(-2.5, -19, 1.5, 3, 0.3, 0, Math.PI * 2); c.fill();
+  // v3: 우주선 level 5 — 황금 테두리 + 코 위 왕관
+  if (tier >= 5) {
+    c.strokeStyle = '#facc15'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(0, -38); c.bezierCurveTo(9, -28, 11, -14, 11, 0); c.lineTo(11, 24); c.moveTo(0, -38); c.bezierCurveTo(-9, -28, -11, -14, -11, 0); c.lineTo(-11, 24); c.stroke();
+    c.fillStyle = '#facc15'; c.strokeStyle = '#713f12'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-7, -40); c.lineTo(-7, -47); c.lineTo(-3.5, -43); c.lineTo(0, -50); c.lineTo(3.5, -43); c.lineTo(7, -47); c.lineTo(7, -40); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ef4444'; c.beginPath(); c.arc(0, -43.5, 1.6, 0, 7); c.fill();
+  }
+  orb(true);
   c.restore();
 }
 
@@ -357,6 +395,45 @@ function drawItem(c, it) {
   c.restore();
 }
 
+/* ---------- v3 그림: 우주선마다 다른 총알 ---------- */
+function drawShot(c, s, t) {
+  if (s.type === 'bolt') {          // 빨간 번개호: 길쭉한 주황 번개 총알
+    c.drawImage(GLOW_ORANGE, s.x - 14, s.y - 20, 28, 40);
+    c.strokeStyle = '#fde047'; c.lineWidth = 3; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(s.x, s.y - 12); c.lineTo(s.x + 3, s.y - 4); c.lineTo(s.x - 3, s.y + 2); c.lineTo(s.x, s.y + 12); c.stroke();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.stroke();
+  } else if (s.type === 'pea') {    // 초록 거북호: 동그란 초록 에너지탄
+    c.drawImage(GLOW_GREEN, s.x - 16, s.y - 16, 32, 32);
+    c.fillStyle = '#4ade80'; c.strokeStyle = '#14532d'; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 5.5, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#f0fdf4'; c.beginPath(); c.arc(s.x - 1.5, s.y - 1.5, 2, 0, 7); c.fill();
+  } else if (s.type === 'star') {   // 보라 별빛호: 빙글 도는 별 (뚫고 나가요)
+    c.drawImage(GLOW_VIOLET, s.x - 20, s.y - 20, 40, 40);
+    c.save(); c.translate(s.x, s.y); c.rotate(t * 12 + s.x);
+    c.fillStyle = '#f5d0fe'; c.strokeStyle = '#7e22ce'; c.lineWidth = 1.8; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 3.2 : 8; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+    c.closePath(); c.fill(); c.stroke(); c.restore();
+  } else if (s.type === 'orb') {    // 파란 우주선: 큰 파란 구슬 탄
+    const k = 1 + Math.sin(t * 20) * 0.12;
+    c.drawImage(GLOW_BLUE, s.x - 30 * k, s.y - 30 * k, 60 * k, 60 * k);
+    const g = c.createRadialGradient(s.x - 3, s.y - 3, 1, s.x, s.y, 11); g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#7dd3fc'); g.addColorStop(1, '#0369a1');
+    c.fillStyle = g; c.strokeStyle = '#e0f2fe'; c.lineWidth = 2; c.beginPath(); c.arc(s.x, s.y, 10, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(s.x, s.y, 6, t * 10, t * 10 + 2); c.stroke();
+  } else if (s.type === 'missile') { // 초록 거북호: 따라가는 미사일
+    c.save(); c.translate(s.x, s.y); c.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+    c.drawImage(GLOW_ORANGE, -10, 4, 20, 22);
+    c.fillStyle = '#fde047'; c.beginPath(); c.moveTo(-3, 7); c.lineTo(0, 15 + Math.random() * 5); c.lineTo(3, 7); c.fill();
+    c.strokeStyle = '#052e16'; c.lineWidth = 1.5; c.lineJoin = 'round';
+    c.fillStyle = '#16a34a'; c.beginPath(); c.moveTo(-3.5, 2); c.lineTo(-7, 8); c.lineTo(-3.5, 7); c.moveTo(3.5, 2); c.lineTo(7, 8); c.lineTo(3.5, 7); c.fill(); c.stroke();
+    c.fillStyle = '#e5e7eb'; rr(c, -3.5, -7, 7, 15, 2.5); c.fill(); c.stroke();
+    c.fillStyle = '#ef4444'; c.beginPath(); c.moveTo(-3.5, -6); c.quadraticCurveTo(0, -14, 3.5, -6); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  } else {                          // 파란 우주선: 빛나는 빨간 총알
+    c.drawImage(GLOW_RED, s.x - 16, s.y - 18, 32, 36);
+    c.fillStyle = '#fff'; c.fillRect(s.x - 1.5, s.y - 8, 3, 16);
+    c.fillStyle = COL.bullet; c.fillRect(s.x - 3, s.y - 6, 1.5, 12); c.fillRect(s.x + 1.5, s.y - 6, 1.5, 12);
+  }
+}
+
 /* ---------- 그림: 보스 (노란 대왕 우주선) ---------- */
 function drawBoss(c, b) {
   const t = b.t, ang = b.angry;
@@ -390,7 +467,8 @@ function drawBoss(c, b) {
   c.fill();
   if (b.hitT > 0) { c.globalAlpha = 0.45; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 8, 104, 52, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; }
   c.restore();
-  if (ang) J.smoke(b.x + J.rand(-60, 60), b.y + J.rand(-30, 10));
+  // v3: 연기가 너무 많아 화면을 가리던 것 고침 (0.12초마다 조금만)
+  if (ang && J.state === 'play' && J.t - (smokeT || 0) > 0.12) { smokeT = J.t; J.burst(b.x + J.rand(-60, 60), b.y + J.rand(-20, 10), { n: 2, color: ['rgba(148,163,184,.35)'], speed: 40, gravity: -50, size: 9, life: 0.6 }); }
 }
 
 /* ---------- 게임 규칙 ---------- */
@@ -468,6 +546,56 @@ function addPower(n) {
     J.burst(J.W - 42, J.H - 118, { n: 24, color: ['#fde047', '#fff', '#fb923c'], speed: 220, shape: 'star', size: 5, gravity: 0 });
   }
 }
+/* v3: 게임 중 우주선 level 업 — 적을 부수면 경험치가 차고, level이 오르면 모습이 바뀌어요 */
+function gainXP(n) {
+  if (me.slv >= SLV_MAX) return;
+  me.xp += n;
+  while (me.slv < SLV_MAX && me.xp >= SHIP_XP[me.slv]) shipLevelUp();
+}
+function shipLevelUp() {
+  me.slv++; me.dmg += 0.12; me.fireMul *= 0.95; me.pulseT = 1;
+  const K = curShip().c;
+  J.sfx.chord([392, 523, 659, 784, 1046], 0.06, 0.4, 'square', 0.05); J.sfx.power();
+  J.flash('gold', 0.8); J.punch(1.08); J.shake(0.35); J.hitstop(0.06); J.vibrate(40);
+  J.burst(me.x, me.y, { n: 44, color: [K.w2, K.fl, '#fff'], speed: 360, size: 6, gravity: 0, shape: 'star' });
+  ringFX = { x: me.x, y: me.y, t: 0, col: '125,211,252' };
+  showBanner(`우주선 level ${me.slv}!`, SLV_LOOK[me.slv] + ' 총알도 더 세져요', '#7dd3fc');
+}
+/* v3: 우주선마다 다른 특수 공격 */
+function nearestFoe(x, y, skip) {
+  let best = null, bd = 1e9;
+  for (const f of foes) { if (f.y < -10 || (skip && skip.includes(f))) continue; const d = Math.hypot(f.x - x, f.y - y); if (d < bd) { bd = d; best = f; } }
+  if (!best && !skip && boss && !boss.dead && warnT <= 0) best = boss;
+  return best;
+}
+function shipSpecial(dt) {
+  const id = curShip().id;
+  if ((me.spT -= dt) > 0) return;
+  if (id === 'blue') {               // 큰 파란 구슬 탄 (느리지만 세요)
+    me.spT = 1.0 * me.fireMul;
+    shots.push({ x: me.x, y: me.y - 40, vx: 0, vy: -520, r: 11, d: 3 * me.dmg, type: 'orb' });
+    J.sfx.tone(330, 0.12, 'sine', 0.05, 660);
+  } else if (id === 'red') {         // 번개가 적 3마리에게 튀어요
+    const first = nearestFoe(me.x, me.y);
+    if (!first) { me.spT = 0.3; return; }
+    me.spT = 1.2 * me.fireMul;
+    const pts = [{ x: me.x, y: me.y - 36 }], hit = [];
+    let cur = first;
+    while (cur && hit.length < 3) { hit.push(cur); pts.push({ x: cur.x, y: cur.y }); if (cur === boss) break; cur = nearestFoe(cur.x, cur.y, hit); if (cur && Math.hypot(cur.x - pts[pts.length - 1].x, cur.y - pts[pts.length - 1].y) > 260) cur = null; }
+    zaps.push({ pts, t: 0 });
+    J.sfx.noise(0.15, 0.08, 2400); J.sfx.tone(1400, 0.08, 'sawtooth', 0.035, 300); J.shake(0.15);
+    for (const f of hit) {
+      J.burst(f.x, f.y, { n: 8, color: ['#fde047', '#fff', '#fb923c'], speed: 180, size: 3, gravity: 0 });
+      if (f === boss) { hurtBoss(3 * me.dmg, f.x, f.y); continue; }
+      f.hp -= 2.5 * me.dmg; f.hitT = 0.1;
+      if (f.hp <= 0) { const i = foes.indexOf(f); if (i >= 0) killFoe(i); }
+    }
+  } else if (id === 'green') {       // 적을 따라가는 미사일 2발
+    me.spT = 0.9 * me.fireMul;
+    for (const s of [-1, 1]) shots.push({ x: me.x + s * 24, y: me.y - 6, vx: s * 140, vy: -240, r: 7, d: 2.2 * me.dmg, type: 'missile', life: 0 });
+    J.sfx.tone(240, 0.14, 'triangle', 0.05, 520);
+  } else me.spT = 99;                // 보라: 총알 자체가 적을 뚫어요
+}
 function useLaser() {
   if (!me || me.power < POWER_MAX || modal || J.state !== 'play' || me.laserT > 0) return;
   me.power = 0; me.laserT = 2.6; laserSfxT = 0;
@@ -480,7 +608,7 @@ function killFoe(i) {
   const f = foes[i]; foes.splice(i, 1);
   stats.kills++;
   J.addScore(f.score, f.x, f.y);
-  addPower(f.score);
+  addPower(f.score); gainXP(f.score);
   const big = f.kind === 'meteor';
   if (big) { J.sfx.noise(0.3, 0.14, 250); J.sfx.tone(90, 0.3, 'square', 0.08, 40); J.hitstop(0.04); J.shake(0.3); }
   else J.sfx.explode();
@@ -496,14 +624,20 @@ function damageMe(msg) {
   return false;
 }
 function fire() {
-  const L = me.lvl, sp = 760, d = me.dmg;
-  const add = (dx, ang) => shots.push({ x: me.x + dx, y: me.y - 34, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, r: 6, d });
+  const id = curShip().id, L = me.lvl, d = me.dmg;
+  const type = { blue: 'normal', red: 'bolt', green: 'pea', purple: 'star' }[id] || 'normal';
+  const sp = type === 'bolt' ? 980 : type === 'star' ? 640 : 760;
+  const add = (dx, ang) => shots.push({ x: me.x + dx, y: me.y - 34, vx: Math.sin(ang) * sp, vy: -Math.cos(ang) * sp, r: 6, d, type,
+    pierce: type === 'star' ? 2 : 0, hits: type === 'star' ? [] : null });
   if (L === 1) add(0, 0);
   else if (L === 2) { add(-7, 0); add(7, 0); }
   else if (L === 3) { add(0, 0); add(-4, -0.16); add(4, 0.16); }
   else if (L === 4) { add(-7, 0); add(7, 0); add(-10, -0.18); add(10, 0.18); }
   else { add(0, 0); add(-6, -0.12); add(6, 0.12); add(-10, -0.26); add(10, 0.26); }
-  J.sfx.tone(150 + Math.random() * 30, 0.045, 'square', 0.03, 90);   // 두두두두
+  if (type === 'bolt') J.sfx.tone(320 + Math.random() * 40, 0.035, 'square', 0.025, 180);      // 찌릿찌릿
+  else if (type === 'star') J.sfx.tone(880 + Math.random() * 80, 0.05, 'sine', 0.025, 1200);   // 반짝반짝
+  else if (type === 'pea') J.sfx.tone(200 + Math.random() * 30, 0.05, 'triangle', 0.04, 120);  // 퐁퐁
+  else J.sfx.tone(150 + Math.random() * 30, 0.045, 'square', 0.03, 90);   // 두두두두
 }
 function hurtBoss(dmg, x, y) {
   boss.hp -= dmg; boss.hitT = 0.06;
@@ -606,7 +740,7 @@ function endStats(won) {
   el.innerHTML = `<span class="grade" style="color:${gcol}">${grade}</span>
     🎯 부순 적: <b>${stats.kills}</b><br>🔥 최대 콤보: <b>${stats.maxCombo}</b><br>
     ⏱ 버틴 시간: <b>${Math.floor(sec / 60)}분 ${sec % 60}초</b><br>
-    🚩 도달 단계: <b>${stage >= BOSS_ST ? '보스' : stage + '단계'}</b><br>🚀 무기 level: <b>${me.lvl}</b> · 🪙 ${stats.coins}개<br>
+    🚩 도달 단계: <b>${stage >= BOSS_ST ? '보스' : stage + '단계'}</b><br>🚀 우주선 level: <b>${me.slv}</b> · 무기 level: <b>${me.lvl}</b> · 🪙 ${stats.coins}개<br>
     <span style="color:#67e8f9">💎 보석 +${earn}개 (모두 ${save.gems}개)</span>`;
   updRec();
 }
@@ -638,7 +772,7 @@ function openShop(flash) {
     g.fillStyle = '#020617'; g.fillRect(0, 0, 240, 220);
     for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect((i * 73) % 240, (i * 131) % 220, 2, 2); }
     g.drawImage(GLOW_BLUE, 40, 30, 160, 160);
-    drawHero(g, 120, 115, 2.1, 0, 3, false, save.owned.includes(s.id) ? 1 : 0.55, 0, s);
+    drawHero(g, 120, 115, 2.1, 0, 3, false, save.owned.includes(s.id) ? 1 : 0.55, 0, s, 3);
   });
   const lv = document.getElementById('ssgLvUp');
   if (lv) lv.onclick = () => {
@@ -670,12 +804,13 @@ function updRec() {
 J.start({
   id: 'ssg-space-upgrade', title: '우주선 강화', desc: '운석 비가 쏟아지는 우주! 코인을 모아 우주선을 강화하고 노란 대왕 우주선을 물리쳐요.',
   author: '05번 이지안', lives: LIVES, stars: [3000, 8000, 13000], joystick: false,
-  update_note: 'v2 업데이트: 조이스틱 · 큰 화면 · 4단계 붉은 요새 · 필살 레이저 · 우주선 상점',
+  update_note: 'v3 업데이트: 보스 앞 화면 멈춤 고침 · 게임 중 우주선 level 업(모습이 바뀌어요) · 우주선마다 다른 공격',
   sound: { sfx: 'retro', bgm: 'epic' },
-  howto: ['🕹️ 화면을 누른 채 밀면 조이스틱! (방향키도 돼요)', '총알은 저절로! 🪙 코인 5개면 무기 강화', '⚡ 게이지가 차면 필살 버튼(X키) · 💣 두 번 톡 = 폭탄', '🛒 끝나면 보석으로 새 우주선을 사요'],
+  howto: ['🕹️ 화면을 누른 채 밀면 조이스틱! (방향키도 돼요)', '총알은 저절로! 🪙 코인 5개면 무기 강화', '⚡ 게이지가 차면 필살 버튼(X키) · 💣 두 번 톡 = 폭탄', '🚀 적을 부수면 우주선 level이 올라 모습이 바뀌어요', '🛒 보석으로 새 우주선을 사요 · 우주선마다 공격이 달라요'],
   theme: { bg1: '#000000', bg2: '#0a0f2c', accent: '#38bdf8' },
   init() {
-    me = { x: J.W / 2, y: J.H - 110, r: 12, tilt: 0, lvl: save.clears > 0 ? 2 : 1, coins: 0, fireT: 0, fireMul: 1, dmg: 1, speedMul: 1, magnet: 70, shieldT: 0, rapidT: 0, pulseT: 0, power: 0, laserT: 0 };
+    me = { x: J.W / 2, y: J.H - 110, r: 12, tilt: 0, lvl: save.clears > 0 ? 2 : 1, coins: 0, fireT: 0, fireMul: 1, dmg: 1, speedMul: 1, magnet: 70, shieldT: 0, rapidT: 0, pulseT: 0, power: 0, laserT: 0, slv: 1, xp: 0, spT: 1.2 };
+    zaps = []; smokeT = 0;
     // v2: 고른 우주선 + 격납고 level 적용
     const sh = curShip(), hl = save.hlv;
     me.dmg = 1 + hl * 0.15; me.fireMul = 1 - hl * 0.05;
@@ -730,7 +865,9 @@ J.start({
     if (phase !== 'card' && !(boss && boss.dead)) {
       me.fireT -= dt;
       if (me.fireT <= 0) { me.fireT = 0.14 * me.fireMul * (me.rapidT > 0 ? 0.5 : 1); fire(); }
+      if (phase === 'fight' || (phase === 'boss' && warnT <= 0)) shipSpecial(dt);   // v3: 우주선마다 다른 공격
     }
+    for (let i = zaps.length - 1; i >= 0; i--) if ((zaps[i].t += dt) > 0.2) zaps.splice(i, 1);
     // --- 단계 진행
     if (phase === 'fight') {
       const st = STAGES[stage - 1];
@@ -812,18 +949,32 @@ J.start({
       if (it.y > J.H + 30 || it.t > 9) items.splice(i, 1);
     }
     // --- 총알
-    for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
+    for (const s of shots) {
+      if (s.type === 'missile') {      // v3: 초록 거북호 미사일 — 가까운 적을 따라가요
+        s.life += dt;
+        const tg = nearestFoe(s.x, s.y);
+        let a = Math.atan2(s.vy, s.vx);
+        if (tg && s.life > 0.15) { const want = Math.atan2(tg.y - s.y, tg.x - s.x); let da = want - a; da = Math.atan2(Math.sin(da), Math.cos(da)); a += J.clamp(da, -6 * dt, 6 * dt); }
+        const v = Math.min(560, Math.hypot(s.vx, s.vy) + 600 * dt);
+        s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v;
+        if (Math.random() < 0.5) J.burst(s.x - s.vx * 0.02, s.y - s.vy * 0.02, { n: 1, color: ['rgba(203,213,225,.6)', '#a3e635'], speed: 30, gravity: 0, size: 4, life: 0.3 });
+      }
+      s.x += s.vx * dt; s.y += s.vy * dt;
+    }
     for (const s of eshots) { s.x += s.vx * dt; s.y += s.vy * dt; }
     for (let i = shots.length - 1; i >= 0; i--) {
-      const s = shots[i]; let used = s.y < -20 || s.x < -20 || s.x > J.W + 20;
+      const s = shots[i]; let used = s.y < -20 || s.x < -20 || s.x > J.W + 20 || s.y > J.H + 20 || (s.life || 0) > 3;
+      const hc = { normal: COL.bullet, bolt: '#fb923c', pea: '#4ade80', star: '#e9d5ff', orb: '#38bdf8', missile: '#a3e635' }[s.type] || COL.bullet;
       for (let j = foes.length - 1; j >= 0 && !used; j--) {
-        const f = foes[j]; if (!J.hit(s, f)) continue;
-        used = true; f.hp -= s.d; f.hitT = 0.07;
-        J.burst(s.x, s.y, { n: 3, color: [COL.bullet, '#fff'], speed: 110, size: 3 });
+        const f = foes[j]; if (s.hits && s.hits.includes(f)) continue; if (!J.hit(s, f)) continue;
+        f.hp -= s.d; f.hitT = 0.07;
+        if (s.pierce > 0) { s.pierce--; s.hits.push(f); J.sparkle(s.x, s.y, '#e9d5ff'); } else used = true;   // v3: 별 총알은 뚫고 나가요
+        if (s.type === 'missile' || s.type === 'orb') { J.burst(s.x, s.y, { n: 14, color: [hc, '#fff', '#fde047'], speed: 200, size: 4 }); J.sfx.tone(120, 0.12, 'square', 0.05, 60); J.shake(0.12); }
+        else J.burst(s.x, s.y, { n: 3, color: [hc, '#fff'], speed: 110, size: 3 });
         if (f.hp <= 0) killFoe(j); else if (f.kind === 'meteor') J.sfx.tone(160, 0.04, 'square', 0.03);
       }
       if (!used && boss && !boss.dead && warnT <= 0 && J.hit(s, boss)) {
-        used = true; J.burst(s.x, s.y, { n: 3, color: [COL.bullet, '#fde047'], speed: 140, size: 3 }); addPower(1.2); hurtBoss(s.d, s.x, s.y);
+        used = true; J.burst(s.x, s.y, { n: s.type === 'missile' || s.type === 'orb' ? 12 : 3, color: [hc, '#fde047'], speed: 140, size: 3 }); addPower(1.2); gainXP(s.d * 0.8); hurtBoss(s.d, s.x, s.y);
       }
       if (used) shots.splice(i, 1);
     }
@@ -878,10 +1029,21 @@ J.start({
     }
     if (boss) drawBoss(c, boss);
     // 내 총알: 빛나는 빨강
-    for (const s of shots) {
-      c.drawImage(GLOW_RED, s.x - 16, s.y - 18, 32, 36);
-      c.fillStyle = '#fff'; c.fillRect(s.x - 1.5, s.y - 8, 3, 16);
-      c.fillStyle = COL.bullet; c.fillRect(s.x - 3, s.y - 6, 1.5, 12); c.fillRect(s.x + 1.5, s.y - 6, 1.5, 12);
+    for (const s of shots) drawShot(c, s, t);
+    // v3: 빨간 번개호 번개 줄기
+    for (const z of zaps) {
+      const a = 1 - z.t / 0.2;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round';
+      for (const [w, col] of [[7, `rgba(251,146,60,${0.5 * a})`], [3.5, `rgba(253,224,71,${a})`], [1.5, `rgba(255,255,255,${a})`]]) {
+        c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(z.pts[0].x, z.pts[0].y);
+        for (let k = 1; k < z.pts.length; k++) {
+          const p0 = z.pts[k - 1], p1 = z.pts[k];
+          for (let m = 1; m <= 6; m++) { const u = m / 6, j = m < 6 ? (((k * 7 + m * 13 + Math.floor(J.t * 40)) % 9) - 4) * 3 : 0; c.lineTo(p0.x + (p1.x - p0.x) * u + j, p0.y + (p1.y - p0.y) * u - j * 0.5); }
+        }
+        c.stroke();
+      }
+      for (const p of z.pts.slice(1)) c.drawImage(GLOW_GOLD, p.x - 24, p.y - 24, 48, 48);
+      c.restore();
     }
     for (const s of eshots) {
       c.drawImage(GLOW_PINK, s.x - 18, s.y - 18, 36, 36);
@@ -905,7 +1067,7 @@ J.start({
       const blink = J.invuln > 0 && Math.floor(t * 16) % 2;
       if (me.pulseT > 0) c.drawImage(GLOW_GOLD, me.x - 70, me.y - 70, 140, 140);
       const sc = 0.95 * (1 + me.pulseT * 0.35);
-      drawHero(c, me.x, me.y, sc, me.tilt, me.lvl, save.clears > 0, blink ? 0.35 : 1, t);
+      drawHero(c, me.x, me.y, sc, me.tilt, me.lvl, save.clears > 0, blink ? 0.35 : 1, t, null, me.slv);
       if (me.shieldT > 0) {
         c.save(); c.globalAlpha = me.shieldT < 2 ? 0.3 + 0.3 * Math.sin(t * 20) : 0.55;
         c.strokeStyle = '#7dd3fc'; c.lineWidth = 3; c.beginPath(); c.arc(me.x, me.y - 4, 46, 0, 7); c.stroke();
@@ -915,7 +1077,7 @@ J.start({
       // 엔진 불꽃 파티클
       if (J.state === 'play') J.burst(me.x, me.y + 30, { n: 1, color: ['#38bdf8', '#e0f2fe', '#a78bfa'], speed: 110, gravity: 0, angle: Math.PI / 2, spread: 0.4, life: 0.22, size: 4 });
     }
-    if (ringFX) { c.save(); c.strokeStyle = `rgba(240,171,252,${1 - ringFX.t / 0.6})`; c.lineWidth = 14; c.beginPath(); c.arc(ringFX.x, ringFX.y, ringFX.t * 1200, 0, 7); c.stroke(); c.restore(); }
+    if (ringFX) { c.save(); c.strokeStyle = `rgba(${ringFX.col || '240,171,252'},${1 - ringFX.t / 0.6})`; c.lineWidth = 14; c.beginPath(); c.arc(ringFX.x, ringFX.y, ringFX.t * 1200, 0, 7); c.stroke(); c.restore(); }
     if (J.state !== 'play' && J.state !== 'pause' && J.state !== 'count') return;
     // --- 위쪽 HUD: 단계 막대 / 보스 체력바
     if (phase === 'boss' && boss) {
@@ -933,7 +1095,15 @@ J.start({
     }
     // --- 아래 HUD: 무기 level + 코인 (손그림 「무기 level: 2」)
     c.save();
-    J.roundRect(10, H - 52, 168, 42, 12, 'rgba(15,23,42,.75)', 'rgba(56,189,248,.5)');
+    J.roundRect(10, H - 84, 168, 74, 12, 'rgba(15,23,42,.75)', 'rgba(56,189,248,.5)');
+    // v3: 우주선 level + 경험치 막대
+    c.font = '900 14px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#7dd3fc';
+    c.fillText(`🚀 우주선 level ${me.slv}${me.slv >= SLV_MAX ? ' MAX' : ''}`, 20, H - 70);
+    {
+      const lo = SHIP_XP[me.slv - 1], hi = SHIP_XP[me.slv] || lo, k = me.slv >= SLV_MAX ? 1 : J.clamp((me.xp - lo) / (hi - lo), 0, 1);
+      J.roundRect(20, H - 59, 148, 7, 3.5, 'rgba(255,255,255,.15)');
+      if (k > 0.02) J.roundRect(20, H - 59, 148 * k, 7, 3.5, me.slv >= SLV_MAX ? '#facc15' : curShip().c.w2);
+    }
     c.font = '900 15px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#fde047';
     c.fillText(`무기 level: ${me.lvl}`, 20, H - 40);
     for (let i = 0; i < COINS_PER_LV; i++) {
@@ -986,7 +1156,7 @@ J.start({
       const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
       g.addColorStop(0, 'rgba(239,68,68,0)'); g.addColorStop(1, `rgba(239,68,68,${a})`);
       c.fillStyle = g; c.fillRect(0, 0, W, H);
-      J.text('⚠️ 목숨이 1개 남았어요!', W / 2, H - 70, { size: 16, color: '#fca5a5' });
+      J.text('⚠️ 목숨이 1개 남았어요!', W / 2, H - 100, { size: 16, color: '#fca5a5' });
     }
     // --- 보스 등장 경고
     if (warnT > 0) {
