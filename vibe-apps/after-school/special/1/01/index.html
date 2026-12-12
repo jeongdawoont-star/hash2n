@@ -50,6 +50,7 @@
    - v20: 활 필살기 3개 더(얼음 화살 — 9발·꽁꽁 / 유도 화살 — 10발이 적을 쫓아감·처음부터 / 불사조 화살 — 불새가 꿰뚫으며 맞는 곳마다 폭발)
    - v23: 「예수님 강림」 뒤 8초 동안 천국 맵(금빛 하늘·빛의 문·빛 계단·구름 바닥·작은 천사) — 적 0.6배 속도 · 1초마다 HP 2% 회복
    - v22: 부채 화살이 기본 — 처음부터 Q 필살기로 장착 · 활 기본 공격도 양옆 하늘색 화살 2발이 퍼짐(관통·40% 피해)
+   - v24: 필살기 등급을 일반·영웅·전설 3가지로(영웅 보라 테두리·전설 반짝 금 테두리) · 처음에는 부채 화살 하나만 풀려 있어요(나머지는 뽑기)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -408,7 +409,7 @@ function newGame() {
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
-    sk: { wave: 1, arrow: 1, fan: 1, homing: 1 },          // v20: 유도 화살도 처음부터
+    sk: { fan: 1 },          // v24: 처음에는 부채 화살 하나만 풀려 있어요
  skEq: 'fan', skSel: 'fan', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
@@ -1824,7 +1825,7 @@ const JESUS = [
   '..kwwwwrwwwlk..', '.kwwwwwrwwwwlk.', '.kkkkkkkkkkkkk.', '.....ks.sk.....'];
 const PAL_JESUS = palWith({ y: '#facc15', n: '#6b4423', s: '#f5c9a0', w: '#ffffff', l: '#e2e8f0', r: '#b91c1c' });
 const SKILLS = [
-  { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 0, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
+  { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 1, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
   { id: 'cross', name: '십자 베기', desc: '보이는 적 모두에게 X자 베기', rare: 1, a: '#ef4444', e: '#fecaca', f: '#7f1d1d' },
   { id: 'tornado', name: '회오리 베기', desc: '회오리가 지나가며 여러 번 베어요', rare: 1, a: '#14b8a6', e: '#ccfbf1', f: '#115e59' },
   { id: 'thunder', name: '번개 낙뢰', desc: '번개가 적 6마리에 떨어져요', rare: 1, a: '#eab308', e: '#fef9c3', f: '#854d0e' },
@@ -1846,7 +1847,8 @@ const SKILLS = [
   { id: 'phoenix', name: '불사조 화살', desc: '불사조가 날며 맞는 곳마다 펑 터져요', rare: 3, a: '#f97316', e: '#fde047', f: '#b91c1c' },          // v20
 ];
 const SK = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
-const RARE = [{ n: '기본', col: '#64748b' }, { n: '희귀', col: '#2563eb' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
+// v24: 필살기 등급은 일반 · 영웅 · 전설 3가지 (0번은 옛 저장용으로 일반과 같아요)
+const RARE = [{ n: '일반', col: '#16a34a' }, { n: '일반', col: '#16a34a' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
 const SK_MAX = 5, SK_GACHA = 12;
 const skUpCost = (lv) => 8 + lv * 8;
 const skUpChance = (lv) => [1, 0.9, 0.75, 0.6, 0.45, 0][lv] ?? 0;
@@ -2529,7 +2531,14 @@ function drawSkillPanel(ctx) {
     const c = i % P.cols, r = Math.floor(i / P.cols), x = P.px + 10 + c * (P.cw + P.gap), y = P.gy + r * (P.ch + P.gap), lv = G.sk[S.id] || 0, sel = G.skSel === S.id;
     if (sel) J.glow(x + P.cw / 2, y + P.ch / 2, P.cw * 0.6, S.a + '66');
     btn(x, y, P.cw, P.ch, '', sel ? '#fef9c3' : lv ? '#fff' : '#f1f5f9', () => { if (!G.skAnim) { G.skSel = S.id; J.sfx.tone(900 + i * 40, 0.04, 'square', 0.03); } }, {});
-    J.ctx.fillStyle = RARE[S.rare].col; J.ctx.fillRect(x + 3, y + 3, P.cw - 6, 4);
+    J.ctx.fillStyle = RARE[S.rare].col; J.ctx.fillRect(x + 3, y + 3, P.cw - 6, S.rare >= 2 ? 6 : 4);
+    // v24: 등급 테두리 — 영웅은 보라 테두리, 전설은 반짝이는 금 테두리
+    if (S.rare >= 2) { const t = performance.now() / 1000, cx2 = J.ctx;
+      cx2.save(); cx2.strokeStyle = RARE[S.rare].col; cx2.lineWidth = S.rare >= 3 ? 3 : 2; cx2.globalAlpha = S.rare >= 3 ? 0.65 + Math.sin(t * 4 + i) * 0.35 : 0.8;
+      cx2.strokeRect(x + 2.5, y + 2.5, P.cw - 5, P.ch - 5); cx2.restore();
+      if (S.rare >= 3) { const sp = (t * 0.6 + i * 0.37) % 1, sx = x + 6 + sp * (P.cw - 12), s2 = 2 + Math.abs(Math.sin(t * 6 + i)) * 2;
+        cx2.fillStyle = '#fff7cc'; cx2.fillRect(sx - s2 / 2, y + 6 - s2 / 2 + 2, s2, s2); cx2.fillStyle = '#facc15'; cx2.fillRect(sx - 0.5, y + 2, 1, s2 + 6); } }
+    if (G.skEq !== S.id) tx(RARE[S.rare].n, x + 5, y + 16, 9, RARE[S.rare].col, 'left');
     skIcon(S.id, x + P.cw / 2, y + P.ch * 0.42, Math.min(3.4, P.ch / 18), { lock: !lv });
     tx(lv ? S.name : '🔒 ' + S.name, x + P.cw / 2, y + P.ch - 10, P.cw < 90 ? 10 : 11, lv ? '#111' : '#94a3b8');
     if (lv) tx('Lv' + lv, x + P.cw - 5, y + 14, 10, '#b45309', 'right');
@@ -2737,8 +2746,8 @@ J.start({
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살·유도 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v23 업데이트: 예수님 강림을 쓰면 8초 동안 천국 맵이 열려요! 적은 느려지고 HP가 차요',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 처음엔 🏹 부채 화살만 있고, 나머지는 뽑기로 모아요 (일반·영웅·전설)', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v24 업데이트: 필살기가 일반·영웅·전설로 나뉘어요! 처음엔 부채 화살만 있어요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
