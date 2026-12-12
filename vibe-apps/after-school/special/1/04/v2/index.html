@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>짱돌</title>
+<style>
+  /* 시작 화면: 위쪽은 캔버스 로고·대표 장면이 보이게 투명하게 */
+  #jStart{background:linear-gradient(180deg,rgba(2,6,23,0) 0%,rgba(2,6,23,0) 42%,rgba(2,6,23,.8) 62%,rgba(2,6,23,.95) 100%)!important;justify-content:flex-end!important;padding-bottom:18px!important}
+  #jStart .jTitle{display:none!important}
+  #jStart .jDesc{font-size:15px;margin-bottom:8px}
+  #jStart .jHow{font-size:14px;line-height:1.65}
+  #jLives{display:none!important}            /* 목숨은 기획서대로 오른쪽 아래에 그려요 */
+  #jEndMsg{white-space:pre-line;font-size:15px;line-height:1.6}
+</style>
+</head>
+<body>
+<script src="juice.js"></script>
+<script>
+/* ================= 학생 맞춤 영역 (04번 최민준 「짱돌」) =================
+   주인공: 회색 돌멩이 짱돌  /  적: 울퉁불퉁 돌·하트 돌·삼각형 돌·빛나는 돌·거대한 돌·보스 돌
+   규칙 1) 돌 조각 50개 → 적이 더 아프게 때려요   2) 돌 조각 10개마다 능력 카드   3) 돌 조각 100개 → 보스 등장
+   v2) 돌 조각 20개마다 12가지 중 하나로 랜덤 진화!  · 75개에 새 맵 「용암 골짜기」 · 보스 체력이 내 힘에 맞춰 늘어나요 */
+const CARD_EVERY = 10, ANGRY_AT = 50, BOSS_AT = 100, EVO_EVERY = 20, LAVA_AT = 75;
+const ME = { speed: 235, r: 19, col: ['#f3f4f6', '#9ca3af', '#374151'] };       // 주인공만 회색!
+const BASE = { dmg: 5, fire: 0.5, range: 240, bullet: 6 };                       // 공격력 5 → 보통 적은 한 방
+const FOE = {
+  rough: { name: '울퉁불퉁 돌', hp: 5, grow: true, r: 18, sp: 72, touch: 1, shard: 1, score: 10, col: ['#fecaca', '#ef4444', '#7f1d1d'], shape: 'bumpy', move: 'chase' },
+  heart: { name: '하트 돌', hp: 5, r: 18, sp: 60, touch: 1, shard: 0, heart: true, score: 15, col: ['#fce7f3', '#f472b6', '#831843'], shape: 'heart', move: 'wander', mood: 'happy' },
+  tri:   { name: '삼각형 돌', hp: 5, grow: true, r: 19, sp: 62, touch: 1, shard: 1, score: 15, col: ['#fef9c3', '#facc15', '#713f12'], shape: 'tri', move: 'shooter' },
+  shiny: { name: '빛나는 돌', hp: 5, r: 15, sp: 125, touch: 1, shard: 5, score: 30, col: ['#dcfce7', '#4ade80', '#14532d'], shape: 'gem', move: 'flee', glow: true, mood: 'scared' },
+  giant: { name: '거대한 돌', hp: 25, r: 36, sp: 40, touch: 2, shard: 3, score: 50, col: ['#e9d5ff', '#a855f7', '#3b0764'], shape: 'bumpy', move: 'chase' },
+  lava:  { name: '용암 돌', hp: 8, grow: true, r: 21, sp: 66, touch: 1, shard: 2, score: 25, col: ['#78716c', '#44403c', '#0c0a09'], shape: 'bumpy', move: 'chase', magma: true },   // v2 새 적: 부서지면 불똥 4개!
+};
+const BOSS = { name: '보스 돌', hp: 400, r: 62, touch: 3, score: 1000, col: ['#fed7aa', '#ea580c', '#431407'] };   // v2: 체력은 내 공격 힘에 맞춰 늘어나요(최소 400)
+const BOSS_SEC = 38;   // 쉬지 않고 맞혀도 약 38초는 버티는 체력
+const STAGES = [
+  { name: '1단계', sub: '초록 들판', grass: ['#86efac', '#16a34a'], dark: '#166534', sea: ['#7dd3fc', '#0284c7'], mix: ['rough', 'rough', 'rough', 'rough', 'heart', 'shiny'], every: 1.25 },
+  { name: '2단계', sub: '바닷가 언덕', grass: ['#6ee7b7', '#059669'], dark: '#065f46', sea: ['#67e8f9', '#0e7490'], mix: ['rough', 'rough', 'rough', 'tri', 'tri', 'heart', 'shiny'], every: 1.05 },
+  { name: '3단계', sub: '노을 들판 · 적이 강해졌어요!', grass: ['#bef264', '#4d7c0f'], dark: '#365314', sea: ['#fdba74', '#c2410c'], mix: ['rough', 'rough', 'tri', 'tri', 'giant', 'heart', 'shiny'], every: 0.9 },
+  { name: '4단계', sub: '용암 골짜기 · 뜨거워요!', grass: ['#78716c', '#292524'], dark: '#0c0a09', sea: ['#fde047', '#dc2626'], shore: '#451a03', lava: true, mix: ['lava', 'lava', 'lava', 'rough', 'tri', 'giant', 'heart', 'shiny'], every: 0.85 },
+  { name: '보스', sub: '짱돌 대왕이 나타났어요!', grass: ['#3f6212', '#1a2e05'], dark: '#0f1a03', sea: ['#7f1d1d', '#450a0a'], mix: [], every: 99, boss: true },
+];
+const CARDS = [
+  { id: 'atk',  icon: '💪', name: '공격력 +5',   desc: '돌이 더 세게 맞아요',  col: '#ef4444' },
+  { id: 'spd',  icon: '⚡', name: '공격 속도 +5', desc: '돌을 더 빨리 던져요',  col: '#eab308' },
+  { id: 'rng',  icon: '🎯', name: '공격 범위 +5', desc: '더 멀리, 더 큰 돌!',  col: '#3b82f6' },
+  { id: 'life', icon: '❤️', name: '목숨 +1',      desc: '하트가 하나 늘어요',   col: '#ec4899' },
+];
+const POWER = {
+  triple: { icon: '🔱', name: '세 갈래 돌!', col: '#facc15', time: 8 },
+  magnet: { icon: '🧲', name: '돌 조각 자석!', col: '#38bdf8', time: 9 },
+  shield: { icon: '🛡️', name: '돌 방패!', col: '#a5f3fc', time: 10 },
+};
+// v2: 12가지 진화 (돌 조각 20개마다 랜덤으로 하나, 겹치지 않아요)
+const EVOS = [
+  { id: 'fire',    name: '불꽃 돌',   desc: '돌이 불타서 +3 더 아파요',      col: ['#fed7aa', '#f97316', '#7c2d12'], shot: '#fb923c' },
+  { id: 'ice',     name: '얼음 돌',   desc: '맞은 적이 꽁꽁 느려져요',       col: ['#e0f2fe', '#38bdf8', '#0c4a6e'], shot: '#7dd3fc' },
+  { id: 'thunder', name: '번개 돌',   desc: '맞히면 옆 적에게 번개 찌릿!',   col: ['#fef9c3', '#eab308', '#713f12'], shot: '#fde047' },
+  { id: 'diamond', name: '다이아 돌', desc: '단단해서 +6 더 아파요',         col: ['#f0fdfa', '#5eead4', '#115e59'], shot: '#99f6e4' },
+  { id: 'twin',    name: '쌍둥이 돌', desc: '돌을 두 개씩 던져요',           col: ['#fae8ff', '#d946ef', '#701a75'], shot: '#f0abfc' },
+  { id: 'spike',   name: '가시 돌',   desc: '가끔 사방으로 가시를 쏴요',     col: ['#d9f99d', '#65a30d', '#1a2e05'], shot: '#bef264' },
+  { id: 'magnet',  name: '자석 돌',   desc: '돌 조각이 전부 끌려와요',       col: ['#fecaca', '#dc2626', '#450a0a'], shot: '#fca5a5' },
+  { id: 'wind',    name: '바람 돌',   desc: '더 빨리 달리고 더 빨리 던져요', col: ['#ecfeff', '#67e8f9', '#155e75'], shot: '#cffafe' },
+  { id: 'volcano', name: '화산 돌',   desc: '맞으면 펑! 주변도 아파요',      col: ['#fca5a5', '#b91c1c', '#1c1917'], shot: '#f87171' },
+  { id: 'poison',  name: '독 돌',     desc: '맞은 적이 독으로 계속 아파요',  col: ['#e9d5ff', '#7c3aed', '#2e1065'], shot: '#c4b5fd' },
+  { id: 'steel',   name: '강철 돌',   desc: '12초마다 방패가 생겨요',        col: ['#f1f5f9', '#64748b', '#0f172a'], shot: '#cbd5e1' },
+  { id: 'star',    name: '별빛 돌',   desc: '돌이 적을 뚫고 지나가요',       col: ['#fefce8', '#facc15', '#a16207'], shot: '#fef08a' },
+];
+/* ======================================================================== */
+
+const SAVE_KEY = 'jjangdol_save_04';
+let rec = { best: 0, cleared: false, grade: '-' };
+try { rec = Object.assign(rec, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) {}
+function saveRec(won, grade) {
+  rec.best = Math.max(rec.best, shards);
+  if (won) rec.cleared = true;
+  const order = ['-', 'D', 'C', 'B', 'A', 'S'];
+  if (order.indexOf(grade) > order.indexOf(rec.grade)) rec.grade = grade;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); } catch (e) {}
+}
+
+let c;   // 그리기 도구(ctx)
+let me, shots, foes, eshots, items, shards, stage, spawnT, fireT, up, cardUI, pendingCards, boss, bossOn, banner, stats, pw, credits, deco, clouds, demo, dangerT;
+let evo, evoN, evoUI, pendingEvo, usedEvo, bolts, spikeT, steelT;   // v2 진화
+
+J.start({
+  id: 'jjangdol-04', title: '짱돌', author: '04번 최민준', lives: 3, stars: [800, 2500, 4500],
+  desc: '들판에 돌 군단이 쳐들어왔어요! 회색 돌멩이 짱돌이 돌을 던져 물리쳐요.',
+  sound: { sfx: 'heavy', bgm: 'epic' },
+  howto: ['⬅️➡️⬆️⬇️ 방향키나 화면을 끌어서 움직여요', '돌은 가까운 적에게 저절로 날아가요', '돌 조각 10개마다 능력 카드, 20개마다 진화해요!', '돌 조각 100개면 보스가 나와요'],
+  update_note: 'v2 업데이트: 12가지 랜덤 진화 · 새 맵 용암 골짜기 · 더 튼튼한 보스',
+  theme: { bg1: '#14532d', bg2: '#16a34a', accent: '#4ade80' },
+  init() {
+    me = { x: J.W / 2, y: J.H * 0.55, r: ME.r, vx: 0, vy: 0, step: 0, lookX: 0, lookY: -1, recoil: 0, tilt: 0 };
+    shots = []; foes = []; eshots = []; items = []; shards = 0; stage = 0; spawnT = 1.2; fireT = 0.4;
+    up = { atk: 0, spd: 0, rng: 0, life: 0 }; cardUI = null; pendingCards = 0; boss = null; bossOn = false;
+    banner = null; credits = null; dangerT = 0;
+    pw = { triple: 0, magnet: 0, shield: 0 };
+    stats = { kills: 0, maxCombo: 0, time: 0, bossKilled: false, hurt: 0 };
+    evo = null; evoN = 0; evoUI = null; pendingEvo = 0; usedEvo = []; bolts = []; spikeT = 2.5; steelT = 3;
+    if (!deco) makeDeco();
+  },
+  idle(dt) { if (demo) demo.t += dt; },
+  update(dt) {
+    if (stats.time === 0) showBanner('1단계!', '초록 들판');
+    stats.time += dt;
+    stats.maxCombo = Math.max(stats.maxCombo, J.combo);
+    if (banner) { banner.t += dt; if (banner.t > 2.4) banner = null; }
+    if (credits) { updateCredits(dt); return; }
+    if (evoUI) { updateEvo(dt); return; }
+    if (cardUI) { updateCards(dt); return; }
+    if (pendingEvo > 0) { openEvo(); return; }
+    if (pendingCards > 0) { openCards(); return; }
+    for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].t -= dt; if (bolts[i].t <= 0) bolts.splice(i, 1); }
+    if (evo) evoTick(dt);
+    if (shards >= BOSS_AT && !bossOn) { summonBoss(); }
+    for (const k in pw) pw[k] = Math.max(0, pw[k] - dt);
+    dangerT += dt;
+
+    // ---- 짱돌 움직이기 (방향키 · 화면 끌기)
+    const a = J.axis(), m = Math.hypot(a.x, a.y);
+    const ax = m > 1 ? a.x / m : a.x, ay = m > 1 ? a.y / m : a.y;
+    const mySp = ME.speed * (evo && evo.id === 'wind' ? 1.4 : 1);
+    me.vx = J.lerp(me.vx, ax * mySp, dt * 12); me.vy = J.lerp(me.vy, ay * mySp, dt * 12);
+    me.x = J.clamp(me.x + me.vx * dt, 22, J.W - 22); me.y = J.clamp(me.y + me.vy * dt, 96, J.H - 40);
+    me.step += Math.hypot(me.vx, me.vy) * dt * 0.06;
+    me.tilt = J.lerp(me.tilt, me.vx / ME.speed * 0.18, dt * 8);
+    me.recoil = Math.max(0, me.recoil - dt * 6);
+
+    // ---- 자동으로 돌 던지기
+    fireT -= dt;
+    const tg = nearestTarget();
+    if (tg) { const d = Math.hypot(tg.x - me.x, tg.y - me.y) || 1; me.lookX = J.lerp(me.lookX, (tg.x - me.x) / d, dt * 10); me.lookY = J.lerp(me.lookY, (tg.y - me.y) / d, dt * 10); }
+    if (tg && fireT <= 0) {
+      fireT = fireGap();
+      const base = Math.atan2(tg.y - me.y, tg.x - me.x);
+      const dirs = volley();
+      const sp = 470 + up.rng * 25;
+      for (const d of dirs) shots.push({ x: me.x, y: me.y - 4, vx: Math.cos(base + d) * sp, vy: Math.sin(base + d) * sp, r: BASE.bullet + up.rng * 1.6 + evoN * 0.6, go: 0, spin: J.rand(0, 6), tr: [], col: evo ? evo.shot : null, pierce: evo && evo.id === 'star' ? 2 : 0, hitList: [] });
+      J.sfx.shoot(); me.recoil = 1;
+    }
+
+    // ---- 적 만들기 (시간이 갈수록 빨라져요)
+    const st = STAGES[stage];
+    if (!st.boss) {
+      spawnT -= dt;
+      const cap = 9 + stage * 3 + Math.floor(stats.time / 40);
+      if (spawnT <= 0 && foes.length < cap) { spawnFoe(J.pick(st.mix)); spawnT = st.every * Math.max(0.5, 1 - stats.time * 0.0035); }
+    }
+    const spMul = Math.min(1.7, 1 + stage * 0.1 + stats.time * 0.0018);
+    for (const f of foes) {
+      moveFoe(f, dt, f.slow > 0 ? spMul * 0.45 : spMul);
+      if (f.slow > 0) f.slow -= dt;
+      if (f.poison > 0) { f.poison -= dt; f.pt = (f.pt || 0) + dt; if (f.pt > 0.5) { f.pt = 0; hurtFoe(f, 3, true); J.burst(f.x, f.y - f.r * 0.5, { n: 3, color: ['#a78bfa', '#c4b5fd'], speed: 50, gravity: -80, size: 4 }); } }
+    }
+    foes = foes.filter(f => !f.dead);
+    if (boss) updateBoss(dt);
+
+    // ---- 돌 날아가기 · 맞히기
+    for (const s of shots) { s.tr.push(s.x, s.y); if (s.tr.length > 10) s.tr.splice(0, 2); s.x += s.vx * dt; s.y += s.vy * dt; s.go += Math.hypot(s.vx, s.vy) * dt; s.spin += dt * 14; }
+    for (const s of eshots) { s.x += s.vx * dt; s.y += s.vy * dt; s.t = (s.t || 0) + dt; }
+    const range = BASE.range + up.rng * 55, power = myPower();
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i]; let used = s.go > range || s.x < -30 || s.x > J.W + 30 || s.y < -30 || s.y > J.H + 30;
+      for (let j = foes.length - 1; j >= 0 && !used; j--) {
+        const f = foes[j];
+        if (f.dead || s.hitList.includes(f) || !J.hit(s, f)) continue;
+        s.hitList.push(f);
+        if (s.pierce > 0) { s.pierce--; J.sparkle(s.x, s.y, '#fef08a'); } else used = true;
+        const d = Math.hypot(s.vx, s.vy) || 1; f.x += s.vx / d * (f.d === FOE.giant ? 3 : 9); f.y += s.vy / d * (f.d === FOE.giant ? 3 : 9);
+        J.burst(s.x, s.y, { n: 6, color: ['#d1d5db', '#f9fafb', s.col || f.d.col[1]], speed: 150, size: 3, gravity: 200 });
+        hurtFoe(f, power);
+        evoOnHit(f, s, power);
+      }
+      if (!used && boss && boss.mode !== 'dead' && J.hit(s, boss)) {
+        used = true; hurtBoss(power, s.x, s.y);
+        if (evo && evo.id === 'poison') boss.poison = 3;
+      }
+      if (used) shots.splice(i, 1);
+    }
+    foes = foes.filter(f => !f.dead);
+
+    // ---- 짱돌과 부딪힘
+    const meHit = { x: me.x, y: me.y, r: me.r * 0.75 };
+    const angry = shards >= ANGRY_AT ? 1 : 0;
+    for (let i = foes.length - 1; i >= 0; i--) {
+      const f = foes[i];
+      if (f.x < -160 || f.x > J.W + 160 || f.y < -160 || f.y > J.H + 160) { foes.splice(i, 1); continue; }
+      if (J.hit(f, meHit)) {
+        const dx = f.x - me.x, dy = f.y - me.y, d = Math.hypot(dx, dy) || 1;
+        f.x += dx / d * 40; f.y += dy / d * 40; me.x -= dx / d * 14; me.y -= dy / d * 14;
+        dmg(f.d.touch + angry, f.d.name + '에 부딪혔어요!');
+      }
+    }
+    for (let i = eshots.length - 1; i >= 0; i--) {
+      const s = eshots[i];
+      if (s.y > J.H + 30 || s.y < -30 || s.x < -30 || s.x > J.W + 30) { eshots.splice(i, 1); continue; }
+      if (J.hit(s, meHit)) { eshots.splice(i, 1); J.burst(s.x, s.y, { n: 10, color: [s.col, '#fff'] }); dmg(1, '날아온 돌에 맞았어요!'); }
+    }
+    if (boss && boss.mode !== 'dead' && boss.mode !== 'enter' && J.hit(boss, meHit)) dmg(BOSS.touch + angry, '보스 돌에 깔렸어요! (즉사)');
+
+    // ---- 아이템 (돌 조각 · 하트 · 파워업)
+    const pull = pw.magnet > 0 || (evo && evo.id === 'magnet') ? 9999 : 85 + up.rng * 12;
+    if (st.lava && Math.random() < dt * 5) J.burst(J.rand(0, J.W), J.rand(70, J.H), { n: 1, color: ['#fb923c', '#fde047'], speed: 20, gravity: -60, size: 3, life: 1.2 });
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i]; it.t += dt;
+      it.x += it.vx * dt; it.y += it.vy * dt; it.vx *= 0.9; it.vy *= 0.9;
+      const dx = me.x - it.x, dy = me.y - it.y, d = Math.hypot(dx, dy) || 1;
+      if (it.t > 0.35 && d < pull) { const sp = 420 + (pull - Math.min(d, pull)) * 2; it.x += dx / d * sp * dt; it.y += dy / d * sp * dt; }
+      if (it.t > 14 && it.kind !== 'shard') { items.splice(i, 1); continue; }
+      if (d < me.r + 12 && it.t > 0.2) { items.splice(i, 1); pickItem(it); }
+    }
+  },
+  draw(ctx) {
+    c = ctx;
+    if (J.state === 'title') { drawTitle(); return; }
+    const st = STAGES[stage];
+    drawBG(st);
+    for (const it of items) drawItem(it);
+    for (const s of shots) drawShot(s);
+    for (const f of foes) drawFoe(f);
+    if (boss) drawBoss();
+    for (const s of eshots) drawEShot(s);
+    drawBolts();
+    drawMe();
+    drawHUD();
+    if (stats.time < 10 && J.state === 'play' && !cardUI) drawTutorial();
+    if (banner) drawBanner();
+    if (J.lives === 1 && J.state === 'play') drawDanger();
+    if (cardUI) drawCards();
+    if (evoUI) drawEvo();
+    if (credits) drawCredits();
+  },
+});
+
+/* ============================== 규칙 도우미 ============================== */
+function fireGap() { return Math.max(0.11, BASE.fire * Math.pow(0.8, up.spd) * (evo && evo.id === 'wind' ? 0.8 : 1)); }
+function myPower() { return BASE.dmg + up.atk * 5 + evoN + (evo && evo.id === 'fire' ? 3 : 0) + (evo && evo.id === 'diamond' ? 6 : 0); }
+function volley() {
+  const twin = evo && evo.id === 'twin';
+  if (pw.triple > 0) return twin ? [-0.38, -0.13, 0.13, 0.38] : [-0.26, 0, 0.26];
+  return twin ? [-0.1, 0.1] : [0];
+}
+function hurtFoe(f, n, quiet) {
+  if (f.dead) return;
+  f.hp -= n; f.hitT = 0.1;
+  if (f.hp <= 0) { f.dead = true; killFoe(f); }
+  else if (!quiet) { J.sfx.hit(); J.pop(f.x, f.y - f.r - 6, '-' + n, { size: 15, color: '#fff', life: 0.5 }); }
+  else J.pop(f.x, f.y - f.r - 6, '-' + n, { size: 13, color: '#c4b5fd', life: 0.4 });
+}
+function hurtBoss(n, x, y) {
+  const b = boss; if (!b || b.mode === 'dead') return;
+  b.hp -= n; b.hitT = 0.08; J.sfx.hit();
+  J.burst(x, y, { n: 8, color: ['#fdba74', '#fff', '#d1d5db'], speed: 190, size: 3 });
+  J.pop(x, y - 10, '-' + n, { size: 17, color: '#fde68a', life: 0.5 });
+  if (b.hp <= 0) bossDie();
+}
+/* ---- v2 진화 능력 ---- */
+function evoOnHit(f, s, power) {
+  if (!evo) return;
+  const id = evo.id;
+  if (id === 'fire') J.burst(f.x, f.y, { n: 8, color: ['#fb923c', '#fde047', '#ef4444'], speed: 120, gravity: -120, size: 4 });
+  else if (id === 'ice') { f.slow = 2.2; J.burst(f.x, f.y, { n: 8, color: ['#e0f2fe', '#7dd3fc', '#fff'], speed: 130, shape: 'star', gravity: 0, size: 4 }); J.sfx.tone(1568, 0.06, 'triangle', 0.05); }
+  else if (id === 'thunder') {
+    let tg = null, bd = 150;
+    for (const o of foes) { if (o === f || o.dead) continue; const d = J.dist(o, f); if (d < bd) { bd = d; tg = o; } }
+    if (tg) { bolts.push({ x1: f.x, y1: f.y, x2: tg.x, y2: tg.y, t: 0.22 }); J.sfx.tone(1200, 0.07, 'square', 0.05, 300); hurtFoe(tg, Math.ceil(power * 0.6)); }
+  } else if (id === 'volcano') {
+    J.burst(f.x, f.y, { n: 18, color: ['#f87171', '#fb923c', '#1c1917'], speed: 220, size: 5 }); J.shake(0.12);
+    for (const o of foes) if (o !== f && !o.dead && J.dist(o, f) < 70 + o.r) hurtFoe(o, Math.ceil(power * 0.5), true);
+  } else if (id === 'poison') f.poison = 3;
+  else if (id === 'diamond') J.sparkle(f.x, f.y - 8, '#99f6e4');
+}
+function evoTick(dt) {
+  if (evo.id === 'spike') {
+    spikeT -= dt;
+    if (spikeT <= 0) {
+      spikeT = 2.5;
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; shots.push({ x: me.x, y: me.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, r: 6, go: 0, spin: a, tr: [], col: '#bef264', pierce: 0, hitList: [], spike: true }); }
+      J.sfx.tone(700, 0.1, 'square', 0.06, 1400); J.burst(me.x, me.y, { n: 12, color: ['#bef264', '#65a30d'], speed: 200, gravity: 0, size: 3 });
+    }
+  } else if (evo.id === 'steel') {
+    steelT -= dt;
+    if (steelT <= 0) {
+      steelT = 12;
+      if (pw.shield <= 0) { pw.shield = 12; J.sfx.chord([523, 784], 0.05, 0.2, 'square', 0.06); J.pop(me.x, me.y - 40, '강철 방패!', { size: 20, color: '#cbd5e1' }); J.burst(me.x, me.y, { n: 16, color: ['#cbd5e1', '#fff'], speed: 180, shape: 'star', gravity: 0 }); }
+    }
+  }
+  if (Math.random() < dt * 6) {
+    const k = evo.id === 'fire' || evo.id === 'volcano' ? ['#fb923c', '#fde047'] : [evo.col[1], '#fff'];
+    J.burst(me.x + J.rand(-14, 14), me.y + J.rand(-10, 10), { n: 1, color: k, speed: 20, gravity: -70, size: 3, life: 0.6 });
+  }
+}
+function openEvo() {
+  pendingEvo--;
+  let pool = EVOS.filter(e => !usedEvo.includes(e.id));
+  if (!pool.length) { usedEvo = evo ? [evo.id] : []; pool = EVOS.filter(e => !usedEvo.includes(e.id)); }
+  const pick = J.pick(pool);
+  evoUI = { t: 0, pick, done: false, tick: 0, show: 0 };
+  J.sfx.tone(110, 0.3, 'sawtooth', 0.14, 220); J.shake(0.3); J.flash('gold', 0.5);
+}
+function updateEvo(dt) {
+  const u = evoUI; u.t += dt;
+  if (!u.done) {
+    const gap = 0.05 + Math.pow(Math.min(1, u.t / 2), 2) * 0.28;   // 점점 느려지는 룰렛
+    u.tick -= dt;
+    if (u.tick <= 0 && u.t < 2.1) { u.tick = gap; u.show = (u.show + 1) % EVOS.length; J.sfx.tone(600 + u.show * 40, 0.04, 'square', 0.04); }
+    if (u.t >= 2.1) {
+      u.done = true; u.doneT = u.t;
+      evo = u.pick; evoN++; usedEvo.push(evo.id); spikeT = 1; steelT = 0.5;
+      J.sfx.power(); J.sfx.chord([523, 659, 784, 1046, 1319], 0.06, 0.4);
+      J.flash('gold', 1); J.shake(0.5); J.punch(1.08); J.hitstop(0.1);
+      J.burst(J.W / 2, J.H * 0.45, { n: 60, color: [evo.col[0], evo.col[1], '#fff', '#fde047'], speed: 380, shape: 'star', gravity: 0 });
+      J.burst(me.x, me.y, { n: 30, color: [evo.col[1], '#fff'], speed: 260, shape: 'star', gravity: 0 });
+    }
+    return;
+  }
+  if (u.t - u.doneT > 3 || (u.t - u.doneT > 0.8 && (J.action() || J.input.pointer.tapped))) {
+    J.pop(me.x, me.y - 44, evo.name + '!', { size: 24, color: evo.col[0], life: 1.2 });
+    J.invuln = Math.max(J.invuln, 1);
+    evoUI = null;
+  }
+}
+function nearestTarget() {
+  const range = BASE.range + up.rng * 55 + 40;
+  let best = null, bd = range;
+  for (const f of foes) { if (f.x < 0 || f.x > J.W || f.y < 40 || f.y > J.H) continue; const d = J.dist(f, me) - f.r; if (d < bd) { bd = d; best = f; } }
+  if (boss && boss.mode !== 'dead' && boss.mode !== 'enter' && J.dist(boss, me) - boss.r < bd) best = boss;
+  return best;
+}
+function lumps(n) { return Array.from({ length: n }, () => J.rand(0.82, 1.12)); }
+function spawnFoe(type, x, y) {
+  const d = FOE[type], side = J.randi(0, 3);
+  if (x === undefined) {
+    if (side === 0) { x = J.rand(0, J.W); y = 60; } else if (side === 1) { x = J.W + 30; y = J.rand(90, J.H); }
+    else if (side === 2) { x = J.rand(0, J.W); y = J.H + 30; } else { x = -30; y = J.rand(90, J.H); }
+  }
+  const hp = d.grow ? Math.round(d.hp * [1, 1.6, 2, 2.4, 2.4][stage]) : d.hp;
+  foes.push({ d, type, x, y, r: d.r, hp, max: hp, t: J.rand(0, 6), hitT: 0, cd: J.rand(1.2, 2.4), wx: J.rand(60, J.W - 60), wy: J.rand(120, J.H - 80), seed: lumps(d === FOE.giant ? 12 : 9), ph: J.rand(0, 6) });
+}
+function moveFoe(f, dt, mul) {
+  f.t += dt; f.hitT -= dt;
+  const dx = me.x - f.x, dy = me.y - f.y, d = Math.hypot(dx, dy) || 1, sp = f.d.sp * mul;
+  const mv = f.d.move;
+  if (mv === 'chase') { f.x += (dx / d) * sp * dt + Math.sin(f.t * 3 + f.ph) * 20 * dt; f.y += (dy / d) * sp * dt; }
+  else if (mv === 'wander') {
+    const wx = f.wx - f.x, wy = f.wy - f.y, wd = Math.hypot(wx, wy) || 1;
+    if (wd < 20 || f.t % 3 < dt) { f.wx = J.rand(60, J.W - 60); f.wy = J.rand(120, J.H - 80); }
+    f.x += wx / wd * sp * dt; f.y += wy / wd * sp * dt + Math.sin(f.t * 5) * 30 * dt;
+  } else if (mv === 'shooter') {
+    if (d > 200) { f.x += (dx / d) * sp * dt; f.y += (dy / d) * sp * dt; }
+    else { f.x += (-dy / d) * sp * 0.8 * dt - (dx / d) * (200 - d) * 0.6 * dt; f.y += (dx / d) * sp * 0.8 * dt - (dy / d) * (200 - d) * 0.6 * dt; }
+    f.cd -= dt;
+    if (f.cd <= 0 && f.x > 0 && f.x < J.W && f.y > 50 && f.y < J.H) {
+      f.cd = Math.max(1.2, 2.4 - stage * 0.3); f.shootT = 0.2;
+      const spd = 190 + stage * 15;
+      eshots.push({ x: f.x, y: f.y, vx: dx / d * spd, vy: dy / d * spd, r: 7, col: '#facc15' });
+      J.sfx.tone(520, 0.08, 'square', 0.05, 260);
+    }
+  } else if (mv === 'flee') {
+    if (f.t > 10) { f.x += (f.x < J.W / 2 ? -1 : 1) * sp * dt; }                        // 너무 늦으면 도망가요
+    else if (d < 170) { f.x -= (dx / d) * sp * dt; f.y -= (dy / d) * sp * dt; }
+    else { f.x += Math.cos(f.t * 1.7 + f.ph) * sp * 0.7 * dt; f.y += Math.sin(f.t * 2.3 + f.ph) * sp * 0.7 * dt; }
+    if (f.t < 10) { f.x = J.clamp(f.x, 20, J.W - 20); f.y = J.clamp(f.y, 90, J.H - 30); }
+    if (Math.random() < dt * 6) J.sparkle(f.x + J.rand(-10, 10), f.y + J.rand(-10, 10), '#bbf7d0');
+  }
+  if (mv !== 'flee' && f.t > 2 && f.x > -40 && f.x < J.W + 40) f.y = Math.max(f.y, 70);
+}
+function killFoe(f) {
+  stats.kills++;
+  const big = f.d === FOE.giant;
+  J.addScore(f.d.score, f.x, f.y - 10);
+  J.sfx.explode(); J.shake(big ? 0.55 : 0.22); J.hitstop(big ? 0.09 : 0.035); if (big) J.punch(1.05);
+  J.burst(f.x, f.y, { n: big ? 34 : 18, color: f.d.col, speed: big ? 320 : 230, size: big ? 7 : 5, shape: 'square', gravity: 300 });
+  J.burst(f.x, f.y, { n: 6, color: ['rgba(255,255,255,.7)'], speed: 80, gravity: -40, size: 10, life: 0.5 });
+  for (let k = 0; k < f.d.shard; k++) { const a = J.rand(0, 6.3), s = J.rand(80, 200); items.push({ kind: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, col: J.pick(['#e5e7eb', '#cbd5e1', '#f8fafc']) }); }
+  if (f.d.heart) items.push({ kind: 'heart', x: f.x, y: f.y, vx: 0, vy: -60, t: 0 });
+  if (f.d.magma && !bossOn) {   // 용암 돌: 부서지면 불똥 4개가 튀어요
+    const a0 = J.rand(0, 1.5);
+    for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2; eshots.push({ x: f.x, y: f.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, r: 6, col: '#fb923c' }); }
+    J.burst(f.x, f.y, { n: 14, color: ['#fb923c', '#fde047', '#dc2626'], speed: 200, gravity: -60, size: 5 });
+    J.sfx.tone(140, 0.25, 'sawtooth', 0.1, 60);
+  }
+  if (f.d.glow) { J.pop(f.x, f.y - 30, '반짝! 돌 조각 5개', { color: '#86efac', size: 20 }); J.sfx.chord([784, 988, 1319], 0.05, 0.25); }
+  if (!f.d.heart && Math.random() < 0.06 + (big ? 0.3 : 0)) items.push({ kind: J.pick(Object.keys(POWER)), x: f.x, y: f.y, vx: 0, vy: 0, t: 0 });
+}
+function pickItem(it) {
+  if (it.kind === 'shard') {
+    shards++; J.sfx.coin(); J.sparkle(me.x, me.y - 10, '#f1f5f9');
+    if (shards % EVO_EVERY === 0) pendingEvo++;
+    if (shards % CARD_EVERY === 0) pendingCards++;
+    const ns = shards >= BOSS_AT ? stage : shards >= LAVA_AT ? 3 : shards >= ANGRY_AT ? 2 : shards >= 30 ? 1 : 0;
+    if (ns > stage && !bossOn) setStage(ns);
+  } else if (it.kind === 'heart') {
+    if (J.lives < J.maxLives) { J.heal(1); J.pop(me.x, me.y - 36, '목숨 +1', { color: '#f9a8d4', size: 24 }); }
+    else { J.addScore(50, me.x, me.y - 30, { noCombo: true }); J.sfx.power(); }
+    J.burst(me.x, me.y, { n: 16, color: ['#f472b6', '#fbcfe8', '#fff'], speed: 160, gravity: -50, shape: 'star' });
+  } else {
+    const p = POWER[it.kind]; pw[it.kind] = p.time;
+    J.sfx.power(); J.flash('gold', 0.5); J.punch(1.04);
+    J.pop(me.x, me.y - 40, p.icon + ' ' + p.name, { color: p.col, size: 24, life: 1.2 });
+    J.burst(me.x, me.y, { n: 24, color: [p.col, '#fff'], speed: 220, shape: 'star', gravity: 0 });
+  }
+}
+function setStage(n) {
+  stage = n;
+  const st = STAGES[n];
+  showBanner(st.name + '!', st.sub);
+  J.sfx.power(); J.flash('gold', 0.7); J.shake(0.3);
+  if (n === 2) { J.flash('hurt', 0.6); J.sfx.chord([196, 233, 277], 0.06, 0.5, 'sawtooth', 0.08); }
+  if (n === 3) {   // 용암 골짜기
+    J.flash('hurt', 0.8); J.shake(0.6); J.sfx.explode(); J.sfx.tone(80, 0.8, 'sawtooth', 0.15, 40);
+    for (let k = 0; k < 6; k++) J.burst(J.rand(0, J.W), J.rand(10, 60), { n: 12, color: ['#fde047', '#fb923c', '#dc2626'], speed: 220, gravity: 300, size: 5 });
+  }
+}
+function showBanner(text, sub) { banner = { text, sub, t: 0 }; }
+function dmg(n, why) {
+  if (J.invuln > 0 || credits || J.state !== 'play') return false;
+  if (pw.shield > 0) {
+    pw.shield = 0; J.invuln = 0.8;
+    J.sfx.chord([1319, 988], 0.05, 0.2); J.burst(me.x, me.y, { n: 22, color: ['#a5f3fc', '#fff'], speed: 240 });
+    J.pop(me.x, me.y - 36, '방패가 막았어요!', { color: '#a5f3fc', size: 22 });
+    return false;
+  }
+  n = Math.max(1, Math.min(n, J.lives));
+  stats.hurt++;
+  const willDie = J.lives - n <= 0;
+  if (willDie) saveRec(false, grade());
+  J.lives -= n - 1;
+  J.hurt(why + '\n\n' + statsText(false));
+  J.sfx.chord([1175, 988, 784], 0.08, 0.2, 'sine', 0.09);          // 띠로롱
+  J.pop(me.x, me.y - 34, '-' + n, { color: '#f87171', size: 30 });
+  J.burst(me.x, me.y, { n: 22, color: ['#f87171', '#fde047', '#9ca3af'], speed: 240 });
+  return true;
+}
+function grade() {
+  if (stats.bossKilled) return J.lives >= 2 ? 'S' : 'A';
+  if (shards >= 70) return 'B'; if (shards >= 35) return 'C'; return 'D';
+}
+function statsText(won) {
+  const s = Math.floor(stats.time), g = won ? (J.lives >= 2 ? 'S' : 'A') : grade();
+  return `등급 ${g}  ·  돌 조각 ${shards}개\n처치 ${stats.kills}개 · 최대 콤보 ${stats.maxCombo}\n버틴 시간 ${Math.floor(s / 60)}분 ${s % 60}초 · 도달 ${STAGES[stage].name}`;
+}
+
+/* ============================== 능력 카드 ============================== */
+function openCards() {
+  pendingCards--;
+  const pool = CARDS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+  cardUI = { opts: pool, sel: 1, t: 0 };
+  J.sfx.tone(98, 0.22, 'sawtooth', 0.16); J.sfx.tone(73, 0.6, 'sawtooth', 0.18, 0, 0.26);   // 두둥!
+  J.shake(0.35); J.flash('gold', 0.5);
+}
+function cardRect(i) {
+  const w = Math.min(150, (J.W - 48) / 3), h = w * 1.4, gap = 12, x0 = (J.W - (w * 3 + gap * 2)) / 2;
+  return { x: x0 + i * (w + gap), y: J.H / 2 - h / 2, w, h };
+}
+function updateCards(dt) {
+  cardUI.t += dt;
+  if (cardUI.t < 0.45) return;
+  if (J.pressed('ArrowLeft') || J.pressed('a')) { cardUI.sel = (cardUI.sel + 2) % 3; J.sfx.click(); }
+  if (J.pressed('ArrowRight') || J.pressed('d')) { cardUI.sel = (cardUI.sel + 1) % 3; J.sfx.click(); }
+  let pick = -1;
+  if (J.pressed(' ') || J.pressed('Enter') || J.pressed('ArrowUp')) pick = cardUI.sel;
+  if (J.input.pointer.tapped) {
+    const p = J.input.pointer;
+    for (let i = 0; i < 3; i++) { const r = cardRect(i); if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) pick = i; }
+  }
+  if (pick < 0) return;
+  const cd = cardUI.opts[pick], r = cardRect(pick);
+  up[cd.id]++;
+  if (cd.id === 'life') { J.maxLives++; J.heal(1); }
+  J.sfx.power(); J.sfx.chord([523, 659, 784, 1046], 0.06, 0.3);
+  J.burst(r.x + r.w / 2, r.y + r.h / 2, { n: 30, color: [cd.col, '#fff', '#fde047'], speed: 300, shape: 'star', gravity: 0 });
+  J.pop(J.W / 2, J.H * 0.3, cd.icon + ' ' + cd.name + '!', { size: 30, color: '#fde047', life: 1.3 });
+  J.invuln = Math.max(J.invuln, 1);
+  cardUI = null;
+}
+
+/* ============================== 보스 돌 ============================== */
+function sayJjangdol() {
+  J.sfx.tone(220, 0.22, 'sawtooth', 0.16, 180); J.sfx.tone(165, 0.5, 'sawtooth', 0.16, 110, 0.24);
+  try {
+    const muted = document.getElementById('jMute') && document.getElementById('jMute').textContent === '🔇';
+    if (!muted && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      const u = new SpeechSynthesisUtterance('짱돌!'); u.lang = 'ko-KR'; u.pitch = 0.4; u.rate = 0.7; u.volume = 1;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }
+  } catch (e) {}
+}
+function summonBoss() {
+  bossOn = true;
+  for (const f of foes) { J.smoke(f.x, f.y); J.burst(f.x, f.y, { n: 8, color: f.d.col, speed: 120 }); }
+  foes = []; eshots = [];
+  // v2: 보스 체력 = 내 1초 공격 힘 × 38초 (최소 400) → 강해져도 금방 안 쓰러져요
+  const dps = myPower() * volley().length * (evo && evo.id === 'star' ? 1.5 : 1) / fireGap();
+  const hp = Math.round(Math.max(BOSS.hp, dps * BOSS_SEC) / 10) * 10;
+  boss = { x: J.W / 2, y: -100, r: BOSS.r, hp, max: hp, t: 0, mode: 'enter', cd: 1.5, pat: 0, hitT: 0, seed: lumps(14), tx: 0, ty: 0, poison: 0, pt: 0, rage: false };
+  setStage(STAGES.length - 1); sayJjangdol(); J.shake(1); J.flash('hurt', 1);
+  J.pop(J.W / 2, J.H * 0.42, '짱돌!!', { size: 64, color: '#fb923c', life: 2 });
+}
+function updateBoss(dt) {
+  const b = boss; b.t += dt; b.hitT -= dt;
+  if (b.mode === 'dead') return;
+  if (b.poison > 0) { b.poison -= dt; b.pt += dt; if (b.pt > 0.5) { b.pt = 0; b.hp -= 3; J.pop(b.x + J.rand(-30, 30), b.y - b.r, '-3', { size: 13, color: '#c4b5fd', life: 0.4 }); if (b.hp <= 0) { bossDie(); return; } } }
+  const half = b.hp < b.max / 2;
+  if (!b.rage && b.hp < b.max * 0.25) {   // v2: 체력 1/4 이하면 화가 나서 더 빨라져요
+    b.rage = true; J.shake(0.8); J.flash('hurt', 0.8); J.sfx.chord([110, 131, 156], 0.08, 0.6, 'sawtooth', 0.12);
+    J.pop(b.x, b.y - b.r - 30, '화났다!!', { size: 30, color: '#f87171', life: 1.4 });
+    J.burst(b.x, b.y, { n: 40, color: ['#ef4444', '#fb923c', '#fde047'], speed: 320 });
+  }
+  if (b.mode === 'enter') { b.y = J.lerp(b.y, 170, dt * 1.6); if (b.t > 2.2) { b.mode = 'fight'; J.shake(0.6); J.sfx.explode(); } return; }
+  if (b.mode === 'fight') {
+    b.x = J.lerp(b.x, J.W / 2 + Math.sin(b.t * 0.7) * J.W * 0.28, dt * 2); b.y = J.lerp(b.y, 170 + Math.sin(b.t * 1.3) * 30, dt * 2);
+    b.cd -= dt;
+    if (b.cd <= 0) {
+      const p = b.pat++ % (half ? 4 : 3);
+      b.cd = b.rage ? 1.1 : half ? 1.5 : 2.1;
+      if (p === 0) {                                           // 패턴 1: 동그랗게 돌 뿌리기
+        const n = half ? 18 : 14, off = J.rand(0, 1);
+        for (let k = 0; k < n; k++) { const a = (k + off) / n * Math.PI * 2; eshots.push({ x: b.x, y: b.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, r: 8, col: '#fb923c' }); }
+        J.sfx.explode(); J.shake(0.3);
+      } else if (p === 1) {                                    // 패턴 2: 짱돌 쪽으로 다섯 발
+        const base = Math.atan2(me.y - b.y, me.x - b.x);
+        for (let k = -2; k <= 2; k++) eshots.push({ x: b.x, y: b.y, vx: Math.cos(base + k * 0.18) * 230, vy: Math.sin(base + k * 0.18) * 230, r: 8, col: '#f87171' });
+        J.sfx.tone(300, 0.2, 'sawtooth', 0.1, 120);
+      } else if (p === 2) {                                    // 패턴 3: 경고 후 몸통 박치기
+        b.mode = 'warn'; b.wt = 0; b.tx = me.x; b.ty = me.y; J.sfx.tone(880, 0.3, 'square', 0.06); J.sfx.tone(880, 0.3, 'square', 0.06, 0, 0.4);
+      } else {                                                 // 패턴 4 (체력 절반 이하): 부하 돌 부르기
+        for (let k = 0; k < 3; k++) spawnFoe(k === 1 ? 'tri' : 'rough', b.x + (k - 1) * 70, b.y + 40);
+        J.pop(b.x, b.y + b.r + 20, '부하들아!', { size: 22, color: '#fca5a5' }); J.sfx.chord([150, 120], 0.1, 0.4, 'sawtooth', 0.1);
+      }
+    }
+  } else if (b.mode === 'warn') {
+    b.wt += dt; b.x += Math.sin(b.t * 60) * 1.5;
+    if (b.wt > 0.9) { b.mode = 'dash'; b.wt = 0; J.sfx.explode(); }
+  } else if (b.mode === 'dash') {
+    b.wt += dt;
+    const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+    const sp = 620 * dt;
+    if (d > sp) { b.x += dx / d * sp; b.y += dy / d * sp; if (Math.random() < 0.6) J.smoke(b.x, b.y + b.r * 0.6); }
+    if (d <= sp || b.wt > 1.2) { b.mode = 'fight'; J.shake(0.8); J.burst(b.x, b.y + b.r * 0.6, { n: 30, color: ['#a3a3a3', '#78716c', '#fdba74'], speed: 260 }); J.sfx.explode(); }
+  }
+  b.x = J.clamp(b.x, b.r * 0.6, J.W - b.r * 0.6); b.y = J.clamp(b.y, 90, J.H - 60);
+}
+function bossDie() {
+  const b = boss; b.mode = 'dead'; b.hp = 0; stats.bossKilled = true;
+  J.addScore(BOSS.score, b.x, b.y, { noCombo: true });
+  J.hitstop(0.35); J.shake(1); J.flash('gold', 1); J.punch(1.15);
+  eshots = []; for (const f of foes) killFoe(f); foes = [];
+  for (let k = 0; k < 7; k++) setTimeout(() => {
+    if (!boss) return;
+    J.burst(boss.x + J.rand(-50, 50), boss.y + J.rand(-50, 50), { n: 40, speed: 380, color: BOSS.col.concat(['#fde047', '#fff']), shape: k % 2 ? 'square' : 'star' });
+    J.sfx.explode(); J.shake(0.7);
+  }, k * 160);
+  setTimeout(() => { if (boss) { J.burst(boss.x, boss.y, { n: 90, speed: 520, color: ['#fde047', '#fb923c', '#fff', '#d1d5db'], size: 8 }); J.confetti(); } boss = null; }, 1200);
+  setTimeout(() => { credits = { t: 0 }; J.sfx.win(); }, 1900);
+  J.pop(J.W / 2, J.H * 0.4, '보스 돌을 물리쳤어요!', { size: 32, color: '#fde047', life: 2 });
+}
+function updateCredits(dt) {
+  credits.t += dt;
+  if (Math.random() < dt * 2.5) J.burst(J.rand(40, J.W - 40), J.rand(100, J.H * 0.6), { n: 30, speed: 240, gravity: 80, color: ['#fde047', '#4ade80', '#f472b6', '#38bdf8', '#fff'], shape: 'star' });
+  if (credits.t > 11 || (credits.t > 1.5 && J.action())) {
+    saveRec(true, J.lives >= 2 ? 'S' : 'A');
+    J.win('짱돌 대왕을 물리쳤어요! 👑 황금 왕관 해금!\n\n' + statsText(true));
+  }
+}
+
+/* ============================== 그리기: 돌 ============================== */
+function polyRound(pts, rad) {
+  const n = pts.length;
+  c.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; c.arcTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, rad); }
+}
+function rockPath(shape, r, seed) {
+  c.beginPath();
+  if (shape === 'heart') {
+    c.moveTo(0, r * 0.95);
+    c.bezierCurveTo(-r * 1.45, r * 0.05, -r * 0.95, -r * 1.15, 0, -r * 0.45);
+    c.bezierCurveTo(r * 0.95, -r * 1.15, r * 1.45, r * 0.05, 0, r * 0.95);
+  } else if (shape === 'tri') polyRound([[0, -r * 1.15], [r * 1.1, r * 0.8], [-r * 1.1, r * 0.8]], r * 0.25);
+  else if (shape === 'gem') polyRound([[0, -r * 1.2], [r * 0.9, -r * 0.35], [r * 0.7, r * 0.75], [0, r * 1.05], [-r * 0.7, r * 0.75], [-r * 0.9, -r * 0.35]], r * 0.12);
+  else if (shape === 'hex') polyRound([[-r * 0.55, -r * 0.95], [r * 0.55, -r * 0.95], [r * 1.1, -r * 0.2], [r * 0.9, r * 0.8], [-r * 0.9, r * 0.8], [-r * 1.1, -r * 0.2]], r * 0.22);
+  else {
+    const n = seed.length, P = seed.map((k, i) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * r * k, Math.sin(a) * r * k * 0.92]; });
+    c.moveTo((P[0][0] + P[n - 1][0]) / 2, (P[0][1] + P[n - 1][1]) / 2);
+    for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; c.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+  }
+  c.closePath();
+}
+function drawFace(r, lx, ly, mood, t) {
+  const blink = (t % 3.4) > 3.25 ? 0.15 : 1, ex = r * 0.33, ey = -r * 0.08, ew = r * 0.2, eh = r * 0.25 * blink;
+  for (const s of [-1, 1]) {
+    c.fillStyle = mood === 'boss' ? '#fef08a' : '#fff';
+    c.beginPath(); c.ellipse(s * ex, ey, ew, eh, 0, 0, 7); c.fill();
+    c.lineWidth = Math.max(1.5, r * 0.06); c.strokeStyle = 'rgba(0,0,0,.6)'; c.stroke();
+    if (blink > 0.5) {
+      c.fillStyle = mood === 'boss' ? '#b91c1c' : '#111827';
+      c.beginPath(); c.arc(s * ex + lx * ew * 0.45, ey + ly * eh * 0.4, ew * 0.55, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(s * ex + lx * ew * 0.45 - ew * 0.18, ey + ly * eh * 0.4 - ew * 0.2, ew * 0.18, 0, 7); c.fill();
+    }
+  }
+  c.strokeStyle = 'rgba(17,24,39,.9)'; c.lineWidth = Math.max(2, r * 0.09); c.lineCap = 'round';
+  if (mood === 'angry' || mood === 'boss') {
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * (ex + ew * 1.1), ey - eh * 1.2); c.lineTo(s * (ex - ew * 0.9), ey - eh * 0.6); c.stroke(); }
+    c.beginPath(); c.arc(0, r * 0.5, r * 0.2, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+  } else if (mood === 'happy') {
+    c.beginPath(); c.arc(0, r * 0.22, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    c.fillStyle = 'rgba(244,63,94,.45)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * r * 0.55, r * 0.2, r * 0.12, r * 0.07, 0, 0, 7); c.fill(); }
+  } else if (mood === 'scared') {
+    c.beginPath(); c.ellipse(0, r * 0.35, r * 0.1, r * 0.13, 0, 0, 7); c.stroke();
+  } else {   // 짱돌: 씩씩한 입
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * (ex + ew), ey - eh * 1.25); c.lineTo(s * (ex - ew * 0.8), ey - eh * 1.05); c.stroke(); }
+    c.beginPath(); c.arc(0, r * 0.28, r * 0.22, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke();
+  }
+}
+function drawRock(x, y, r, shape, col, o = {}) {
+  const t = o.t || 0, br = Math.sin(t * 3.2 + (o.ph || 0)) * 0.05;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(0, r * 0.95, r * 0.95, r * 0.26, 0, 0, 7); c.fill();
+  if (o.glow) J.glow(0, 0, r * 2.4, o.glow);
+  c.rotate(o.rot || 0); c.scale(1 + br + (o.sq || 0), 1 - br - (o.sq || 0));
+  rockPath(shape, r, o.seed);
+  const g = c.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.1, 0, 0, r * 1.25);
+  g.addColorStop(0, col[0]); g.addColorStop(0.55, col[1]); g.addColorStop(1, col[2]);
+  c.fillStyle = g; c.fill();
+  c.lineJoin = 'round'; c.lineWidth = Math.max(2.5, r * 0.13); c.strokeStyle = col[2]; c.stroke();
+  c.save(); c.clip();
+  c.fillStyle = 'rgba(0,0,0,.14)';
+  const sd = o.seed || [1, 0.9, 1.1, 0.95, 1.05];
+  for (let i = 0; i < sd.length; i++) { c.beginPath(); c.arc(Math.cos(i * 2.4) * r * 0.6 * sd[i], Math.sin(i * 1.7) * r * 0.55, r * 0.07 * sd[i], 0, 7); c.fill(); }
+  if (o.crack) {
+    c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = Math.max(1.5, r * 0.05);
+    for (let k = 0; k < o.crack; k++) { const a = k * 2.1 + 0.4; c.beginPath(); c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * r * 0.55 + 6, Math.sin(a) * r * 0.5); c.lineTo(Math.cos(a + 0.4) * r * 0.25, Math.sin(a + 0.4) * r * 0.2); c.stroke(); }
+  }
+  if (o.magma) {   // 용암 돌: 빛나는 주황 금
+    const pulse = 0.65 + Math.sin(t * 6 + (o.ph || 0)) * 0.3;
+    c.strokeStyle = `rgba(251,146,60,${pulse})`; c.lineWidth = Math.max(2.5, r * 0.11); c.shadowColor = '#f97316'; c.shadowBlur = 10;
+    for (let k = 0; k < 4; k++) { const a = k * 1.6 + 0.3; c.beginPath(); c.moveTo(Math.cos(a) * r * 1.05, Math.sin(a) * r); c.lineTo(Math.cos(a + 0.3) * r * 0.55, Math.sin(a + 0.3) * r * 0.5); c.lineTo(Math.cos(a - 0.2) * r * 0.2, Math.sin(a - 0.2) * r * 0.15); c.stroke(); }
+    c.shadowBlur = 0;
+  }
+  if (o.facet) { c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.moveTo(-r * 0.55, -r * 0.95); c.lineTo(r * 0.55, -r * 0.95); c.lineTo(r * 0.75, -r * 0.45); c.lineTo(-r * 0.75, -r * 0.45); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(55,65,81,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-r * 1.05, -r * 0.3); c.lineTo(-r * 0.75, -r * 0.45); c.lineTo(r * 0.75, -r * 0.45); c.lineTo(r * 1.05, -r * 0.3); c.stroke(); }
+  c.restore();
+  c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.ellipse(-r * 0.38, -r * 0.48, r * 0.28, r * 0.12, -0.5, 0, 7); c.fill();
+  if (o.face !== false) drawFace(r, o.lx || 0, o.ly || 0, o.mood || 'angry', t + (o.ph || 0));
+  if (o.hit > 0) { rockPath(shape, r, o.seed); c.fillStyle = `rgba(255,255,255,${Math.min(0.85, o.hit * 9)})`; c.fill(); }
+  c.restore();
+}
+function drawHeart(x, y, s, fill, line) {
+  c.beginPath(); c.moveTo(x, y + s * 0.45);
+  c.bezierCurveTo(x - s * 0.75, y, x - s * 0.5, y - s * 0.6, x, y - s * 0.22);
+  c.bezierCurveTo(x + s * 0.5, y - s * 0.6, x + s * 0.75, y, x, y + s * 0.45);
+  c.fillStyle = fill; c.fill(); c.lineWidth = 2.5; c.strokeStyle = line; c.stroke();
+}
+function drawMe() {
+  const blink = J.invuln > 0 && Math.floor(J.t * 16) % 2;
+  c.save(); c.globalAlpha = blink ? 0.4 : 1;
+  const bob = Math.abs(Math.sin(me.step)) * 3;
+  if (pw.triple > 0) J.glow(me.x, me.y, 46, 'rgba(250,204,21,.45)');
+  if (pw.magnet > 0) { c.strokeStyle = 'rgba(56,189,248,.5)'; c.lineWidth = 2; for (let k = 0; k < 2; k++) { const rr = 26 + ((J.t * 50 + k * 25) % 50); c.globalAlpha = (blink ? 0.4 : 1) * (1 - (rr - 26) / 50); c.beginPath(); c.arc(me.x, me.y, rr, 0, 7); c.stroke(); } c.globalAlpha = blink ? 0.4 : 1; }
+  const myR = me.r + evoN * 1.5;
+  if (evo) { J.glow(me.x, me.y - bob, myR * 2.4, hexA(evo.col[1], 0.4)); drawEvoBack(evo.id, me.x, me.y - bob, myR, J.t); }
+  drawRock(me.x, me.y - bob, myR, 'hex', evo ? evo.col : ME.col, { t: J.t, rot: me.tilt, sq: -me.recoil * 0.08, lx: me.lookX, ly: me.lookY, mood: 'hero', facet: true });
+  if (evo) drawEvoFront(evo.id, me.x, me.y - bob, myR, J.t);
+  if (rec.cleared) {   // 해금: 황금 왕관
+    const x = me.x, y = me.y - bob - me.r - 4;
+    c.fillStyle = '#facc15'; c.strokeStyle = '#854d0e'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x - 11, y + 5); c.lineTo(x - 12, y - 6); c.lineTo(x - 5, y); c.lineTo(x, y - 9); c.lineTo(x + 5, y); c.lineTo(x + 12, y - 6); c.lineTo(x + 11, y + 5); c.closePath(); c.fill(); c.stroke();
+  }
+  if (pw.shield > 0) {
+    c.globalAlpha = 0.35 + Math.sin(J.t * 8) * 0.1; c.fillStyle = 'rgba(165,243,252,.35)'; c.strokeStyle = '#a5f3fc'; c.lineWidth = 3;
+    c.beginPath(); c.arc(me.x, me.y - bob, me.r + 12, 0, 7); c.fill(); c.stroke();
+  }
+  c.restore();
+}
+function drawFoe(f) {
+  const d = f.d, lx = (me.x - f.x) / (J.dist(f, me) || 1), ly = (me.y - f.y) / (J.dist(f, me) || 1);
+  drawRock(f.x, f.y, f.r, d.shape, d.col, { t: f.t, ph: f.ph, seed: f.seed, lx, ly, mood: d.mood || 'angry', hit: f.hitT, magma: d.magma, glow: d.glow ? 'rgba(134,239,172,.55)' : d.magma ? 'rgba(249,115,22,.4)' : (shards >= ANGRY_AT && d !== FOE.heart ? 'rgba(239,68,68,.25)' : null), rot: d.shape === 'tri' ? Math.sin(f.t * 2) * 0.15 : Math.sin(f.t * 3) * 0.06, sq: f.shootT > 0 ? 0.1 : 0 });
+  if (f.slow > 0) {   // 얼음: 얼음 조각이 붙어요
+    c.save(); c.globalAlpha = 0.85; c.fillStyle = 'rgba(186,230,253,.55)'; c.strokeStyle = '#e0f2fe'; c.lineWidth = 2;
+    for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.6, x = f.x + Math.cos(a) * f.r * 0.8, y = f.y + Math.sin(a) * f.r * 0.8; c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 5, y); c.lineTo(x, y + 7); c.lineTo(x - 5, y); c.closePath(); c.fill(); c.stroke(); }
+    c.restore();
+  }
+  if (f.poison > 0) { c.save(); c.fillStyle = 'rgba(167,139,250,.8)'; for (let k = 0; k < 3; k++) { const yy = f.y - f.r - ((J.t * 30 + k * 12) % 30); c.beginPath(); c.arc(f.x + Math.sin(J.t * 3 + k * 2) * 8, yy, 3, 0, 7); c.fill(); } c.restore(); }
+  if (f.shootT > 0) f.shootT -= J.dt;
+  if (f.max > 5 && f.hp < f.max) { J.roundRect(f.x - f.r, f.y - f.r - 14, f.r * 2, 6, 3, 'rgba(0,0,0,.5)'); J.roundRect(f.x - f.r, f.y - f.r - 14, f.r * 2 * Math.max(0, f.hp / f.max), 6, 3, '#f87171'); }
+}
+function drawBoss() {
+  const b = boss, half = b.hp < b.max / 2;
+  if (b.mode === 'warn') {
+    c.save(); c.globalAlpha = 0.25 + Math.sin(J.t * 30) * 0.15; c.strokeStyle = '#ef4444'; c.lineWidth = b.r * 1.4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.tx, b.ty); c.stroke(); c.restore();
+    J.text('!', b.tx, b.ty, { size: 44, color: '#fca5a5' });
+  }
+  const sc = b.mode === 'dead' ? 1 + Math.sin(J.t * 40) * 0.05 : 1;
+  drawRock(b.x, b.y, b.r * sc, 'bumpy', BOSS.col, { t: b.t, seed: b.seed, lx: (me.x - b.x) / 300, ly: (me.y - b.y) / 300, mood: 'boss', hit: b.hitT, crack: Math.floor((1 - b.hp / b.max) * 6), glow: half ? 'rgba(239,68,68,.45)' : 'rgba(251,146,60,.3)', rot: Math.sin(b.t * 1.6) * 0.06 });
+  // 왕관
+  const x = b.x, y = b.y - b.r * 0.85 + Math.sin(b.t * 3.2) * 2;
+  c.fillStyle = '#fbbf24'; c.strokeStyle = '#78350f'; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(x - 30, y + 10); c.lineTo(x - 34, y - 16); c.lineTo(x - 15, y - 2); c.lineTo(x, y - 24); c.lineTo(x + 15, y - 2); c.lineTo(x + 34, y - 16); c.lineTo(x + 30, y + 10); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#ef4444'; c.beginPath(); c.arc(x, y + 2, 5, 0, 7); c.fill();
+  // 체력바
+  const bw = J.W - 60;
+  J.roundRect(30, 104, bw, 16, 8, 'rgba(0,0,0,.6)', 'rgba(255,255,255,.4)');
+  const gg = c.createLinearGradient(30, 0, 30 + bw, 0); gg.addColorStop(0, '#f97316'); gg.addColorStop(1, '#ef4444');
+  J.roundRect(32, 106, (bw - 4) * Math.max(0, b.hp / b.max), 12, 6, gg);
+  J.text('👑 짱돌 대왕  ' + Math.max(0, Math.ceil(b.hp)) + ' / ' + b.max + (b.rage ? '  🔥화남' : ''), J.W / 2, 92, { size: 15, color: b.rage ? '#fca5a5' : '#fed7aa' });
+}
+function drawShot(s) {
+  c.save();
+  if (s.col) J.glow(s.x, s.y, s.r * 2.6, hexA(s.col, 0.45));
+  for (let i = 0; i < s.tr.length; i += 2) { c.globalAlpha = (i / s.tr.length) * 0.4; c.fillStyle = s.col || '#e5e7eb'; c.beginPath(); c.arc(s.tr[i], s.tr[i + 1], s.r * (0.4 + i / s.tr.length * 0.5), 0, 7); c.fill(); }
+  c.globalAlpha = 1; c.translate(s.x, s.y); c.rotate(s.spin);
+  const g = c.createRadialGradient(-s.r * 0.3, -s.r * 0.3, 1, 0, 0, s.r * 1.2); g.addColorStop(0, '#f9fafb'); g.addColorStop(1, s.col || '#6b7280');
+  c.fillStyle = g; c.strokeStyle = '#374151'; c.lineWidth = 2;
+  c.beginPath(); polyRound([[-s.r, -s.r * 0.5], [0, -s.r], [s.r, -s.r * 0.3], [s.r * 0.8, s.r * 0.7], [-s.r * 0.6, s.r * 0.8]], s.r * 0.35); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+}
+function drawEShot(s) {
+  J.glow(s.x, s.y, s.r * 2.6, s.col === '#facc15' ? 'rgba(250,204,21,.5)' : 'rgba(239,68,68,.5)');
+  c.save(); c.translate(s.x, s.y); c.rotate((s.t || 0) * 8);
+  c.fillStyle = s.col; c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2;
+  c.beginPath(); polyRound([[0, -s.r], [s.r, s.r * 0.7], [-s.r, s.r * 0.7]], 3); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+}
+/* ---- v2 진화 그림 (12가지) ---- */
+function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+function star5(x, y, R, rot) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); }
+function drawEvoBack(id, x, y, r, t) {
+  c.save(); c.lineJoin = 'round';
+  if (id === 'fire') {
+    for (let k = -1; k <= 1; k++) {
+      const h = r * (1.1 + Math.sin(t * 14 + k * 2) * 0.18) * (k ? 0.8 : 1), bx = x + k * r * 0.55;
+      for (const [col, s] of [['#ef4444', 1], ['#fb923c', 0.72], ['#fde047', 0.42]]) {
+        c.fillStyle = col; c.beginPath(); c.moveTo(bx - r * 0.42 * s, y - r * 0.3); c.quadraticCurveTo(bx - r * 0.5 * s, y - r * 0.3 - h * s, bx + Math.sin(t * 9 + k) * 4, y - r * 0.5 - h * s * 1.1);
+        c.quadraticCurveTo(bx + r * 0.5 * s, y - r * 0.3 - h * s, bx + r * 0.42 * s, y - r * 0.3); c.closePath(); c.fill();
+      }
+    }
+  } else if (id === 'ice' || id === 'spike') {
+    const n = id === 'ice' ? 6 : 8, L = id === 'ice' ? r * 0.75 : r * 0.55;
+    c.fillStyle = id === 'ice' ? '#bae6fd' : '#a3e635'; c.strokeStyle = id === 'ice' ? '#0369a1' : '#1a2e05'; c.lineWidth = 2;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2 + (id === 'spike' ? t * 0.8 : 0.3), cs = Math.cos(a), sn = Math.sin(a), w = id === 'ice' ? 0.22 : 0.28;
+      c.beginPath(); c.moveTo(x + Math.cos(a - w) * r * 0.85, y + Math.sin(a - w) * r * 0.85); c.lineTo(x + cs * (r + L), y + sn * (r + L));
+      if (id === 'ice') c.lineTo(x + Math.cos(a + w) * r * 0.85, y + Math.sin(a + w) * r * 0.85), c.lineTo(x + cs * r * 0.7, y + sn * r * 0.7);
+      else c.lineTo(x + Math.cos(a + w) * r * 0.85, y + Math.sin(a + w) * r * 0.85);
+      c.closePath(); c.fill(); c.stroke();
+    }
+  } else if (id === 'twin') {
+    const a = t * 2.4, ox = x + Math.cos(a) * r * 1.7, oy = y + Math.sin(a) * r * 0.9;
+    drawRock(ox, oy, r * 0.45, 'hex', ['#fae8ff', '#d946ef', '#701a75'], { t: t + 1, mood: 'hero', facet: true, lx: Math.cos(a), ly: Math.sin(a) });
+  } else if (id === 'wind') {
+    c.strokeStyle = 'rgba(207,250,254,.85)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.09; c.beginPath(); c.arc(x, y, r * 1.45, a, a + 1.1); c.stroke(); c.beginPath(); c.arc(x, y, r * 1.15, a + 0.6, a + 1.2); c.stroke(); }
+  } else if (id === 'poison') {
+    for (let k = 0; k < 5; k++) { const p = (t * 0.7 + k / 5) % 1, bx = x + Math.sin(k * 2.7 + t * 2) * r * 0.9, by = y - r * 0.4 - p * r * 1.6; c.globalAlpha = 1 - p; c.fillStyle = '#a78bfa'; c.strokeStyle = '#4c1d95'; c.lineWidth = 1.5; c.beginPath(); c.arc(bx, by, 3 + k % 3 * 1.5, 0, 7); c.fill(); c.stroke(); }
+  } else if (id === 'star') {
+    for (let k = 0; k < 3; k++) { const a = t * 1.8 + k * 2.09; star5(x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.1, 6, t * 3); c.fillStyle = '#fde047'; c.fill(); c.strokeStyle = '#a16207'; c.lineWidth = 1.5; c.stroke(); }
+  }
+  c.restore();
+}
+function drawEvoFront(id, x, y, r, t) {
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  const top = y - r * 0.95;
+  if (id === 'thunder') {
+    c.fillStyle = '#fde047'; c.strokeStyle = '#713f12'; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(x + 2, top - 22); c.lineTo(x - 9, top - 4); c.lineTo(x - 1, top - 4); c.lineTo(x - 5, top + 8); c.lineTo(x + 9, top - 10); c.lineTo(x + 1, top - 10); c.lineTo(x + 6, top - 22); c.closePath(); c.fill(); c.stroke();
+    if (Math.floor(t * 10) % 3 === 0) { c.strokeStyle = '#fef08a'; c.lineWidth = 2; const a = J.rand(0, 6.3); c.beginPath(); c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a) * r * 1.4 + 5, y + Math.sin(a) * r * 1.4 - 5); c.lineTo(x + Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.7); c.stroke(); }
+  } else if (id === 'diamond') {
+    for (let k = 0; k < 3; k++) { const s = 4 + Math.sin(t * 6 + k * 2) * 3, a = k * 2.2 + 0.5, sx = x + Math.cos(a) * r * 1.1, sy = y + Math.sin(a) * r * 1.0; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(sx, sy - s * 2); c.lineTo(sx + s * 0.5, sy); c.lineTo(sx, sy + s * 2); c.lineTo(sx - s * 0.5, sy); c.closePath(); c.fill(); c.beginPath(); c.moveTo(sx - s * 2, sy); c.lineTo(sx, sy + s * 0.5); c.lineTo(sx + s * 2, sy); c.lineTo(sx, sy - s * 0.5); c.closePath(); c.fill(); }
+  } else if (id === 'magnet') {
+    const my = top - 10;
+    c.lineWidth = 7; c.strokeStyle = '#dc2626'; c.beginPath(); c.arc(x, my, 9, Math.PI, 0); c.stroke();
+    c.strokeStyle = '#e5e7eb'; c.beginPath(); c.moveTo(x - 9, my); c.lineTo(x - 9, my + 6); c.moveTo(x + 9, my); c.lineTo(x + 9, my + 6); c.stroke();
+    c.strokeStyle = 'rgba(56,189,248,.7)'; c.lineWidth = 2; const p = (t * 2) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(x, my + 6, 8 + p * 14, 0.2, Math.PI - 0.2); c.stroke();
+  } else if (id === 'volcano') {
+    c.fillStyle = '#1c1917'; c.beginPath(); c.ellipse(x, top + 3, r * 0.4, r * 0.14, 0, 0, 7); c.fill();
+    c.fillStyle = '#f97316'; c.beginPath(); c.ellipse(x, top + 3, r * 0.3, r * 0.08, 0, 0, 7); c.fill();
+    for (let k = 0; k < 3; k++) { const p = (t * 0.8 + k / 3) % 1; c.globalAlpha = 0.6 * (1 - p); c.fillStyle = '#57534e'; c.beginPath(); c.arc(x + Math.sin(k * 3 + t) * 6, top - p * 34, 5 + p * 8, 0, 7); c.fill(); }
+    c.globalAlpha = 1; c.fillStyle = '#fb923c'; c.beginPath(); c.ellipse(x - r * 0.2, top + 8 + Math.sin(t * 3) * 2, 3, 6, 0, 0, 7); c.fill();
+  } else if (id === 'steel') {
+    c.fillStyle = '#94a3b8'; c.strokeStyle = '#0f172a'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(x, top + r * 0.45, r * 0.78, Math.PI * 1.08, Math.PI * 1.92); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#cbd5e1'; c.fillRect(x - 2, top - r * 0.34, 4, r * 0.5);
+    c.fillStyle = '#334155'; for (const s of [-0.5, 0, 0.5]) { c.beginPath(); c.arc(x + s * r * 0.95, top + r * 0.32 - Math.abs(s) * 4, 2, 0, 7); c.fill(); }
+  } else if (id === 'star') {
+    star5(x, top - 8, 11, Math.sin(t * 3) * 0.2); c.fillStyle = '#facc15'; c.fill(); c.strokeStyle = '#a16207'; c.lineWidth = 2.5; c.stroke();
+  } else if (id === 'fire') {
+    c.fillStyle = 'rgba(253,224,71,.9)'; for (let k = 0; k < 2; k++) { const p = (t * 1.5 + k * 0.5) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(x + (k ? 8 : -8), top - p * 26, 2.5, 0, 7); c.fill(); }
+  } else if (id === 'poison') {
+    c.fillStyle = '#a78bfa'; c.strokeStyle = '#4c1d95'; c.lineWidth = 1.5; const d = (t * 0.8) % 1;
+    c.beginPath(); c.ellipse(x + r * 0.5, y + r * 0.55 + d * 10, 3, 4.5, 0, 0, 7); c.globalAlpha = 1 - d; c.fill(); c.stroke();
+  }
+  c.restore();
+}
+function drawBolts() {
+  c.save(); c.strokeStyle = '#fef08a'; c.lineCap = 'round'; c.shadowColor = '#facc15'; c.shadowBlur = 12;
+  for (const b of bolts) {
+    c.globalAlpha = Math.min(1, b.t * 6); c.lineWidth = 3.5; c.beginPath(); c.moveTo(b.x1, b.y1);
+    for (let k = 1; k < 5; k++) c.lineTo(J.lerp(b.x1, b.x2, k / 5) + J.rand(-10, 10), J.lerp(b.y1, b.y2, k / 5) + J.rand(-10, 10));
+    c.lineTo(b.x2, b.y2); c.stroke();
+  }
+  c.restore();
+}
+function drawEvo() {
+  const u = evoUI, W = J.W, H = J.H, cx = W / 2, cy = H * 0.45;
+  c.fillStyle = 'rgba(2,6,23,.8)'; c.fillRect(0, 0, W, H);
+  const e = u.done ? u.pick : EVOS[u.show], R = 46;
+  for (let k = 0; k < 12; k++) {   // 빙글빙글 진화 고리
+    const a = k / 12 * Math.PI * 2 - Math.PI / 2 + (u.done ? 0 : u.t * 2), ex = EVOS[k];
+    const on = u.done ? ex === u.pick : k === u.show;
+    c.globalAlpha = on ? 1 : 0.45;
+    c.beginPath(); c.arc(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120, on ? 14 : 10, 0, 7); c.fillStyle = ex.col[1]; c.fill(); c.lineWidth = 2; c.strokeStyle = on ? '#fff' : ex.col[2]; c.stroke();
+  }
+  c.globalAlpha = 1;
+  if (u.done) { J.glow(cx, cy, 150, hexA(e.col[1], 0.6)); c.save(); c.translate(cx, cy); c.rotate(u.t); c.fillStyle = hexA(e.col[0], 0.18); for (let k = 0; k < 12; k++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-14, -170); c.lineTo(14, -170); c.closePath(); c.fill(); } c.restore(); }
+  const pop = u.done ? 1 + Math.max(0, 0.3 - (u.t - u.doneT)) * 1.2 : 1;
+  drawEvoBack(e.id, cx, cy, R * pop, J.t);
+  drawRock(cx, cy, R * pop, 'hex', e.col, { t: J.t, mood: 'hero', facet: true, ly: -0.3 });
+  drawEvoFront(e.id, cx, cy, R * pop, J.t);
+  J.text(u.done ? '진화했어요!' : '짱돌이 진화해요…', cx, cy - 170, { size: 30, color: '#fde047' });
+  J.text(`${u.done ? evoN : evoN + 1}번째 진화 · 돌 조각 ${shards}개`, cx, cy - 138, { size: 14, color: '#cbd5e1' });
+  J.text(e.name, cx, cy + 92, { size: u.done ? 32 : 24, color: u.done ? e.col[0] : '#fff' });
+  if (u.done) {
+    J.text(e.desc, cx, cy + 128, { size: 16, color: '#fef9c3' });
+    if (u.t - u.doneT > 0.8) J.text('화면을 누르면 계속해요', cx, H - 40, { size: 13, color: '#94a3b8' });
+  }
+}
+function drawItem(it) {
+  const bob = Math.sin(J.t * 5 + it.x) * 3;
+  if (it.kind === 'shard') {
+    c.save(); c.translate(it.x, it.y + bob); c.rotate(J.t * 2 + it.x);
+    c.fillStyle = it.col; c.strokeStyle = '#475569'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(0, -7); c.lineTo(6, -1); c.lineTo(3, 6); c.lineTo(-5, 4); c.lineTo(-6, -3); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(-2, -4, 2, 2);
+    c.restore();
+  } else if (it.kind === 'heart') {
+    J.glow(it.x, it.y + bob, 30, 'rgba(244,114,182,.55)');
+    const s = 22 * (1 + Math.sin(J.t * 7) * 0.08);
+    drawHeart(it.x, it.y + bob, s, '#f472b6', '#831843');
+  } else {
+    const p = POWER[it.kind];
+    J.glow(it.x, it.y + bob, 34, 'rgba(255,255,255,.5)');
+    c.beginPath(); c.arc(it.x, it.y + bob, 16, 0, 7); c.fillStyle = 'rgba(15,23,42,.75)'; c.fill(); c.lineWidth = 3; c.strokeStyle = p.col; c.stroke();
+    J.sprite(p.icon, it.x, it.y + bob, 20, { shadow: false });
+    if (it.t > 10 && Math.floor(J.t * 8) % 2) { c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(it.x, it.y + bob, 16, 0, 7); c.fill(); }
+  }
+}
+
+/* ============================== 그리기: 배경 (3겹 패럴랙스) ============================== */
+function makeDeco() {
+  deco = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), k: J.randi(0, 3), col: J.pick(['#fde047', '#f9a8d4', '#fff', '#fca5a5', '#c4b5fd']), s: J.rand(0.7, 1.3), p: J.rand(0, 6) }));
+  clouds = Array.from({ length: 5 }, (_, i) => ({ x: Math.random(), y: J.rand(0.15, 0.95), s: J.rand(0.8, 1.6), v: J.rand(8, 18) }));
+  demo = { t: 0 };
+}
+function drawBG(st) {
+  const W = J.W, H = J.H, px = me ? me.x - W / 2 : 0, py = me ? me.y - H / 2 : 0;
+  // 1겹: 초원 바닥 + 잔디 깎은 줄무늬
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, st.grass[0]); g.addColorStop(1, st.grass[1]);
+  c.fillStyle = g; c.fillRect(-40, -40, W + 80, H + 80);
+  c.save(); c.globalAlpha = 0.1; c.fillStyle = st.dark;
+  const off = (-px * 0.05) % 90;
+  for (let x = -H - 90 + off; x < W + 90; x += 90) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + 45, H); c.lineTo(x + 45 + H * 0.6, 0); c.lineTo(x + H * 0.6, 0); c.closePath(); c.fill(); }
+  c.restore();
+  // 먼 바다 (위쪽) + 물결
+  const seaH = 64 + Math.sin(J.t * 0.8) * 3;
+  const sg = c.createLinearGradient(0, 0, 0, seaH); sg.addColorStop(0, st.sea[1]); sg.addColorStop(1, st.sea[0]);
+  c.fillStyle = sg; c.beginPath(); c.moveTo(-10, -10); c.lineTo(W + 10, -10); c.lineTo(W + 10, seaH);
+  for (let x = W; x >= -10; x -= 20) c.lineTo(x, seaH + Math.sin(x * 0.05 + J.t * 2) * 4);
+  c.closePath(); c.fill();
+  if (st.lava) {   // 용암 바다: 부글부글 거품 + 바닥의 빛나는 금
+    for (let k = 0; k < 7; k++) { const p = (J.t * 0.6 + k * 0.37) % 1, bx = ((k * 137) % 100) / 100 * W; c.globalAlpha = 1 - p; c.fillStyle = '#fde047'; c.strokeStyle = '#b91c1c'; c.lineWidth = 2; c.beginPath(); c.arc(bx, seaH * 0.6, 3 + p * 9, Math.PI, 0); c.fill(); c.stroke(); }
+    c.globalAlpha = 0.35 + Math.sin(J.t * 2) * 0.15; c.strokeStyle = '#f97316'; c.lineWidth = 3; c.shadowColor = '#f97316'; c.shadowBlur = 8;
+    for (let k = 0; k < 6; k++) { const bx = ((k * 211 + 40) % 100) / 100 * W - px * 0.05, by = 120 + ((k * 173) % 100) / 100 * (H - 180); c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + 18, by + 10); c.lineTo(bx + 10, by + 28); c.lineTo(bx + 30, by + 40); c.stroke(); }
+    c.shadowBlur = 0; c.globalAlpha = 1;
+  }
+  c.fillStyle = st.shore || '#fde68a'; c.globalAlpha = 0.85; c.beginPath(); c.moveTo(-10, seaH + 2);
+  for (let x = -10; x <= W + 10; x += 20) c.lineTo(x, seaH + 2 + Math.sin(x * 0.05 + J.t * 2) * 4);
+  for (let x = W + 10; x >= -10; x -= 20) c.lineTo(x, seaH + 12 + Math.sin(x * 0.04) * 3);
+  c.closePath(); c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2;
+  for (let k = 0; k < 3; k++) { const yy = 20 + k * 16, sh = (J.t * (20 + k * 10) - px * 0.02) % 60; c.beginPath(); for (let x = -60 + sh; x < W + 60; x += 60) { c.moveTo(x, yy); c.quadraticCurveTo(x + 8, yy - 4, x + 16, yy); } c.stroke(); }
+  // 2겹: 꽃·풀 (조금 느리게 따라 움직여요)
+  for (const d of deco) {
+    const x = ((d.x * (W + 120) - px * 0.12) % (W + 120) + W + 120) % (W + 120) - 60;
+    const y = 90 + ((d.y * (H - 60) - py * 0.12) % (H - 60) + (H - 60)) % (H - 60);
+    const sw = Math.sin(J.t * 2 + d.p) * 2;
+    if (d.k === 0) {           // 꽃
+      c.fillStyle = d.col; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + J.t * 0.3; c.beginPath(); c.arc(x + sw + Math.cos(a) * 4 * d.s, y + Math.sin(a) * 4 * d.s, 3 * d.s, 0, 7); c.fill(); }
+      c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(x + sw, y, 2.4 * d.s, 0, 7); c.fill();
+    } else if (d.k === 1 || d.k === 2) {   // 풀
+      c.strokeStyle = st.dark; c.lineWidth = 2; c.globalAlpha = 0.55; c.beginPath();
+      for (let i = -1; i <= 1; i++) { c.moveTo(x + i * 4, y); c.quadraticCurveTo(x + i * 5 + sw, y - 6 * d.s, x + i * 7 + sw * 2, y - 11 * d.s); }
+      c.stroke(); c.globalAlpha = 1;
+    } else {                    // 작은 조약돌
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(x, y, 5 * d.s, 3 * d.s, 0, 0, 7); c.fill();
+    }
+  }
+  // 3겹: 구름 그림자 (빠르게 지나가요)
+  for (const cl of clouds) {
+    cl.x += cl.v * J.dt / W; if (cl.x > 1.3) { cl.x = -0.3; cl.y = J.rand(0.15, 0.95); }
+    const x = cl.x * W - px * 0.25, y = cl.y * H - py * 0.25;
+    c.fillStyle = 'rgba(0,0,0,.07)';
+    for (const [ox, oy, rr] of [[0, 0, 40], [34, 6, 30], [-32, 8, 28], [10, -16, 26]]) { c.beginPath(); c.arc(x + ox * cl.s, y + oy * cl.s, rr * cl.s, 0, 7); c.fill(); }
+  }
+  if (st.boss) {   // 보스: 붉은 하늘 기운 + 번개
+    const vg = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(127,29,29,.45)');
+    c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    if (Math.sin(J.t * 1.3) > 0.985) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(0, 0, W, H); }
+  }
+}
+
+/* ============================== 그리기: 화면 정보 ============================== */
+function drawHUD() {
+  const W = J.W, H = J.H;
+  // 왼쪽 위: 돌 조각 수 (+ 다음 카드까지)
+  J.roundRect(10, 52, 170, 38, 14, 'rgba(15,23,42,.72)', 'rgba(255,255,255,.18)');
+  c.save(); c.translate(30, 71); c.rotate(J.t);
+  c.fillStyle = '#e5e7eb'; c.strokeStyle = '#475569'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(8, -2); c.lineTo(4, 8); c.lineTo(-7, 6); c.lineTo(-8, -4); c.closePath(); c.fill(); c.stroke(); c.restore();
+  J.text(`돌 조각 ${shards}${bossOn ? '' : ' / ' + BOSS_AT}`, 46, 66, { size: 15, align: 'left', color: shards >= ANGRY_AT ? '#fca5a5' : '#fff' });
+  const k = (shards % CARD_EVERY) / CARD_EVERY;
+  J.roundRect(46, 78, 124, 6, 3, 'rgba(255,255,255,.15)'); J.roundRect(46, 78, 124 * k, 6, 3, '#4ade80');
+  // 오른쪽 위: 단계
+  const st = STAGES[stage];
+  J.text(st.name + ' · ' + st.sub.split(' · ')[0], W - 14, 70, { size: 14, align: 'right', color: st.boss ? '#fca5a5' : st.lava ? '#fdba74' : '#d9f99d' });
+  // v2: 진화 배지 + 다음 진화까지
+  if (!bossOn) {
+    const ek = (shards % EVO_EVERY) / EVO_EVERY;
+    J.roundRect(W - 154, 78, 144, 24, 12, 'rgba(15,23,42,.72)', evo ? evo.col[1] : 'rgba(255,255,255,.18)');
+    c.beginPath(); c.arc(W - 140, 90, 7, 0, 7); c.fillStyle = evo ? evo.col[1] : '#9ca3af'; c.fill();
+    J.text(evo ? evo.name : '진화 전', W - 128, 90, { size: 12, align: 'left', color: '#fff' });
+    J.roundRect(W - 62, 87, 46, 7, 3, 'rgba(255,255,255,.15)'); J.roundRect(W - 62, 87, 46 * ek, 7, 3, evo ? evo.col[0] : '#fde047');
+  }
+  // 왼쪽 아래: 능력 카드 보관함
+  for (let i = 0; i < 4; i++) {
+    const cd = CARDS[i], x = 10 + i * 44, y = H - 62, n = up[cd.id];
+    J.roundRect(x, y, 38, 52, 8, n ? 'rgba(255,255,255,.92)' : 'rgba(15,23,42,.45)', n ? cd.col : 'rgba(255,255,255,.3)');
+    c.save(); c.globalAlpha = n ? 1 : 0.3; J.sprite(cd.icon, x + 19, y + 22, 22, { shadow: false }); c.restore();
+    if (n) J.text('x' + n, x + 19, y + 43, { size: 12, color: cd.col, stroke: '#fff' });
+  }
+  // 파워업 남은 시간
+  let px = 10;
+  for (const kk in pw) if (pw[kk] > 0) {
+    const p = POWER[kk];
+    J.roundRect(px, H - 92, 58, 24, 12, 'rgba(15,23,42,.75)', p.col);
+    J.sprite(p.icon, px + 14, H - 80, 15, { shadow: false });
+    J.text(Math.ceil(pw[kk]) + '초', px + 40, H - 80, { size: 12 });
+    px += 64;
+  }
+  // 오른쪽 아래: 목숨 하트
+  const n = J.maxLives, s = n > 6 ? 20 : 26;
+  for (let i = 0; i < n; i++) {
+    const x = W - 22 - i * (s + 4), y = H - 30;
+    const beat = i === J.lives - 1 ? 1 + Math.sin(J.t * (J.lives === 1 ? 12 : 5)) * 0.08 : 1;
+    drawHeart(x, y, s * beat, i < J.lives ? '#ef4444' : 'rgba(255,255,255,.2)', i < J.lives ? '#7f1d1d' : 'rgba(255,255,255,.4)');
+  }
+  if (shards >= ANGRY_AT && !bossOn) J.text('😠 적이 더 아파요 (+1)', W - 14, H - 62, { size: 12, align: 'right', color: '#fca5a5' });
+}
+function drawTutorial() {
+  const W = J.W, H = J.H, a = stats.time > 8 ? (10 - stats.time) / 2 : 1;
+  c.save(); c.globalAlpha = a;
+  const cx = W / 2, cy = H - 150, k = 26, keys = [[0, -1, '▲', 'ArrowUp'], [-1, 0, '◀', 'ArrowLeft'], [0, 0, '▼', 'ArrowDown'], [1, 0, '▶', 'ArrowRight']];
+  const lit = Math.floor(stats.time * 1.5) % 4;
+  keys.forEach(([gx, gy, ch, key], i) => {
+    const on = J.key(key) || i === lit;
+    J.roundRect(cx - 90 + gx * (k + 4) - k / 2, cy + gy * (k + 4) - k / 2 + (on ? 2 : 0), k, k, 6, on ? '#4ade80' : 'rgba(255,255,255,.9)', '#14532d');
+    J.text(ch, cx - 90 + gx * (k + 4), cy + gy * (k + 4) + (on ? 2 : 0), { size: 13, color: on ? '#fff' : '#14532d', stroke: 'rgba(0,0,0,0)' });
+  });
+  J.text('또는', cx, cy - 4, { size: 14 });
+  const fx = cx + 80 + Math.sin(stats.time * 2.5) * 26;
+  c.globalAlpha = a * 0.5; c.strokeStyle = '#fff'; c.lineWidth = 3; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(cx + 54, cy + 6); c.lineTo(cx + 106, cy + 6); c.stroke(); c.setLineDash([]);
+  c.globalAlpha = a; J.sprite('👆', fx, cy + 14, 34, { shadow: false });
+  J.roundRect(cx - 150, cy + 42, 300, 50, 14, 'rgba(15,23,42,.75)');
+  J.text('짱돌을 움직여 보세요!', cx, cy + 57, { size: 16, color: '#fde047' });
+  J.text('돌은 가까운 적에게 저절로 날아가요', cx, cy + 78, { size: 13 });
+  c.restore();
+}
+function drawBanner() {
+  const t = banner.t, W = J.W, y = J.H * 0.34;
+  const ent = t < 0.35 ? J.ease.outBack(t / 0.35) : t > 2 ? 1 - (t - 2) / 0.4 : 1;
+  const x = W / 2 + (1 - Math.min(1, ent)) * -W;
+  c.save(); c.globalAlpha = Math.max(0, Math.min(1, ent));
+  const g = c.createLinearGradient(0, y - 40, 0, y + 40); g.addColorStop(0, 'rgba(22,101,52,.95)'); g.addColorStop(1, 'rgba(5,46,22,.95)');
+  c.fillStyle = g; c.beginPath(); c.moveTo(x - W * 0.48, y - 38); c.lineTo(x + W * 0.48, y - 38); c.lineTo(x + W * 0.44, y); c.lineTo(x + W * 0.48, y + 38); c.lineTo(x - W * 0.48, y + 38); c.lineTo(x - W * 0.44, y); c.closePath(); c.fill();
+  c.strokeStyle = '#fde047'; c.lineWidth = 3; c.stroke();
+  J.text(banner.text, x, y - 10, { size: 34, color: '#fde047' });
+  J.text(banner.sub, x, y + 22, { size: 15, color: '#ecfccb' });
+  c.restore();
+}
+function drawDanger() {
+  const a = 0.35 + Math.sin(J.t * 8) * 0.25;
+  c.save(); c.strokeStyle = `rgba(239,68,68,${a})`; c.lineWidth = 14; c.strokeRect(0, 0, J.W, J.H);
+  c.restore();
+  if (Math.floor(J.t * 2) % 2) J.text('⚠️ 목숨이 하나 남았어요!', J.W / 2, J.H - 100, { size: 15, color: '#fca5a5' });
+}
+function drawCards() {
+  const W = J.W, H = J.H;
+  c.fillStyle = 'rgba(2,6,23,.75)'; c.fillRect(0, 0, W, H);
+  const r0 = cardRect(0);
+  J.text('두둥! 능력 카드', W / 2, r0.y - 58, { size: 32, color: '#fde047' });
+  J.text(`돌 조각 ${shards}개를 모았어요. 하나를 골라요!`, W / 2, r0.y - 26, { size: 15 });
+  cardUI.opts.forEach((cd, i) => {
+    const r = cardRect(i), k = J.clamp((cardUI.t - i * 0.08) / 0.35, 0, 1), s = J.ease.outBack(k), sel = i === cardUI.sel;
+    c.save(); c.translate(r.x + r.w / 2, r.y + r.h / 2 - (sel ? 10 : 0)); c.scale(s, s); c.rotate((1 - k) * 0.5);
+    if (sel) J.glow(0, 0, r.w, 'rgba(250,204,21,.45)');
+    const g = c.createLinearGradient(0, -r.h / 2, 0, r.h / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e2e8f0');
+    J.roundRect(-r.w / 2, -r.h / 2, r.w, r.h, 14, g);
+    c.lineWidth = sel ? 5 : 3; c.strokeStyle = sel ? '#facc15' : cd.col; c.stroke();
+    J.roundRect(-r.w / 2 + 6, -r.h / 2 + 6, r.w - 12, r.h * 0.45, 10, cd.col);
+    J.sprite(cd.icon, 0, -r.h / 2 + 6 + r.h * 0.225, r.w * 0.36, { shadow: false });
+    J.text(cd.name, 0, r.h * 0.12, { size: Math.min(17, r.w * 0.13), color: '#0f172a', stroke: 'rgba(0,0,0,0)' });
+    J.text(cd.desc, 0, r.h * 0.27, { size: Math.min(12, r.w * 0.095), color: '#475569', stroke: 'rgba(0,0,0,0)', weight: 700 });
+    J.text('지금 ' + up[cd.id] + '단계', 0, r.h * 0.4, { size: 11, color: cd.col, stroke: 'rgba(0,0,0,0)' });
+    c.restore();
+  });
+  J.text('◀ ▶ 로 고르고 스페이스, 또는 카드를 눌러요', W / 2, r0.y + r0.h + 34, { size: 13, color: '#cbd5e1' });
+}
+function drawCredits() {
+  const W = J.W, H = J.H, t = credits.t;
+  c.fillStyle = `rgba(2,6,23,${Math.min(0.85, t * 0.6)})`; c.fillRect(0, 0, W, H);
+  const lines = [['짱돌', 54, '#e5e7eb'], ['THE END', 20, '#fde047'], ['', 20], ['기획 · 아이디어 · 그림', 15, '#86efac'], ['04번 최민준', 24, '#fff'], ['', 16],
+    ['주인공', 15, '#86efac'], ['회색 돌멩이 짱돌', 22, '#fff'], ['', 16], ['악당', 15, '#86efac'], ['짱돌 대왕과 돌 군단', 22, '#fff'], ['', 16],
+    ['만든 곳', 15, '#86efac'], ['특별방과후 웹게임 바이브코딩', 20, '#fff'], ['', 16], [`처치 ${stats.kills}개 · 돌 조각 ${shards}개`, 17, '#fde68a'], ['', 16], ['끝까지 해 줘서 고마워요!', 22, '#f9a8d4']];
+  let y = H + 30 - t * 75;
+  for (const [txt, size, col] of lines) { if (txt) J.text(txt, W / 2, y, { size, color: col }); y += size + 18; }
+  drawRock(W / 2, Math.max(H * 0.5, y + 40), 30, 'hex', ME.col, { t: J.t, mood: 'hero', facet: true, ly: -0.5 });
+  if (t > 1.5) J.text('스페이스나 화면을 누르면 넘어가요', W / 2, H - 22, { size: 13, color: '#94a3b8' });
+}
+
+/* ============================== 시작 화면 ============================== */
+function drawTitle() {
+  const W = J.W, H = J.H, t = demo ? demo.t : 0;
+  drawBG(STAGES[0]);
+  // 대표 장면: 짱돌이 돌 군단에게 돌을 던져요
+  const cx = W / 2, cy = H * 0.4;
+  const types = ['rough', 'heart', 'tri', 'shiny', 'rough', 'giant'];
+  const fs = types.map((ty, i) => { const a = t * 0.5 + i / types.length * Math.PI * 2, rr = Math.min(W * 0.38, 150) + Math.sin(t * 2 + i) * 8; return { ty, x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr * 0.55 }; });
+  const tgt = fs[Math.floor(t * 1.6) % fs.length], prog = (t * 1.6) % 1;
+  for (const f of fs) { const d = FOE[f.ty]; drawRock(f.x, f.y, d.r * (f.ty === 'giant' ? 0.75 : 1), d.shape, d.col, { t: t + f.x, seed: [1, 0.9, 1.1, 0.95, 1.05, 0.9, 1.1, 1, 0.92], lx: (cx - f.x) / 200, ly: (cy - f.y) / 200, mood: d.mood || 'angry', hit: f === tgt && prog > 0.85 ? 0.1 : 0, glow: d.glow ? 'rgba(134,239,172,.5)' : null }); }
+  const sx = J.lerp(cx, tgt.x, prog), sy = J.lerp(cy, tgt.y, prog) - Math.sin(prog * Math.PI) * 30;
+  drawShot({ x: sx, y: sy, r: 6, spin: t * 14, tr: [] });
+  const dl = Math.hypot(tgt.x - cx, tgt.y - cy) || 1;
+  drawRock(cx, cy + Math.sin(t * 3) * 3, 26, 'hex', ME.col, { t, lx: (tgt.x - cx) / dl, ly: (tgt.y - cy) / dl, mood: 'hero', facet: true, sq: prog < 0.15 ? -0.08 : 0 });
+  if (rec.cleared) J.text('👑', cx, cy - 40, { size: 24 });
+  // 로고
+  const ly = H * 0.15, size = Math.min(W * 0.27, 120);
+  c.save(); c.translate(W / 2, ly + Math.sin(t * 2) * 5); c.rotate(Math.sin(t * 1.3) * 0.03);
+  c.font = `900 ${size}px "Malgun Gothic", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillText('짱돌', 6, 10);
+  c.lineWidth = size * 0.2; c.strokeStyle = '#14532d'; c.strokeText('짱돌', 0, 0);
+  c.lineWidth = size * 0.08; c.strokeStyle = '#1f2937'; c.strokeText('짱돌', 0, 0);
+  const g = c.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#d1d5db'); g.addColorStop(0.55, '#9ca3af'); g.addColorStop(1, '#4b5563');
+  c.fillStyle = g; c.fillText('짱돌', 0, 0);
+  c.globalAlpha = 0.5 + Math.sin(t * 4) * 0.3; c.fillStyle = '#fff'; c.beginPath(); c.arc(-size * 0.62, -size * 0.3, 4, 0, 7); c.arc(size * 0.7, -size * 0.25, 3, 0, 7); c.fill();
+  c.restore();
+  J.roundRect(W / 2 - 120, ly + size * 0.55, 240, 28, 14, 'rgba(20,83,45,.85)', '#4ade80');
+  J.text('돌 던지기 대모험', W / 2, ly + size * 0.55 + 14, { size: 15, color: '#d9f99d' });
+  if (rec.best > 0) J.text(`최고 돌 조각 ${rec.best}개 · 최고 등급 ${rec.grade}${rec.cleared ? ' · 👑 해금' : ''}`, W / 2, ly + size * 0.55 + 46, { size: 13, color: '#fff' });
+}
+</script>
+</body>
+</html>
