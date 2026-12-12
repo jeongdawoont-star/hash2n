@@ -1746,7 +1746,8 @@ const SKI = {
   quake: ['....k....', '...kak...', '...kwk...', '...kak...', '..kkakk..', 'ffffeffff', 'fff.k.fff', 'ffk..k.ff', 'fff.k.fff'],
   hole: ['..kkkkk..', '.keaaaek.', 'keakkkaek', 'kakkkkkak', 'kakkwkkak', 'kakkkkkak', 'keakkkaek', '.keaaaek.', '..kkkkk..'],
   rainbow: ['..rrrrr..', '.rooooor.', 'royyyyyor', 'roy...yor', 'oyG...Gyo', 'yGb...bGy', 'Gbp...pbG', 'bp.....pb', 'p.......p'],
-  holy: ['....y....', '.y.kwk.y.', '..kwawk..', '.kwaaawk.', 'ykaaaaaky', '.kwaaawk.', '..kwawk..', '.y.kwk.y.', '....y....'],
+  // v21: 예수님 강림 — 금빛 후광 · 흰 옷 · 두 팔을 펼친 모습 (f = 살색)
+  holy: ['..aaaaa..', '.a.knk.a.', '...kfk...', '.kkeeekk.', 'feeereeef', '.kkeeekk.', '..keeek..', '..keeeek.', '.keeeeek.'],
   arrow: ['....kkkkk', '.....keek', '....keaek', '...kak.kk', '..kak....', 'kkak.....', 'kfk......', 'kffk.....', '.kkk.....'],          // v16: 화살 폭풍
   // v19: 새 활 필살기 — 부채 화살 · 저격 화살 · 번개 사슬 화살
   fan: ['k...k...k', 'ek..e..ke', '.ak.a.ka.', '..akaka..', '...aaa...', '....f....', '...fwf...', '..ff.ff..', '.kk...kk.'],
@@ -1757,6 +1758,13 @@ const SKI = {
   homing: ['...kkkkk.', '..keeeeak', '.kak...kk', 'kak.....k', 'ka..kk...', 'ka..kak..', 'kak.kwak.', '.kakkaak.', '..kkkkkk.'],
   phoenix: ['k.......k', 'ek.....ke', 'aek...kea', 'faekkkeaf', '.fkawakf.', '..kaaak..', '...kfk...', '..kf.fk..', '.kf...fk.'],
 };
+// v21: 예수님 강림 큰 그림 (15x22 도트) — y 후광 · n 머리카락 · s 살색 · w 흰 옷 · l 옷 그늘 · r 붉은 띠
+const JESUS = [
+  '....yyyyyyy....', '...y.......y...', '....yyyyyyy....', '.....kkkkk.....', '....knnnnnk....', '....knsssnk....',
+  '....nsksksn....', '....nsssssn....', '....nnnsnnn....', '.....nnnnn.....', '.kkkkkwwwkkkkk.', 'ksllwwwrwwwllsk',
+  '.kkkkwwrwwkkkk.', '....kwwrwwk....', '....kwwrlwk....', '...kwwwrwwlk...', '...kwwwrwwlk...', '..kwwwwrwwwlk..',
+  '..kwwwwrwwwlk..', '.kwwwwwrwwwwlk.', '.kkkkkkkkkkkkk.', '.....ks.sk.....'];
+const PAL_JESUS = palWith({ y: '#facc15', n: '#6b4423', s: '#f5c9a0', w: '#ffffff', l: '#e2e8f0', r: '#b91c1c' });
 const SKILLS = [
   { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 0, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
   { id: 'cross', name: '십자 베기', desc: '보이는 적 모두에게 X자 베기', rare: 1, a: '#ef4444', e: '#fecaca', f: '#7f1d1d' },
@@ -1770,7 +1778,7 @@ const SKILLS = [
   { id: 'quake', name: '대지 가르기', desc: '땅을 갈라 적을 띄워 올려요', rare: 2, a: '#a16207', e: '#fde68a', f: '#57534e' },
   { id: 'hole', name: '블랙홀 검', desc: '적을 빨아들인 뒤 펑 터뜨려요', rare: 3, a: '#7c3aed', e: '#c4b5fd', f: '#1e1b4b' },
   { id: 'rainbow', name: '무지개 검기', desc: '일곱 빛깔 검기가 7번 날아가요', rare: 3, a: '#ec4899', e: '#fbcfe8', f: '#9d174d' },
-  { id: 'holy', name: '신의 심판', desc: '하늘 빛으로 모두 베고 HP 회복', rare: 3, a: '#facc15', e: '#ffffff', f: '#b45309' },
+  { id: 'holy', name: '예수님 강림', desc: '예수님이 내려와 빛으로 모두 베고 HP 회복', rare: 3, a: '#facc15', e: '#ffffff', f: '#f5c9a0' },          // v21
   { id: 'arrow', name: '화살 폭풍', desc: '화살비가 쏟아지고 거대 화살이 꿰뚫어요', rare: 2, a: '#22c55e', e: '#dcfce7', f: '#166534' },          // v16
   { id: 'fan', name: '부채 화살', desc: '화살 15발이 부채처럼 퍼져 모두 꿰뚫어요', rare: 1, a: '#0ea5e9', e: '#e0f2fe', f: '#075985' },          // v19
   { id: 'snipe', name: '저격 화살', desc: '조준해서 거대 화살로 한 줄을 뚫어요', rare: 2, a: '#dc2626', e: '#fee2e2', f: '#7f1d1d' },          // v19
@@ -1844,6 +1852,8 @@ function castSkill(id) {
     const xs = G.mons.map((m) => m.x); const b = liveBoss(); if (b) xs.push(b.x); for (let i = 0; i < 4; i++) xs.push(J.rand(L.px + 80, J.W - 20));
     G.skx.push({ type: 'holy', id, t: 0, xs, done: false, dmg: base * 3 });
     J.sfx.chord([523, 659, 784, 1047, 1319], 0.08, 1.2, 'triangle', 0.05); J.sfx.tone(2093, 1, 'sine', 0.03, 0, 0.3);
+    J.sfx.chord([392, 494, 587], 0.15, 1.4, 'sine', 0.04);          // v21: 아아~ 합창 같은 소리
+    J.pop(J.W * 0.5, J.H * 0.12, '예수님 강림!', { size: 34, color: '#facc15', life: 1.3 });
   } else if (id === 'arrow') {          // v16: 화살 폭풍 — 하늘로 쏜 화살이 14발 화살비로 쏟아지고, 마지막에 거대 화살이 꿰뚫어요
     const xs = G.mons.map((m) => m.x).sort(() => Math.random() - 0.5).slice(0, 10); const b = liveBoss(); if (b) xs.unshift(b.x, b.x);
     while (xs.length < 14) xs.push(J.rand(L.px + 90, J.W - 20));
@@ -2095,7 +2105,8 @@ const SKFX = {
       if (!f.done && f.t >= 0.45) { f.done = true;
         for (const m of G.mons.slice()) skHit(m, f.dmg); skBoss(f.dmg * 1.5, '#facc15'); G.shards.length = 0;
         const heal = Math.round(G.maxHp * 0.3), L = battleL(); G.hp = Math.min(G.maxHp, G.hp + heal);
-        J.pop(L.px + 20, L.gy - 110 * L.u, 'HP +' + heal, { color: '#16a34a', size: 24 });
+        J.pop(L.px + 20, L.gy - 110 * L.u, '축복! HP +' + heal, { color: '#16a34a', size: 24 });
+        J.sparkle && J.sparkle(J.W * 0.55, J.H * 0.26);          // v21
         J.flash('gold', 1); shk(0.8); J.hitstop(0.12); J.sfx.chord([1047, 1319, 1568, 2093], 0.05, 0.6, 'square', 0.05); J.sfx.noise(0.4, 0.06, 3000);
         burst(L.px, L.gy - 40 * L.u, { n: 24, color: ['#4ade80', '#fff', '#facc15'], speed: 180, gravity: -120, shape: 'star', size: 6 });
         for (const x of f.xs) burst(x, L.gy - 40 * L.u, { n: 14, color: ['#facc15', '#fff', '#fef08a'], speed: 260, shape: 'star', size: 6, life: 0.7 }); }
@@ -2110,7 +2121,16 @@ const SKFX = {
         ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(x - w / 2, 0, w, L.gy + 10);
         ctx.fillStyle = '#fff'; ctx.fillRect(x - w * 0.12, 0, w * 0.24, L.gy + 10); }
       ctx.restore();
-      if (f.t < 0.5) { const y = J.lerp(-60, J.H * 0.22, Math.min(1, f.t / 0.4)); spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), J.W * 0.6, y, 5 * L.u, { ay: 0.5, rot: Math.PI }); J.glow(J.W * 0.6, y, 80, 'rgba(250,204,21,.6)'); }
+      // v21: 예수님이 하늘에서 천천히 내려와 두 팔을 펼쳐요
+      const jx = J.W * 0.55, jy = J.lerp(-90 * L.u, J.H * 0.26, J.ease.outBack ? J.ease.outBack(Math.min(1, f.t / 0.45)) : Math.min(1, f.t / 0.45)) + Math.sin(f.t * 6) * 3;
+      const ja = f.t < 0.8 ? 1 : Math.max(0, 1 - (f.t - 0.8) / 0.3);
+      ctx.save(); ctx.globalAlpha = ja * 0.55; ctx.translate(jx, jy); ctx.rotate(f.t * 0.8); ctx.fillStyle = '#fef08a';
+      for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10 * L.u, -150 * L.u); ctx.lineTo(10 * L.u, -150 * L.u); ctx.fill(); }
+      ctx.restore();
+      J.glow(jx, jy, 110 * L.u, 'rgba(254,240,138,' + (0.7 * ja).toFixed(2) + ')');
+      if (f.t >= 0.45 && f.t < 0.8) { ctx.save(); ctx.globalAlpha = (0.8 - f.t) / 0.35 * 0.8; ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 6 * L.u;
+        for (const x of f.xs) { ctx.beginPath(); ctx.moveTo(jx, jy); ctx.lineTo(x, L.gy - 30 * L.u); ctx.stroke(); } ctx.restore(); }
+      spr('jesus', JESUS, PAL_JESUS, jx, jy, 4.2 * L.u, { ay: 0.5, alpha: ja });
     },
   },
   arrowrain: {          // v16: 화살 폭풍
@@ -2657,7 +2677,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 🏹 화살 폭풍·부채 화살·유도 화살은 처음부터 있어요', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v20 업데이트: 활 필살기 3개 추가! 얼음 화살·유도 화살·불사조 화살 (유도 화살은 처음부터 있어요)',
+  update_note: 'v21 업데이트: 「신의 심판」이 「예수님 강림」으로 바뀌었어요! 예수님이 내려와 빛으로 베어요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
