@@ -4,10 +4,15 @@
    환경 변수
    - FIREBASE_SERVICE_ACCOUNT : fc.js 와 같은 키 (Firestore 저장)
    - AFTERSCHOOL_KEY          : 선생님 PC·현황판용 비밀 키 (목록·사진 읽기·현황 쓰기·지우기)
-   학생: POST {action:'submit', token, nphotos} → POST {action:'photo'} (사진 1장씩, 4.5MB 요청 제한 때문)
+   학생: GET ?gate=1 (지금 낼 수 있는지·PIN 필요한지만)
+         POST {action:'submit', token, pin, nphotos} → POST {action:'photo'} (사진 1장씩, 4.5MB 요청 제한 때문)
          token 이 문서 id 라서 같은 제출을 여러 번 눌러도(재시도) 한 번만 저장된다.
-   선생님: GET ?key&list=1 (사진까지 다 올라온 것만) / GET ?key&photo=<id> / GET ?key&board=1차 (현황판, 1번 읽기)
-          POST {action:'board', key, cohort, students:{s03:{...}}} / POST {action:'done'|'delete', key, ids} */
+   선생님: 키는 헤더 x-afterschool-key 로 보낸다(주소에 남지 않게). POST 는 본문 key 도 됨. (?key= 는 옛 제작기 호환용)
+          GET list=1 (사진까지 다 올라온 것만) / GET photo=<id> / GET board=1차 (현황판, 1번 읽기 + 접수 상태)
+          POST {action:'board', cohort, students:{s03:{...}}} / POST {action:'done'|'delete', ids}
+          POST {action:'gate', mode:'auto'|'closed', hours, pin}  (접수 열고 닫기)
+   🔒 접수 문: 제출은 ① 선생님 PC 자동 제작(--watch)이 켜져 있을 때(mode 'auto', 기본) 또는 ② 현황판에서 「N시간 열기」 한 동안만 받는다.
+          PIN 을 정해 두면 PIN 이 맞아야 받는다. 한 시간에 HOUR_CAP 건이 넘으면 잠깐 막는다(도배 방지). */
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
@@ -32,7 +37,34 @@ function init() {
 }
 
 const clean = (v, n = MAX_TEXT) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
-const isTeacher = (k) => !!process.env.AFTERSCHOOL_KEY && k === process.env.AFTERSCHOOL_KEY;
+const isTeacher = (k) => !!process.env.AFTERSCHOOL_KEY && typeof k === 'string' && k === process.env.AFTERSCHOOL_KEY;
+const teacherKey = (req, b = {}) => req.headers['x-afterschool-key'] || b.key || req.query.key;
+
+// 🔒 접수 문 (afterschool_config/gate): { mode: 'auto'|'closed', until: ms, pin: '' }
+const CONF = 'afterschool_config';
+const AUTO_MS = 2 * 60 * 1000;           // 제작 PC 신호(30초마다)가 2분 안에 있었으면 「켜져 있음」
+const HOUR_CAP = 150;                    // 한 시간에 받는 제출 수 상한 (한 반 20명 × 기획서·카드 여러 장 넉넉히)
+const gateRef = () => db.collection(CONF).doc('gate');
+async function gateNow() {
+  const [g, bd] = await Promise.all([gateRef().get(), boardRef(ONE_COHORT).get()]);
+  const v = g.exists ? g.data() : {}, now = Date.now();
+  const mode = v.mode === 'closed' ? 'closed' : 'auto';
+  const pc = (bd.exists && bd.data().pc) || 0;
+  const byPc = mode === 'auto' && now - pc < AUTO_MS;
+  const byTime = (v.until || 0) > now;
+  return { open: byPc || byTime, mode, until: v.until || 0, byPc, byTime, pin: v.pin || '' };
+}
+// 한 시간 단위로 제출 수를 센다. 넘으면 false
+async function rateOk() {
+  const ref = db.collection(CONF).doc('rate'), h = Math.floor(Date.now() / 3600000);
+  return db.runTransaction(async (tx) => {
+    const d = await tx.get(ref), v = d.exists ? d.data() : {};
+    const n = v.h === h ? v.n || 0 : 0;
+    if (n >= HOUR_CAP) return false;
+    tx.set(ref, { h, n: n + 1 });
+    return true;
+  });
+}
 const boardRef = (cohort) => db.collection(BOARD).doc(cohort);
 const skey = (num) => 's' + String(num).padStart(2, '0');
 const ONE_COHORT = '1차';                // 차수 상관없이 모든 제출을 1차 현황판 하나로 모은다
@@ -77,15 +109,19 @@ export default async function handler(req, res) {
   if (!db) return res.status(503).json({ ok: false, error: initErr || 'db' });
   try {
     if (req.method === 'GET') {
-      if (!isTeacher(req.query.key)) return res.status(403).json({ ok: false, error: 'key' });
+      if (req.query.gate) {                                // 학생 페이지: 지금 낼 수 있는지만 (PIN 값은 안 알려 줌)
+        const g = await gateNow();
+        return res.json({ ok: true, open: g.open, pin: !!g.pin });
+      }
+      if (!isTeacher(teacherKey(req))) return res.status(403).json({ ok: false, error: 'key' });
       if (req.query.photo) {
         const d = await db.collection(PHOTOS).doc(String(req.query.photo)).get();
         if (!d.exists) return res.status(404).json({ ok: false });
         return res.json({ ok: true, ...d.data(), created: undefined });
       }
       if (req.query.board) {
-        const d = await boardRef(clean(req.query.board, 4)).get();
-        return res.json({ ok: true, board: d.exists ? d.data() : { students: {} } });
+        const [d, gate] = await Promise.all([boardRef(clean(req.query.board, 4)).get(), gateNow()]);
+        return res.json({ ok: true, board: d.exists ? d.data() : { students: {} }, gate });
       }
       const all = req.query.all === '1';
       const q = all ? db.collection(SUBS) : db.collection(SUBS).where('done', '==', false);
@@ -111,6 +147,10 @@ export default async function handler(req, res) {
       const ref = db.collection(SUBS).doc(token);
       const old = await ref.get();                       // 같은 제출을 다시 누름 → 처음 받은 번호 그대로
       if (old.exists) return res.json({ ok: true, id: token, num: old.data().num, again: true });
+      const gate = await gateNow();                      // 🔒 수업 시간(제작 PC 켜짐·선생님이 열어 둠)에만 받음
+      if (!gate.open) return res.status(403).json({ ok: false, code: 'closed', error: '지금은 제출 시간이 아니에요. 수업 시간에 다시 내 주세요' });
+      if (gate.pin && clean(b.pin, 12) !== gate.pin) return res.status(403).json({ ok: false, code: 'pin', error: '수업 비밀번호가 맞지 않아요. 칠판의 숫자를 확인해 주세요' });
+      if (!(await rateOk())) return res.status(429).json({ ok: false, code: 'busy', error: '제출이 너무 많이 몰렸어요. 잠시 뒤에 다시 내 주세요' });
       const num = await assignNum(cohort, name, kind, answers['고칠 게임']);
       try {
         await ref.create({ cohort, cohortInput, num, numInput, name, kind, answers, nphotos, ready: nphotos === 0,
@@ -143,8 +183,22 @@ export default async function handler(req, res) {
       if (ready) await boardTouch(s.cohort, s.num, { stage: s.kind === 'plan' ? '접수' : '수정 접수', stageAt: Date.now(), photos: have.length + 1 });
       return res.json({ ok: true });
     }
+    if (b.action === 'gate') {
+      if (!isTeacher(teacherKey(req, b))) return res.status(403).json({ ok: false, error: 'key' });
+      const patch = {};
+      if (b.mode === 'auto' || b.mode === 'closed') patch.mode = b.mode;
+      if (b.mode === 'closed') patch.until = 0;            // 닫기 = 열어 둔 시간도 끝냄
+      if (b.hours !== undefined) patch.until = Number(b.hours) > 0 ? Date.now() + Math.min(12, Number(b.hours)) * 3600000 : 0;
+      if (b.pin !== undefined) {
+        const pin = clean(b.pin, 12);
+        if (pin && !/^\d{4,6}$/.test(pin)) return res.status(400).json({ ok: false, error: 'PIN은 숫자 4~6자리예요' });
+        patch.pin = pin;
+      }
+      await gateRef().set(patch, { merge: true });
+      return res.json({ ok: true, gate: await gateNow() });
+    }
     if (b.action === 'board') {
-      if (!isTeacher(b.key)) return res.status(403).json({ ok: false, error: 'key' });
+      if (!isTeacher(teacherKey(req, b))) return res.status(403).json({ ok: false, error: 'key' });
       const cohort = clean(b.cohort, 4);
       if (!/^\d차$/.test(cohort)) return res.status(400).json({ ok: false });
       const students = {};
@@ -160,7 +214,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
     if (b.action === 'done' || b.action === 'delete') {
-      if (!isTeacher(b.key)) return res.status(403).json({ ok: false, error: 'key' });
+      if (!isTeacher(teacherKey(req, b))) return res.status(403).json({ ok: false, error: 'key' });
       const ids = (b.ids || []).slice(0, 300).map(String);
       for (const id of ids) {
         const ref = db.collection(SUBS).doc(id);

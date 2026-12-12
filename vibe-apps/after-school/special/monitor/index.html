@@ -64,6 +64,14 @@
   #big { position: fixed; inset: 0; background: rgba(0, 0, 0, .88); display: flex; align-items: center; justify-content: center; z-index: 5; cursor: zoom-out; }
   #big img { width: min(86vmin, 640px); border-radius: 18px; background: #fff; }
   #keybox { max-width: 420px; margin: 60px auto; text-align: center; }
+  /* ── 🔒 접수 문 ── */
+  #gateBtn { cursor: pointer; border: 1px solid #334155; } #gateBtn.on { background: #14532d; } #gateBtn.off { background: #7f1d1d; }
+  #gatePop { position: fixed; top: 64px; right: 20px; z-index: 4; width: min(440px, calc(100vw - 40px)); background: #111827; border: 1px solid #334155;
+             border-radius: 16px; padding: 16px 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+  #gatePop h3 { margin: 0 0 6px; font-size: 18px; } .gnow { margin: 0 0 12px; font-weight: 800; line-height: 1.5; }
+  .grow { display: flex; flex-direction: column; gap: 8px; } .grow button { text-align: left; cursor: pointer; font-weight: 800; }
+  .grow button small { font-weight: 400; color: #94a3b8; margin-left: 6px; } .grow button.sel { outline: 2px solid #38bdf8; }
+  .gpin { display: block; margin-top: 14px; font-weight: 800; } .gpin input { width: 110px; margin-left: 6px; }
   /* ── 인증서 출력 창 ── */
   #cert { position: fixed; inset: 0; z-index: 6; background: #0b1120; display: flex; flex-direction: column; }
   #cert .ch { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; background: #111827; border-bottom: 1px solid #1f2937; }
@@ -181,7 +189,8 @@
 <body>
 <div id="keybox" class="hide">
   <h1>🔑 선생님 현황판</h1>
-  <p class="muted">tools/제출키.txt 의 값을 넣어 주세요. 이 기기에 기억해 둬요.</p>
+  <p class="muted">tools/제출키.txt 의 값을 넣어 주세요. 보안을 위해 이 창(탭)에만 기억하고, 창을 닫으면 다시 물어봐요.<br>
+    바로가기 <b>학생작품/_QR/현황판_열기.url</b> 로 열면 저절로 들어가요.</p>
   <input id="keyIn" type="password" style="width:100%"> <p><button id="keyGo">열기</button></p>
 </div>
 <header id="head" class="hide">
@@ -192,6 +201,7 @@
   <span class="pill">만드는 중 <b id="nWork">0</b></span>
   <span class="pill">완성 <b id="nDone">0</b></span>
   <span class="pill" id="pc">제작 PC 확인 중</span>
+  <button class="pill" id="gateBtn" title="학생 제출 열고 닫기 · 수업 비밀번호">🔒 접수 확인 중</button>
   <span class="muted" id="upd"></span>
   <select id="size" title="카드 크기"><option value="fit">화면에 맞춤</option><option value="300">카드 크게</option><option value="240">카드 보통</option><option value="170">카드 작게</option></select>
   <button id="certBtn" style="margin-left:auto;background:#a16207;border-color:#ca8a04;color:#fff;font-weight:800">🏅 인증서 출력</button>
@@ -203,11 +213,27 @@
 </main>
 <div id="big" class="hide"><img alt=""></div>
 
+<!-- 🔒 학생 제출 접수 문: 자동(제작 PC 켜져 있을 때만) / N시간 열기 / 닫기 + 수업 비밀번호(PIN) -->
+<div id="gatePop" class="hide">
+  <h3>🔒 학생 제출 받기</h3>
+  <p id="gNow" class="gnow"></p>
+  <div class="grow">
+    <button data-g="auto">🤖 자동 <small>제작 PC가 켜져 있을 때만</small></button>
+    <button data-g="2">⏰ 지금부터 2시간 열기</button>
+    <button data-g="closed" class="gx">⛔ 닫기 <small>PC가 켜져 있어도</small></button>
+  </div>
+  <label class="gpin">수업 비밀번호(PIN) <input id="gPin" inputmode="numeric" maxlength="6" placeholder="없음"> <button id="gPinSave">저장</button></label>
+  <p class="muted">숫자 4~6자리. 정해 두면 학생 제출 화면에 비밀번호 칸이 생겨요. 칠판에 써 주고, 빈칸으로 저장하면 꺼져요.<br>
+    제출 주소가 SNS 등에 알려져도 수업 시간 밖이나 비밀번호 없이는 아무도 낼 수 없어요.</p>
+  <p class="muted" id="gMsg"></p>
+  <button id="gClose" style="float:right">닫기 ✕</button>
+</div>
+
 <!-- 🏅 인증서 출력: 누구를 인쇄할지 고르고, 명단에서 빼고/되살리고, 미리 보고, 인쇄(또는 PDF로 저장) -->
 <div id="cert" class="hide">
   <div class="ch">
     <h2>🏅 게임 개발 인증서 <span id="cCo"></span></h2>
-    <label>지도교사 <input id="oTeacher"></label>
+    <label>지도교사 <input id="oTeacher" placeholder="한 번 쓰면 이 기기에 기억"></label>
     <label>유효 기한 <input id="oValid" style="width:120px"></label>
     <label>날짜 <input id="oDate" style="width:120px"></label>
     <label>학교 <input id="oSchool" placeholder="(빈칸이면 생략)" style="width:140px"></label>
@@ -230,8 +256,13 @@
 <script>
 const API = '/api/afterschool';
 const $ = s => document.querySelector(s);
-let key = new URLSearchParams(location.hash.slice(1)).get('k') || localStorage.getItem('afterschool_key') || '';
+// 🔑 키는 이 탭에만(sessionStorage) 둔다. localStorage 는 같은 사이트의 학생 게임(AI가 만든 코드)도 읽을 수 있어서 쓰지 않음.
+//    서버에는 주소(?key=)가 아니라 헤더로 보낸다(서버 기록·주소창에 안 남게).
+const KEY = 'afterschool_key';
+let key = new URLSearchParams(location.hash.slice(1)).get('k') || sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '';
+try { localStorage.removeItem(KEY); } catch (e) {}                       // 예전 판이 남긴 키 지우기
 if (location.hash) history.replaceState(null, '', location.pathname);   // 주소창에 키가 남지 않게
+const authed = (opt = {}) => ({ ...opt, cache: 'no-store', headers: { ...(opt.headers || {}), 'x-afterschool-key': key } });
 const cohortSel = $('#cohort');
 cohortSel.value = localStorage.getItem('afterschool_cohort') || '1차';
 cohortSel.onchange = () => { localStorage.setItem('afterschool_cohort', cohortSel.value); seen = null; tick(); };
@@ -257,11 +288,12 @@ let seen = null, timer;
 async function tick() {
   clearTimeout(timer);
   try {
-    const r = await fetch(`${API}?key=${encodeURIComponent(key)}&board=${encodeURIComponent(cohortSel.value)}`, { cache: 'no-store' });
-    if (r.status === 403) { localStorage.removeItem('afterschool_key'); return ask('키가 맞지 않아요. 다시 넣어 주세요.'); }
+    const r = await fetch(`${API}?board=${encodeURIComponent(cohortSel.value)}`, authed());
+    if (r.status === 403) { sessionStorage.removeItem(KEY); return ask('키가 맞지 않아요. 다시 넣어 주세요.'); }
     const j = await r.json();
     if (!j.ok) throw new Error();
     draw(j.board);
+    if (j.gate) drawGate(j.gate);
     $('#upd').textContent = '새로 고침 ' + hm(Date.now());
   } catch (e) { $('#upd').textContent = '연결 다시 시도 중…'; }
   timer = setTimeout(tick, document.hidden ? 30000 : 8000);
@@ -307,7 +339,7 @@ function card(cid, k, s) {
   const fresh = seen && !seen.has(k) ? ' new' : '';
   const sample = isSample(s);   // 샘플은 번호 대신 「샘플」, QR은 0차 배포본(s.qr) 그림
   const qr = s.live ? (s.qr || `../${cid}/qr/${sid}_qr.png`) + `?v=${s.live}` : '';
-  const title = s.live ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || '게임')}</a> · v${s.live}` : (s.plan ? '기획서 받음' : '아직 안 냈어요');
+  const title = s.live ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || '게임')}</a> · v${s.live}` : (s.plan ? '기획서 받음' : '아직 안 냈어요');
   const face = qr
     ? `<div class="qrbox"><img src="${qr}" alt="" onload="fitQR(this)"></div>`
     : `<div class="ph"><span class="ic">${ICON[kind]}</span>${esc(stage)}${s.ver && isWork(stage) ? ' v' + s.ver : ''}${s.msg ? `<small>${esc(s.msg)}</small>` : ''}</div>`;
@@ -369,7 +401,7 @@ let rsz; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(
    pick(인쇄할지), off(명단에서 뺌 → 인증서도·친구 칸에도 안 나옴), edit(이름·제목 고친 것) */
 const COPT_KEY = 'afterschool_cert_opt';
 const today = () => { const d = new Date(); return `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, '0')}. ${String(d.getDate()).padStart(2, '0')}.`; };
-let copt = Object.assign({ teacher: '정다운 · 조현준', valid: '2026. 12. 31.', date: '', school: '' }, JSON.parse(localStorage.getItem(COPT_KEY) || '{}'));
+let copt = Object.assign({ teacher: '', valid: '2026. 12. 31.', date: '', school: '' }, JSON.parse(localStorage.getItem(COPT_KEY) || '{}'));
 const cstKey = () => 'afterschool_cert_' + cohortSel.value;
 let cst = null, cPrev = null, cSig = '';
 const cLoad = () => { cst = Object.assign({ pick: {}, off: {}, edit: {} }, JSON.parse(localStorage.getItem(cstKey()) || '{}')); };
@@ -579,10 +611,40 @@ function ask(msg) {
 }
 $('#keyGo').onclick = () => { key = $('#keyIn').value.trim(); if (key) start(); };
 function start() {
-  localStorage.setItem('afterschool_key', key);
+  sessionStorage.setItem(KEY, key);
   $('#keybox').classList.add('hide'); $('#head').classList.remove('hide'); $('#main').classList.remove('hide');
   tick();
 }
+// ================= 🔒 학생 제출 접수 문 =================
+let gateSt = null;
+function drawGate(g) {
+  gateSt = g;
+  const b = $('#gateBtn'), left = g.until - Date.now();
+  b.className = 'pill ' + (g.open ? 'on' : 'off');
+  b.textContent = (g.open ? '🟢 제출 받는 중' : '🔒 제출 닫힘') + (g.pin ? ' · PIN ' + g.pin : '');
+  const why = g.byTime ? `「열기」로 ${hm(g.until)}까지 열려 있어요 (${Math.ceil(left / 60000)}분 남음)`
+    : g.byPc ? '자동: 제작 PC가 켜져 있어서 받고 있어요'
+    : g.mode === 'closed' ? '닫아 두었어요. 제작 PC가 켜져 있어도 받지 않아요'
+    : '자동: 제작 PC(자동_제작.bat)가 꺼져 있어서 받지 않아요';
+  $('#gNow').textContent = (g.open ? '🟢 ' : '🔒 ') + why;
+  document.querySelectorAll('#gatePop [data-g]').forEach(x => x.classList.toggle('sel', x.dataset.g === g.mode && !g.byTime || x.dataset.g === '2' && g.byTime));
+  if (document.activeElement !== $('#gPin')) $('#gPin').value = g.pin || '';
+}
+async function setGate(body) {
+  $('#gMsg').textContent = '저장 중…';
+  try {
+    const r = await fetch(API, authed({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gate', ...body }) }));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '저장하지 못했어요');
+    drawGate(j.gate); $('#gMsg').textContent = '✓ 저장했어요';
+  } catch (e) { $('#gMsg').textContent = '⚠ ' + e.message; }
+}
+$('#gateBtn').onclick = () => $('#gatePop').classList.toggle('hide');
+$('#gClose').onclick = () => $('#gatePop').classList.add('hide');
+document.querySelectorAll('#gatePop [data-g]').forEach(x => x.onclick = () =>
+  setGate(x.dataset.g === '2' ? { hours: 2 } : x.dataset.g === 'auto' ? { mode: 'auto', hours: 0 } : { mode: 'closed' }));
+$('#gPinSave').onclick = () => setGate({ pin: $('#gPin').value.replace(/\D/g, '') });
+
 key ? start() : ask();
 </script>
 </body>
