@@ -227,6 +227,12 @@ export default async function handler(req, res) {
         await ref.delete();
       }
       if (b.action === 'delete' && b.board) await boardRef(clean(b.board, 4)).delete();
+      // 현황판에서 학생 줄만 빼기(시험 제출 정리): {action:'delete', ids:[], cohort:'1차', remove:['s21']}
+      if (b.action === 'delete' && Array.isArray(b.remove) && /^\d차$/.test(clean(b.cohort, 4))) {
+        const del = {};
+        for (const k of b.remove.slice(0, 80)) if (/^s\d{2,3}$/.test(k)) del[`students.${k}`] = FieldValue.delete();
+        if (Object.keys(del).length) await boardRef(clean(b.cohort, 4)).update(del);
+      }
       return res.json({ ok: true, n: ids.length });
     }
     return res.status(400).json({ ok: false, error: 'action' });
