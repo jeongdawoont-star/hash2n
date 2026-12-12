@@ -39,6 +39,7 @@
    - v7: 적들이 더 빨리 와요(1.35배) · 보스도 빨라짐 · 새 보스 「결정 거미 여왕」(점프 내려찍기·거미줄) · 새 적 「결정 거미」(줄을 바꾸며 빨리 와요)
    - v8: 넉백 없앰(베어도 적이 뒤로 안 밀려요, 부딪힌 적은 붙어서 깨물어요) · 새 보스 「결정 해골 마왕」(순간이동 지팡이 내려치기·결정 구슬·해골 부르기, 첫 보스로 등장) · 새 적 「결정 해골」(뼈다귀를 던지고, 쓰러져도 한 번 다시 일어나요)
    - v9: 검 말고 다른 장비도 강화! 「갑옷」(30강까지, 받는 피해 줄이기) · 「반지」(30강까지, 치명타 + 광물 보너스) · 대장간 위 장비 칸(1·2·3)에서 골라요
+   - v10: 새 필살기 12개(십자 베기·회오리·번개·얼음·불꽃 용·별똥별 검·천 개의 칼날·달빛·대지 가르기·블랙홀·무지개·신의 심판) · 대장간 「📜 필살기」 창에서 뽑기·강화(Lv.5)·장착 · 벨 때마다 초승달 검기가 날아가는 모션
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -342,6 +343,7 @@ function newGame() {
     scene: 'forge', stage: 1, lv: SAVE.clears > 0 ? 1 : 0, minerals: START_GEMS,
     items: { potion: 1, shield: 0, luck: 0, bomb: 0, fire: 0 },
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
+    sk: { wave: 1 }, skEq: 'wave', skSel: 'wave', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -512,6 +514,7 @@ function spawnBoss() {
 /* ---------------- 전투 ---------------- */
 function startStage() {
   const st = STAGES[G.stage]; G.mons = []; G.shards = []; G.spawnQ = []; G.boss = null; G.wave = null; G.clearT = 0; G.stageT = 0;
+  G.skx = []; G.auras = []; G.cut = null;          // v10
   if (st.boss) { G.boss = { x: J.W + 120, y: 0, hp: BOSS_HP, max: BOSS_HP, st: 'enter', t: 0, s: 0, pt: 1.5, hitT: 0, kb: 0, rage: false, last: '', dieT: 0, kind: 'king', yo: 0, name: '결정화 대왕' }; return; }
   for (const k in st.list) for (let i = 0; i < st.list[k]; i++) G.spawnQ.push(k);
   const w = { slime: 0, zombie: 1, wolf: 1.5, spider: 1.6, skeleton: 1.7, bat: 1.8, bigslime: 2, golem: 2.6, knight: 2.8, bigzombie: 3, bigwolf: 3.5 };
@@ -559,6 +562,8 @@ function slash(target, kind) {
   if (kind === 'boss') { const b = target, bb = bossBox(b); cx = bb.x + bb.w / 2; cy = bb.y + bb.h / 2; }
   else { const bx = monBox(target); cx = target.x; cy = bx.y + bx.h / 2; }
   G.slashes.push({ x: cx, y: cy, a: J.rand(-0.6, 0.6), t: 0, big: crit, fire: G.fireT > 0, from: { x: L.px + 20, y: L.gy - 50 * L.u } });
+  G.auras.push({ x0: L.px + 30, y0: L.gy - 50 * L.u, x1: cx, y1: cy, t: 0, big: crit });          // v10: 검기가 날아가요
+  J.sfx.noise(0.06, 0.03, 5000);
   J.hitstop(crit ? 0.08 : 0.035); J.sfx.hit(); J.sfx.tone(crit ? 1800 : 1200, 0.05, 'square', 0.035, 600);
   J.pop(cx + J.rand(-10, 10), cy - 34, (crit ? '치명타! ' : '') + dmg, { color: crit ? '#f59e0b' : '#111', size: crit ? 28 : 20, life: 0.6 });
   if (crit) shk(0.35);
@@ -1021,7 +1026,8 @@ function drawForge(ctx) {
   btn(W * 0.65, L.r1, W * 0.3, L.bh, '🔥 뽑기', '#fed7aa', doGacha, { sub: `광물 ${GACHA_COST}개`, off: busy || G.minerals < GACHA_COST });
   btn(W * 0.05, L.r2, W * 0.42, L.bh, '⚔ 출격', '#111', sortie, { col: '#fff', sub: STAGES[G.stage].boss ? '보스에게!' : `${G.stage}단계로`, off: busy, size: 22 });
   btn(W * 0.79, L.r2, W * 0.16, L.bh, '⚙', '#fff', () => { G.settings = true; J.sfx.click(); }, { size: 24, off: busy });
-  tx('1·2·3 장비 · 스페이스 강화 · F 뽑기 · 엔터 출격', W * 0.61, L.r2 + L.bh / 2, 11, '#64748b');
+  btn(W * 0.5, L.r2, W * 0.26, L.bh, '📜 필살기', '#ddd6fe', openSkills, { sub: '뽑기·강화', off: busy, size: 16 });          // v10
+  tx('1·2·3 장비 · 스페이스 강화 · F 뽑기 · K 필살기 · 엔터 출격', W / 2, L.r2 + L.bh + 18, 11, '#64748b');
   // 튜토리얼 손가락
   if (!G.settings && !busy) {
     if (!G.didEnh && G.minerals >= cost) hand(W * 0.33, L.r1 + L.bh * 0.6, '검을 강화해 봐요!');
@@ -1029,6 +1035,7 @@ function drawForge(ctx) {
     else if (G.didBattle && !G.didGear && G.stage >= 2 && G.minerals >= gearCost(0)) {          // v9: 장비 칸 아래에서 손가락이 위를 가리켜요
       const b = Math.abs(Math.sin(J.t * 5)) * 10, msg = '갑옷·반지도 강화해 봐요!', w = msg.length * 15 + 24;
       J.sprite('👆', W / 2, 206 + b, 40, { shadow: false }); pxBox(W / 2 - w / 2, 232, w, 30, '#111', 3, '#111'); tx(msg, W / 2, 247, 14, '#fff'); }
+    else if (G.didBattle && !G.didSk && G.minerals >= SK_GACHA) hand(W * 0.63, L.r2 + L.bh * 0.6, '새 필살기를 뽑아 봐요!');          // v10
   }
 }
 function hand(x, y, msg) {
@@ -1069,6 +1076,14 @@ function drawMon(ctx, m) {
       for (let i = 0; i < 3; i++) { const yy = bx.y + bx.h * (0.3 + i * 0.22); ctx.beginPath(); ctx.moveTo(bx.x + bx.w + 6, yy); ctx.lineTo(bx.x + bx.w + 30 + i * 8, yy); ctx.stroke(); }
     }
   }
+  if (m.frz > 0) { const bx = monBox(m);          // v10: 꽁꽁 언 얼음 덩어리
+    ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#bae6fd'; ctx.fillRect(bx.x - 5, bx.y - 5, bx.w + 10, bx.h + 10); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(bx.x - 5, bx.y - 5, bx.w + 10, bx.h + 10); ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2; ctx.strokeRect(bx.x - 2, bx.y - 2, bx.w + 4, bx.h + 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(bx.x, bx.y, 4, bx.h * 0.5); ctx.fillRect(bx.x + 7, bx.y, bx.w * 0.3, 4); ctx.restore();
+    tx(m.frz.toFixed(1), m.x, bx.y - 24, 12, '#0369a1', 'center', { stroke: '#fff', sw: 3 }); }
+  if (m.stun > 0) { const bx = monBox(m); for (let i = 0; i < 3; i++) { const a = J.t * 6 + i * 2.1, x = m.x + Math.cos(a) * 18, y = bx.y - 18 + Math.sin(a) * 5;          // v10: 어질어질 별
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 7); ctx.lineTo(x - 5, y); ctx.fill();
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 3, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 3, y); ctx.fill(); } }
 }
 function drawBattle(ctx) {
   const st = STAGES[G.stage], L = battleL(), u = L.u;
@@ -1119,6 +1134,7 @@ function drawBattle(ctx) {
   const sw = G.swing > 0 ? J.lerp(0.9, -1.9, G.swing / 0.16) : -0.9 + Math.sin(J.t * 3) * 0.1;
   const blink = G.inv > 0 && Math.floor(J.t * 20) % 2;
   if (!blink) drawStick(ctx, L.px, L.gy, 4 * u, sw, 'sword', false, G.lv, G.fireT > 0);
+  drawAuras(ctx);          // v10: 검기 모션
   if (G.fireT > 0 && SET.hq && Math.random() < 0.4) burst(L.px + J.rand(-10, 30), L.gy - J.rand(20, 70) * u, { n: 2, color: ['#f97316', '#facc15'], speed: 40, gravity: -160, size: 4, life: 0.5 });
   // 결정 가시
   for (const sh of G.shards) {
@@ -1165,13 +1181,13 @@ function drawBattle(ctx) {
     icon(k, p.x, p.y - 6, 3.2); tx('x' + G.items[k], p.x + 20, p.y + 16, 12, G.items[k] ? '#111' : '#9ca3af');
     tx('' + (i + 1), x + 8, y + 9, 11, '#94a3b8');
   });
-  drawWave(ctx);
+  drawWave(ctx); drawSkills(ctx);
   // v2: 필살 베기 버튼 (게이지가 차면 눌러요)
   { const full = G.power >= 100, bw = 62, bh = 56, x = J.W - bw - 10, y = J.H - 86;
     if (full) J.glow(x + bw / 2, y + bh / 2, 46 + Math.sin(J.t * 8) * 6, 'rgba(250,204,21,.55)');
     btn(x, y, bw, bh, '', full ? '#fef08a' : '#f3f4f6', doSpecial, { off: !full });
     ctx.fillStyle = full ? '#facc15' : '#bfdbfe'; const fh = (bh - 10) * G.power / 100; ctx.fillRect(x + 5, y + bh - 5 - fh, 6, fh);
-    spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x + bw / 2 + 4, y + bh / 2 - 4, 1.5, { ay: 0.5, rot: 0.785, alpha: full ? 1 : 0.45 });
+    skIcon(G.skEq, x + bw / 2 + 4, y + bh / 2 - 6, 3.4, { alpha: full ? 1 : 0.45 });          // v10: 장착한 필살기 그림
     tx(full ? '필살!' : Math.floor(G.power) + '%', x + bw / 2 + 4, y + bh - 10, 12, full ? '#b45309' : '#64748b');
     tx('Q', x + bw - 8, y + 9, 11, '#94a3b8'); }
   // 위험 경고
@@ -1186,6 +1202,7 @@ function drawBattle(ctx) {
     else hand(J.W * 0.75, battleL().gy - 30, '몬스터가 오고 있어요!');
     tx('키보드: 스페이스 = 베기, 1·2·3 = 아이템, Q = 필살', J.W / 2, 160, 13, '#475569', 'center', { stroke: '#fff', sw: 3 });
   }
+  drawCut(ctx);          // v10: 필살기 컷신
 }
 function drawCards(ctx) {
   drawBattleBg(ctx, STAGES[G.stage]);
@@ -1274,6 +1291,7 @@ function updCommon(dt) {
 }
 function updForge(dt) {
   if (G.settings) return;
+  if (G.skp) { updSkillPanel(dt); return; }          // v10
   const a = G.anim;
   if (a) {
     a.t += dt; const L = forgeL();
@@ -1284,6 +1302,7 @@ function updForge(dt) {
   if (J.pressed(' ') || J.pressed('e') || J.pressed('E')) doEnhance();
   else if (J.pressed('f') || J.pressed('F')) doGacha();
   else if (J.pressed('Enter') || J.pressed('s') || J.pressed('S')) sortie();
+  else if (J.pressed('k') || J.pressed('K')) openSkills();
   else GEAR_KEYS.forEach((g, i) => { if (J.pressed('' + (i + 1))) selectGear(g); });          // v9: 1 검 · 2 갑옷 · 3 반지
 }
 function updBattle(dt) {
@@ -1296,6 +1315,9 @@ function updBattle(dt) {
   const speedUp = 1 + G.stageT * 0.006;
   for (const m of G.mons.slice()) {
     m.t += dt; m.hitT -= dt;
+    m.frz = (m.frz || 0) - dt; m.stun = (m.stun || 0) - dt;          // v10: 얼음 검기 · 대지 가르기
+    if (m.stun > 0) { m.hop = Math.max(0, Math.sin((1 - m.stun / 0.9) * Math.PI)) * 50 * L.u; continue; }
+    if (m.frz > 0) continue;
     const sp = m.sp * speedUp;
     if (m.type === 'slime' || m.type === 'mini') { m.x -= sp * dt; m.hop = Math.abs(Math.sin(m.t * 5)) * 16 * L.u; }
     else if (m.type === 'bigslime') { const ph = m.t % 1.2; if (ph < 0.6) { m.x -= sp * 2 * dt; m.hop = Math.sin(ph / 0.6 * Math.PI) * 60 * L.u; } else { m.hop = 0; } if (ph < 0.6 && (m.t - dt) % 1.2 >= 0.6) J.sfx.tone(200, 0.08, 'triangle', 0.03, 400); }
@@ -1352,7 +1374,7 @@ function updBattle(dt) {
     if (!G.bossWarn && G.nextBoss - G.battleT < 10) { G.bossWarn = true; banner('보스가 곧 와요!', '10초 남았어요', '#dc2626'); J.sfx.tone(440, 0.2, 'square', 0.06); J.sfx.tone(440, 0.2, 'square', 0.06, 0, 0.3); }
     if (G.battleT >= G.nextBoss) spawnBoss();
   }
-  updWave(dt);
+  updWave(dt); updSkills(dt);
   if (J.pressed('q') || J.pressed('Q') || J.pressed('4')) doSpecial();
   for (let i = G.shards.length - 1; i >= 0; i--) {
     const s = G.shards[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += s.g * dt;
@@ -1379,8 +1401,10 @@ function addPower(n) {
   if (was < 100 && G.power >= 100) { J.sfx.chord([659, 988, 1319], 0.05, 0.3, 'square', 0.05); J.pop(J.W - 41, J.H - 110, '필살 준비!', { size: 16, color: '#b45309' }); J.sparkle(J.W - 41, J.H - 58, '#facc15'); }
 }
 function doSpecial() {
-  if (G.scene !== 'battle' || G.over || G.power < 100 || G.wave) return;
+  if (G.scene !== 'battle' || G.over || G.power < 100 || G.wave || G.skx.length) return;
   const L = battleL(); G.power = 0; G.swing = 0.16;
+  if (G.skEq && G.skEq !== 'wave') { castSkill(G.skEq); return; }          // v10: 장착한 새 필살기
+  G.cut = { id: 'wave', t: 0 };
   G.wave = { x: L.px + 30, t: 0, hit: new Set(), bossHit: false };
   J.sfx.chord([523, 784, 1047, 1568], 0.04, 0.5, 'sawtooth', 0.06); J.sfx.noise(0.5, 0.08, 1800);
   J.flash('gold', 0.9); shk(0.7); J.hitstop(0.1);
@@ -1412,14 +1436,498 @@ function breakShard(s) {
   burst(s.x, s.y, { n: 14, color: PURPLE, speed: 240, size: 5 }); J.sfx.tone(1700, 0.06, 'square', 0.05); J.addScore(5, s.x, s.y - 20); J.hitstop(0.02);
 }
 
+/* ---------------- v10: 새 필살기 12개 · 필살기 뽑기/강화 · 검기 모션 ---------------- */
+// 필살기 아이콘 (9x9 도트) — a = 주색, e = 밝은색, f = 진한색
+const SKI = {
+  wave: ['...kkkk..', '..keek...', '.keak....', 'keak.....', 'keak.....', 'keak.....', '.keak....', '..keek...', '...kkkk..'],
+  cross: ['kk.....kk', 'kek...kek', '.kak.kak.', '..kawak..', '...kwk...', '..kawak..', '.kak.kak.', 'kek...kek', 'kk.....kk'],
+  tornado: ['kkkkkkkkk', 'keeeeeeak', '.kaaaaak.', '..keeeak.', '...kaak..', '...keak..', '....kak..', '....kk...', '...kf....'],
+  thunder: ['.....kkk.', '....keak.', '...keak..', '..keakkk.', '.keeeeak.', '.kkkeak..', '...kak...', '..kak....', '..kk.....'],
+  frost: ['....k....', '.k..e..k.', '..k.e.k..', '...eae...', 'keeawaeek', '...eae...', '..k.e.k..', '.k..e..k.', '....k....'],
+  dragon: ['..kk.....', '.kaak.kk.', 'kaawakek.', 'kaaaaak..', 'kaafffak.', '.kaaaaeak', '..kkkkeak', '.....kak.', '......k..'],
+  meteor: ['k........', '.e.......', '..e..kk..', '...ekwak.', '....kaaak', '....kaaak', '.....kak.', '......k..', '.........'],
+  storm: ['k...k...k', 'w..kwk..w', 'a..kak..a', 'a..kak..a', 'a..kak..a', 'f..kak..f', 'kf.kfk.fk', '...kfk...', '....k....'],
+  moon: ['...kkkk..', '..keek...', '.keak....', 'keafk....', 'keafk....', 'keafk....', '.keak....', '..keek...', '...kkkk..'],
+  quake: ['....k....', '...kak...', '...kwk...', '...kak...', '..kkakk..', 'ffffeffff', 'fff.k.fff', 'ffk..k.ff', 'fff.k.fff'],
+  hole: ['..kkkkk..', '.keaaaek.', 'keakkkaek', 'kakkkkkak', 'kakkwkkak', 'kakkkkkak', 'keakkkaek', '.keaaaek.', '..kkkkk..'],
+  rainbow: ['..rrrrr..', '.rooooor.', 'royyyyyor', 'roy...yor', 'oyG...Gyo', 'yGb...bGy', 'Gbp...pbG', 'bp.....pb', 'p.......p'],
+  holy: ['....y....', '.y.kwk.y.', '..kwawk..', '.kwaaawk.', 'ykaaaaaky', '.kwaaawk.', '..kwawk..', '.y.kwk.y.', '....y....'],
+};
+const SKILLS = [
+  { id: 'wave', name: '필살 베기', desc: '검기 파도가 쭉 날아가요', rare: 0, a: '#60a5fa', e: '#dbeafe', f: '#1d4ed8' },
+  { id: 'cross', name: '십자 베기', desc: '보이는 적 모두에게 X자 베기', rare: 1, a: '#ef4444', e: '#fecaca', f: '#7f1d1d' },
+  { id: 'tornado', name: '회오리 베기', desc: '회오리가 지나가며 여러 번 베어요', rare: 1, a: '#14b8a6', e: '#ccfbf1', f: '#115e59' },
+  { id: 'thunder', name: '번개 낙뢰', desc: '번개가 적 6마리에 떨어져요', rare: 1, a: '#eab308', e: '#fef9c3', f: '#854d0e' },
+  { id: 'frost', name: '얼음 검기', desc: '맞은 적이 3초 동안 꽁꽁 얼어요', rare: 1, a: '#38bdf8', e: '#e0f2fe', f: '#0369a1' },
+  { id: 'dragon', name: '불꽃 용', desc: '불꽃 용이 날아가며 불태워요', rare: 2, a: '#f97316', e: '#fde047', f: '#b91c1c' },
+  { id: 'meteor', name: '별똥별 검', desc: '하늘에서 검 8자루가 쏟아져요', rare: 2, a: '#a855f7', e: '#f3e8ff', f: '#581c87' },
+  { id: 'storm', name: '천 개의 칼날', desc: '4초 동안 칼날이 저절로 베어요', rare: 2, a: '#94a3b8', e: '#f8fafc', f: '#334155' },
+  { id: 'moon', name: '달빛 검기', desc: '커다란 초승달이 모두 꿰뚫어요', rare: 2, a: '#fde68a', e: '#fffbeb', f: '#4338ca' },
+  { id: 'quake', name: '대지 가르기', desc: '땅을 갈라 적을 띄워 올려요', rare: 2, a: '#a16207', e: '#fde68a', f: '#57534e' },
+  { id: 'hole', name: '블랙홀 검', desc: '적을 빨아들인 뒤 펑 터뜨려요', rare: 3, a: '#7c3aed', e: '#c4b5fd', f: '#1e1b4b' },
+  { id: 'rainbow', name: '무지개 검기', desc: '일곱 빛깔 검기가 7번 날아가요', rare: 3, a: '#ec4899', e: '#fbcfe8', f: '#9d174d' },
+  { id: 'holy', name: '신의 심판', desc: '하늘 빛으로 모두 베고 HP 회복', rare: 3, a: '#facc15', e: '#ffffff', f: '#b45309' },
+];
+const SK = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+const RARE = [{ n: '기본', col: '#64748b' }, { n: '희귀', col: '#2563eb' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
+const SK_MAX = 5, SK_GACHA = 12;
+const skUpCost = (lv) => 8 + lv * 8;
+const skUpChance = (lv) => [1, 0.9, 0.75, 0.6, 0.45, 0][lv] ?? 0;
+const skMul = (id) => 1 + ((G.sk[id] || 1) - 1) * 0.3;
+const skBase = () => dmgNow() * 3 + 6;
+const RAINBOW = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#6366f1', '#a855f7'];
+const LOCK_PAL = Object.fromEntries(Object.keys(PAL).concat(['a', 'e', 'f']).map((k) => [k, k === 'k' ? '#475569' : '#cbd5e1']));
+function skIcon(id, x, y, s, o = {}) {
+  const S = SK[id], lock = o.lock;
+  spr('sk_' + id + (lock ? 'L' : ''), SKI[id], lock ? LOCK_PAL : palWith({ a: S.a, e: S.e, f: S.f }), x, y, s, { ay: 0.5, alpha: o.alpha, rot: o.rot });
+}
+const liveBoss = () => (G.boss && G.boss.st !== 'enter' && G.boss.st !== 'dying' ? G.boss : null);
+function skHit(m, dmg) { if (!G.mons.includes(m)) return false; const bx = monBox(m); hitMon(m, Math.max(1, Math.round(dmg)), m.x, bx.y + bx.h / 2, true); return true; }
+function skBoss(dmg, col) { const b = liveBoss(); if (!b) return; dmg = Math.max(1, Math.round(dmg)); hitBoss(b, dmg); J.pop(b.x + J.rand(-20, 20), bossBox(b).y - 20, '-' + dmg, { size: 26, color: col || '#f59e0b' }); }
+const monMid = (m) => { const bx = monBox(m); return { x: m.x, y: bx.y + bx.h / 2 }; };
+
+/* 필살기 쓰기 */
+function castSkill(id) {
+  const S = SK[id], L = battleL(), u = L.u, base = skBase() * skMul(id), cy = L.gy - 60 * u;
+  G.cut = { id, t: 0 };
+  J.flash('gold', 0.8); shk(0.7); J.hitstop(0.1);
+  burst(L.px + 30, L.gy - 50 * u, { n: 30, color: [S.a, S.e, '#fff'], speed: 320, shape: 'star', size: 6 });
+  const arc = (o) => G.skx.push(Object.assign({ type: 'arc', id, x: L.px + 30, t: 0, sp: 1000, R: 110, col: S.a, col2: S.e, dmg: base, hit: new Set(), bossHit: false, delay: 0 }, o));
+  if (id === 'cross') {
+    const pts = G.mons.map((m) => Object.assign({ m }, monMid(m))); const b = liveBoss(); if (b) { const bb = bossBox(b); pts.push({ boss: true, x: b.x, y: bb.y + bb.h / 2 }); }
+    if (!pts.length) pts.push({ x: J.W * 0.6, y: cy });
+    G.skx.push({ type: 'cross', id, t: 0, pts, dmg: base * 1.6, done: false });
+    J.sfx.tone(2400, 0.12, 'sawtooth', 0.05, 600); J.sfx.tone(2400, 0.12, 'sawtooth', 0.05, 600, 0.1); J.sfx.noise(0.2, 0.06, 4000);
+  } else if (id === 'tornado') {
+    G.skx.push({ type: 'tornado', id, t: 0, x: L.px + 40, last: new Map(), bossT: 0, dmg: base * 0.6 });
+    J.sfx.noise(1.2, 0.07, 1200); J.sfx.tone(300, 1, 'sawtooth', 0.04, 900);
+  } else if (id === 'thunder') {
+    const t = G.mons.slice().sort(() => Math.random() - 0.5).slice(0, 6).map((m) => ({ m }));
+    if (liveBoss()) t.push({ boss: true });
+    while (t.length < 4) t.push({ x: J.rand(L.px + 120, J.W - 30) });
+    G.skx.push({ type: 'thunder', id, t: 0, bolts: t.map((o, i) => Object.assign(o, { at: i * 0.12, hit: false })), dmg: base * 2 });
+  } else if (id === 'frost') {
+    arc({ R: 120, sp: 900, frz: 3, dmg: base * 0.8 }); J.sfx.tone(2600, 0.5, 'sine', 0.05, 1200); J.sfx.chord([1319, 1760, 2093], 0.04, 0.4, 'triangle', 0.04);
+  } else if (id === 'dragon') {
+    G.skx.push({ type: 'dragon', id, t: 0, x: L.px - 40, y0: cy, hit: new Set(), bossHit: false, dmg: base * 2 });
+    J.sfx.tone(160, 1, 'sawtooth', 0.08, 80); J.sfx.noise(1, 0.07, 800); J.sfx.tone(600, 0.6, 'square', 0.04, 200, 0.2);
+  } else if (id === 'meteor') {
+    const xs = G.mons.map((m) => m.x).sort(() => Math.random() - 0.5).slice(0, 8); const b = liveBoss(); if (b) xs.unshift(b.x);
+    while (xs.length < 8) xs.push(J.rand(L.px + 100, J.W - 20));
+    G.skx.push({ type: 'meteor', id, t: 0, swords: xs.slice(0, 8).map((x, i) => ({ x, y: -60, at: i * 0.1, hit: false })), dmg: base * 1.3 });
+    J.sfx.tone(1800, 0.8, 'sine', 0.04, 300);
+  } else if (id === 'storm') {
+    G.skx.push({ type: 'storm', id, t: 0, dur: 4, tick: 0, dmg: base * 0.35 });
+    J.sfx.chord([880, 1175, 1568], 0.03, 0.3, 'square', 0.04);
+  } else if (id === 'moon') {
+    arc({ R: 170, sp: 520, dmg: base * 2.6, moon: true }); J.sfx.chord([523, 659, 784], 0.1, 0.9, 'triangle', 0.05); J.sfx.tone(2093, 0.8, 'sine', 0.03, 1047, 0.2);
+  } else if (id === 'quake') {
+    G.skx.push({ type: 'quake', id, t: 0, x: L.px + 40, pts: [{ x: L.px + 40, y: L.gy + 12 * u }], hit: new Set(), bossHit: false, dmg: base * 1.8 });
+    J.sfx.tone(70, 1, 'sawtooth', 0.1, 40); J.sfx.noise(0.9, 0.09, 500);
+  } else if (id === 'hole') {
+    G.skx.push({ type: 'hole', id, t: 0, cx: J.W * 0.62, cy: L.gy - 40 * u, tick: 0, dmg: base });
+    J.sfx.tone(400, 1.6, 'sine', 0.06, 60); J.sfx.noise(1.6, 0.04, 400);
+  } else if (id === 'rainbow') {
+    RAINBOW.forEach((c, i) => arc({ col: c, col2: '#fff', R: 100 + i * 6, sp: 1150, dmg: base * 0.55, delay: i * 0.12, note: 523 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11][i] / 12) }));
+  } else if (id === 'holy') {
+    const xs = G.mons.map((m) => m.x); const b = liveBoss(); if (b) xs.push(b.x); for (let i = 0; i < 4; i++) xs.push(J.rand(L.px + 80, J.W - 20));
+    G.skx.push({ type: 'holy', id, t: 0, xs, done: false, dmg: base * 3 });
+    J.sfx.chord([523, 659, 784, 1047, 1319], 0.08, 1.2, 'triangle', 0.05); J.sfx.tone(2093, 1, 'sine', 0.03, 0, 0.3);
+  }
+}
+
+/* 필살기 움직임 */
+const SKFX = {
+  arc: {
+    upd(f, dt) {
+      const L = battleL(), cy = L.gy - 60 * L.u; f.x += f.sp * dt;
+      for (const m of G.mons.slice()) if (!f.hit.has(m) && m.x < f.x + 30) { f.hit.add(m);
+        const p = monMid(m); if (skHit(m, f.dmg) && f.frz && G.mons.includes(m)) { m.frz = f.frz; burst(p.x, p.y, { n: 10, color: ['#bae6fd', '#fff', '#38bdf8'], speed: 160, shape: 'star', size: 4, life: 0.5 }); J.sfx.tone(2400, 0.06, 'triangle', 0.03, 3000); } }
+      const b = liveBoss(); if (b && !f.bossHit && b.x < f.x) { f.bossHit = true; skBoss(f.dmg * 1.5, f.col); shk(0.4); }
+      for (const s of G.shards.slice()) if (s.x < f.x + 30) breakShard(s);
+      if (SET.hq && Math.random() < 0.6) burst(f.x - 10, cy + J.rand(-1, 1) * f.R * L.u * 0.8, { n: 2, color: ['#fff', f.col], speed: 60, size: 4, life: 0.4 });
+      return f.x > J.W + f.R * L.u + 60;
+    },
+    draw(ctx, f) {
+      const L = battleL(), cy = L.gy - 60 * L.u, R = f.R * L.u;
+      ctx.save(); ctx.lineCap = 'round';
+      if (f.moon) {          // 초승달 (꽉 찬 모양)
+        J.glow(f.x - R * 0.5, cy, R * 1.1, 'rgba(253,230,138,.35)');
+        const moon = () => { ctx.beginPath(); ctx.arc(f.x - R, cy, R, -1.25, 1.25); ctx.arc(f.x - R * 1.45, cy, R * 0.95, 1.1, -1.1, true); ctx.closePath(); };
+        moon(); ctx.fillStyle = f.col; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.stroke();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x - R - 6, cy, R - 10, -0.9, 0.9); ctx.stroke();
+        ctx.strokeStyle = '#4338ca'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x - R * 1.45, cy, R * 0.95 + 4, -0.9, 0.9); ctx.stroke();
+      } else {
+        for (let i = 3; i >= 1; i--) { ctx.globalAlpha = 0.25 * (4 - i) / 4; ctx.strokeStyle = f.col; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(f.x - R - i * 26, cy, R, -1.1, 1.1); ctx.stroke(); }
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#111'; ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(f.x - R, cy, R, -1.1, 1.1); ctx.stroke();
+        ctx.strokeStyle = f.col; ctx.lineWidth = 15; ctx.beginPath(); ctx.arc(f.x - R, cy, R, -1.1, 1.1); ctx.stroke();
+        ctx.strokeStyle = f.col2; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(f.x - R + 2, cy, R - 3, -0.9, 0.9); ctx.stroke();
+        if (f.frz) for (let i = -2; i <= 2; i++) { const a = i * 0.4, x = f.x - R + Math.cos(a) * R, y = cy + Math.sin(a) * R;          // 얼음 가시
+          ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(x + 18, y); ctx.lineTo(x - 2, y - 7); ctx.lineTo(x - 2, y + 7); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.moveTo(x + 13, y); ctx.lineTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.fill(); }
+      }
+      ctx.restore();
+    },
+  },
+  cross: {
+    upd(f) {
+      if (!f.done && f.t >= 0.2) { f.done = true; J.hitstop(0.08); shk(0.6);
+        for (const p of f.pts) { if (p.m) skHit(p.m, f.dmg); else if (p.boss) skBoss(f.dmg * 1.5, '#ef4444');
+          burst(p.x, p.y, { n: 16, color: ['#ef4444', '#fecaca', '#fff'], speed: 300, shape: 'star', size: 5, life: 0.6 }); }
+        J.sfx.explode(); J.sfx.tone(1600, 0.15, 'square', 0.05, 400); }
+      return f.t > 0.6;
+    },
+    draw(ctx, f) {
+      const k = Math.min(1, f.t / 0.2), fade = f.t > 0.3 ? Math.max(0, 1 - (f.t - 0.3) / 0.3) : 1, R = 46 * U();
+      ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = fade;
+      for (const p of f.pts) for (const [sx, sy, d] of [[-1, -1, 0], [1, -1, 0.5]]) {
+        const kk = J.clamp((k - d * 0.6) / 0.6, 0, 1); if (kk <= 0) continue;
+        const x0 = p.x + sx * R, y0 = p.y + sy * R, x1 = J.lerp(x0, p.x - sx * R, kk), y1 = J.lerp(y0, p.y + R, kk);
+        [['#111', 12], ['#ef4444', 8], ['#fff', 3]].forEach(([c, w]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); });
+      }
+      ctx.restore();
+    },
+  },
+  tornado: {
+    upd(f, dt) {
+      f.x += 360 * dt; f.bossT -= dt;
+      for (const m of G.mons.slice()) if (Math.abs(m.x - f.x) < 55 * U()) { const last = f.last.get(m) || -1;
+        if (f.t - last > 0.25) { f.last.set(m, f.t); skHit(m, f.dmg); J.sfx.tone(1400, 0.04, 'square', 0.03, 900); } }
+      const b = liveBoss(); if (b && Math.abs(b.x - f.x) < 80 * U() && f.bossT <= 0) { f.bossT = 0.35; skBoss(f.dmg * 1.2, '#14b8a6'); }
+      for (const s of G.shards.slice()) if (Math.abs(s.x - f.x) < 60) breakShard(s);
+      if (Math.random() < 0.5) burst(f.x + J.rand(-30, 30), battleL().gy - J.rand(0, 120) * U(), { n: 2, color: ['#ccfbf1', '#14b8a6', '#fff'], speed: 120, gravity: -80, size: 4, life: 0.4 });
+      return f.x > J.W + 80;
+    },
+    draw(ctx, f) {
+      const L = battleL(), u = L.u, H = 150 * u;
+      ctx.save();
+      for (let i = 0; i < 9; i++) { const y = L.gy + 10 * u - i * H / 9, w = (14 + i * 7) * u, sx = f.x + Math.sin(f.t * 10 + i * 0.7) * 8 * u;
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(sx, y, w + 3, 9 * u + 3, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = i % 2 ? '#14b8a6' : '#5eead4'; ctx.beginPath(); ctx.ellipse(sx, y, w, 9 * u, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, y, w * 0.7, 5 * u, 0, f.t * 12 + i, f.t * 12 + i + 2); ctx.stroke(); }
+      ctx.restore();
+    },
+  },
+  thunder: {
+    upd(f) {
+      for (const bo of f.bolts) if (!bo.hit && f.t >= bo.at) { bo.hit = true;
+        if (bo.m) { if (G.mons.includes(bo.m)) { const p = monMid(bo.m); bo.x = p.x; bo.y = p.y; skHit(bo.m, f.dmg); } else { bo.x = bo.m.x; bo.y = battleL().gy - 30; } }
+        else if (bo.boss) { const b = liveBoss(); if (b) { const bb = bossBox(b); bo.x = b.x; bo.y = bb.y + bb.h / 2; skBoss(f.dmg * 1.5, '#eab308'); } else { bo.x = J.W * 0.7; bo.y = battleL().gy - 30; } }
+        else bo.y = battleL().gy;
+        J.sfx.noise(0.15, 0.09, 6000); J.sfx.tone(120, 0.2, 'sawtooth', 0.07, 60); J.flash('gold', 0.35); shk(0.35);
+        burst(bo.x, bo.y, { n: 16, color: ['#fef9c3', '#eab308', '#fff'], speed: 300, shape: 'star', size: 5, life: 0.5 }); }
+      return f.t > f.bolts[f.bolts.length - 1].at + 0.35;
+    },
+    draw(ctx, f) {
+      ctx.save(); ctx.lineJoin = 'round';
+      for (const bo of f.bolts) { if (!bo.hit || f.t - bo.at > 0.28) continue;
+        const pts = [[bo.x + J.rand(-30, 30), -10]]; for (let i = 1; i < 8; i++) pts.push([bo.x + J.rand(-22, 22), J.lerp(-10, bo.y, i / 8)]); pts.push([bo.x, bo.y]);
+        [['#111', 12], ['#eab308', 7], ['#fff', 3]].forEach(([c, w]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); });
+        J.glow(bo.x, bo.y, 60, 'rgba(250,204,21,.5)'); }
+      ctx.restore();
+    },
+  },
+  dragon: {
+    upd(f, dt) {
+      f.x += 620 * dt; const hy = f.y0 + Math.sin(f.t * 8) * 28 * U();
+      for (const m of G.mons.slice()) if (!f.hit.has(m) && Math.abs(m.x - f.x) < 50 * U()) { f.hit.add(m); const p = monMid(m); skHit(m, f.dmg);
+        burst(p.x, p.y, { n: 14, color: ['#f97316', '#fde047', '#b91c1c'], speed: 220, gravity: -160, size: 6, life: 0.6 }); }
+      const b = liveBoss(); if (b && !f.bossHit && b.x < f.x) { f.bossHit = true; skBoss(f.dmg * 1.5, '#f97316'); }
+      for (const s of G.shards.slice()) if (s.x < f.x) breakShard(s);
+      if (Math.random() < 0.8) burst(f.x - 30 * U(), hy, { n: 3, color: ['#f97316', '#fde047', '#ef4444'], speed: 80, gravity: -200, size: 6, life: 0.5 });
+      if (Math.floor(f.t * 6) !== Math.floor((f.t - dt) * 6)) J.sfx.noise(0.12, 0.04, 900);
+      return f.x > J.W + 260;
+    },
+    draw(ctx, f) {
+      const u = U(), seg = (i) => ({ x: f.x - i * 20 * u, y: f.y0 + Math.sin((f.t - i * 0.06) * 8) * 28 * u });
+      const circ = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+      for (let i = 11; i >= 1; i--) { const p = seg(i), r = (17 - i) * u * 1.15;          // 몸통 비늘
+        circ(p.x, p.y, r + 3, '#111'); circ(p.x, p.y, r, i % 2 ? '#f97316' : '#ef4444'); circ(p.x - r * 0.3, p.y - r * 0.35, r * 0.35, '#fde047');
+        if (i % 3 === 0) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(p.x - 6 * u, p.y - r); ctx.lineTo(p.x, p.y - r - 12 * u); ctx.lineTo(p.x + 6 * u, p.y - r); ctx.fill(); } }
+      const h = seg(0), x = h.x, y = h.y;          // 머리
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(x + 8 * u, y, 26 * u, 19 * u, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.ellipse(x + 8 * u, y, 23 * u, 16 * u, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.fillRect(x + 14 * u, y - 4 * u, 22 * u, 14 * u); ctx.fillStyle = '#fb923c'; ctx.fillRect(x + 16 * u, y - 2 * u, 18 * u, 10 * u);
+      ctx.fillStyle = '#facc15'; [[-6, -14], [6, -16]].forEach(([a, c]) => { ctx.beginPath(); ctx.moveTo(x + a * u, y - 10 * u); ctx.lineTo(x + (a - 10) * u, y + (c - 12) * u); ctx.lineTo(x + (a + 4) * u, y - 12 * u); ctx.fill(); });
+      circ(x + 8 * u, y - 5 * u, 6 * u, '#fff'); circ(x + 10 * u, y - 5 * u, 3 * u, '#111');
+      const fl = 30 + Math.sin(f.t * 30) * 8;          // 입에서 불꽃
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(x + 34 * u, y + 3 * u); ctx.lineTo(x + (34 + fl) * u, y - 10 * u); ctx.lineTo(x + (40 + fl) * u, y + 4 * u); ctx.lineTo(x + (34 + fl) * u, y + 16 * u); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(x + 34 * u, y + 3 * u); ctx.lineTo(x + (30 + fl * 0.7) * u, y - 3 * u); ctx.lineTo(x + (34 + fl * 0.8) * u, y + 4 * u); ctx.lineTo(x + (30 + fl * 0.7) * u, y + 10 * u); ctx.fill();
+    },
+  },
+  meteor: {
+    upd(f, dt) {
+      const L = battleL(), gy = L.gy - 20 * L.u;
+      for (const s of f.swords) { if (f.t < s.at || s.hit) continue; s.y += 1500 * dt;
+        if (s.y >= gy) { s.hit = true; s.y = gy;
+          for (const m of G.mons.slice()) if (Math.abs(m.x - s.x) < 70 * L.u) skHit(m, f.dmg);
+          const b = liveBoss(); if (b && Math.abs(b.x - s.x) < 120 * L.u) skBoss(f.dmg, '#a855f7');
+          J.sfx.tone(180, 0.2, 'square', 0.07, 60); J.sfx.noise(0.15, 0.07, 1500); shk(0.35);
+          burst(s.x, gy, { n: 20, color: ['#a855f7', '#f3e8ff', '#fff', '#111'], speed: 320, gravity: 600, shape: 'star', size: 5, life: 0.6 }); } }
+      return f.swords.every((s) => s.hit) && f.t > f.swords[f.swords.length - 1].at + 0.5;
+    },
+    draw(ctx, f) {
+      const u = U();
+      for (const s of f.swords) { if (f.t < s.at) continue;
+        if (!s.hit) { ctx.strokeStyle = 'rgba(168,85,247,.45)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(s.x - 30, s.y - 120); ctx.lineTo(s.x, s.y); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s.x - 24, s.y - 100); ctx.lineTo(s.x, s.y); ctx.stroke();
+          J.glow(s.x, s.y, 30, 'rgba(168,85,247,.5)'); }
+        const a = s.hit ? Math.max(0, 1 - (f.t - s.at - 0.1) * 1.5) : 1; if (a <= 0) continue;
+        spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), s.x, s.y - 18 * u, 2.4 * u, { ay: 0.5, rot: Math.PI - 0.25, alpha: a }); }
+    },
+  },
+  storm: {
+    upd(f, dt) {
+      f.tick -= dt;
+      if (f.tick <= 0) { f.tick = 0.12; const L = battleL(), from = { x: L.px + 20, y: L.gy - 60 * L.u };
+        const tg = G.mons.length ? G.mons.reduce((a, b) => (a.x < b.x ? a : b)) : null, b = liveBoss();
+        if (tg) { const p = monMid(tg); G.slashes.push({ x: p.x, y: p.y, a: J.rand(-0.8, 0.8), t: 0, big: false, fire: false, from }); G.auras.push({ x0: from.x, y0: from.y, x1: p.x, y1: p.y, t: 0, col: '#94a3b8' }); skHit(tg, f.dmg); J.sfx.tone(J.rand(1500, 2200), 0.04, 'square', 0.03, 900); }
+        else if (b) { const bb = bossBox(b); G.auras.push({ x0: from.x, y0: from.y, x1: b.x, y1: bb.y + bb.h / 2, t: 0, col: '#94a3b8' }); skBoss(f.dmg, '#64748b'); J.sfx.tone(1800, 0.04, 'square', 0.03, 900); }
+        for (const s of G.shards.slice(0, 1)) breakShard(s);
+      }
+      return f.t > f.dur;
+    },
+    draw(ctx, f) {
+      const L = battleL(), u = L.u, n = 6;
+      for (let i = 0; i < n; i++) { const a = f.t * 7 + i * Math.PI * 2 / n, x = L.px + 10 * u + Math.cos(a) * 56 * u, y = L.gy - 50 * u + Math.sin(a) * 40 * u;
+        spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), x, y, 1.3 * u, { ay: 0.5, rot: a + Math.PI / 2 }); }
+      tx(`칼날 ${Math.max(0, f.dur - f.t).toFixed(1)}초`, L.px + 10 * u, L.gy - 120 * u, 14, '#334155', 'center', { stroke: '#fff', sw: 4 });
+    },
+  },
+  quake: {
+    upd(f, dt) {
+      const L = battleL(), u = L.u;
+      if (f.x < J.W + 40) { f.x += 900 * dt;
+        while (f.pts[f.pts.length - 1].x < f.x) { const p = f.pts[f.pts.length - 1]; f.pts.push({ x: p.x + 26, y: L.gy + 12 * u + J.rand(-9, 9) });
+          if (f.pts.length % 3 === 0) burst(p.x, L.gy + 10 * u, { n: 5, color: ['#a16207', '#57534e', '#111'], speed: 260, gravity: 900, size: 6, life: 0.6 }); }
+        for (const m of G.mons.slice()) if (!f.hit.has(m) && m.x < f.x) { f.hit.add(m); if (skHit(m, f.dmg) && G.mons.includes(m)) m.stun = 0.9; }
+        const b = liveBoss(); if (b && !f.bossHit && b.x < f.x) { f.bossHit = true; skBoss(f.dmg * 1.5, '#a16207'); shk(0.6); }
+        for (const s of G.shards.slice()) if (s.x < f.x) breakShard(s);
+        if (SET.shake) J.shake(0.12);
+      } else f.end = (f.end || 0) + dt;
+      return f.end > 0.6;
+    },
+    draw(ctx, f) {
+      const a = f.end ? Math.max(0, 1 - f.end / 0.6) : 1; ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'round';
+      [['#111', 10], ['#a16207', 5], ['#fde68a', 1.5]].forEach(([c, w]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); f.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); });
+      ctx.fillStyle = '#111'; for (let i = 2; i < f.pts.length; i += 4) { const p = f.pts[i]; ctx.fillRect(p.x - 2, p.y, 4, 12); }
+      ctx.restore();
+    },
+  },
+  hole: {
+    upd(f, dt) {
+      const R = 260 * U(); f.tick -= dt;
+      for (const m of G.mons) if (Math.abs(m.x - f.cx) < R) { m.x += (f.cx - m.x) * Math.min(1, dt * 2.5); m.y += (f.cy + 40 * U() - m.y) * Math.min(1, dt * 1.2); }
+      if (f.tick <= 0 && f.t < 1.6) { f.tick = 0.3; for (const m of G.mons.slice()) if (Math.abs(m.x - f.cx) < R) skHit(m, f.dmg * 0.25); J.sfx.tone(200, 0.1, 'sine', 0.04, 90); }
+      if (!f.boom && f.t >= 1.6) { f.boom = true;
+        for (const m of G.mons.slice()) if (Math.abs(m.x - f.cx) < R) skHit(m, f.dmg * 2.2);
+        skBoss(f.dmg * 2.5, '#7c3aed'); G.shards.length = 0;
+        J.sfx.explode(); J.sfx.explode(); J.sfx.tone(60, 0.8, 'sawtooth', 0.1, 30); J.flash('gold', 1); shk(1); J.hitstop(0.15);
+        for (let i = 0; i < 3; i++) burst(f.cx, f.cy, { n: 30, color: ['#7c3aed', '#c4b5fd', '#1e1b4b', '#fff'], speed: 300 + i * 150, shape: 'star', size: 7, life: 0.9 }); }
+      return f.t > 1.9;
+    },
+    draw(ctx, f) {
+      const u = U(), grow = Math.min(1, f.t / 0.3) * (f.boom ? Math.max(0, 1 - (f.t - 1.6) / 0.3) : 1), R = 46 * u * grow;
+      if (R <= 0) return;
+      J.glow(f.cx, f.cy, R * 3, 'rgba(124,58,237,.4)');
+      ctx.save(); ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { const r = R * (1.3 + i * 0.35), a0 = -f.t * (5 - i) + i;
+        ctx.strokeStyle = i % 2 ? '#c4b5fd' : '#7c3aed'; ctx.lineWidth = 5 - i; ctx.beginPath(); ctx.arc(f.cx, f.cy, r, a0, a0 + 2.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(f.cx, f.cy, r, a0 + Math.PI, a0 + Math.PI + 2.2); ctx.stroke(); }
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(f.cx, f.cy, R + 4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.arc(f.cx, f.cy, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.cx, f.cy, Math.max(0.5, R - 4), 0, 7); ctx.stroke();
+      ctx.restore();
+    },
+  },
+  holy: {
+    upd(f) {
+      if (!f.done && f.t >= 0.45) { f.done = true;
+        for (const m of G.mons.slice()) skHit(m, f.dmg); skBoss(f.dmg * 1.5, '#facc15'); G.shards.length = 0;
+        const heal = Math.round(G.maxHp * 0.3), L = battleL(); G.hp = Math.min(G.maxHp, G.hp + heal);
+        J.pop(L.px + 20, L.gy - 110 * L.u, 'HP +' + heal, { color: '#16a34a', size: 24 });
+        J.flash('gold', 1); shk(0.8); J.hitstop(0.12); J.sfx.chord([1047, 1319, 1568, 2093], 0.05, 0.6, 'square', 0.05); J.sfx.noise(0.4, 0.06, 3000);
+        burst(L.px, L.gy - 40 * L.u, { n: 24, color: ['#4ade80', '#fff', '#facc15'], speed: 180, gravity: -120, shape: 'star', size: 6 });
+        for (const x of f.xs) burst(x, L.gy - 40 * L.u, { n: 14, color: ['#facc15', '#fff', '#fef08a'], speed: 260, shape: 'star', size: 6, life: 0.7 }); }
+      return f.t > 1.1;
+    },
+    draw(ctx, f) {
+      const L = battleL(), a = f.t < 0.45 ? f.t / 0.45 : Math.max(0, 1 - (f.t - 0.45) / 0.65);
+      ctx.save();
+      ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, J.W, J.H);
+      for (const x of f.xs) { const w = 46 * L.u * (0.6 + a * 0.6); const g = ctx.createLinearGradient(0, 0, 0, L.gy);
+        g.addColorStop(0, 'rgba(250,204,21,0)'); g.addColorStop(0.6, 'rgba(250,204,21,.7)'); g.addColorStop(1, 'rgba(255,255,255,.95)');
+        ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(x - w / 2, 0, w, L.gy + 10);
+        ctx.fillStyle = '#fff'; ctx.fillRect(x - w * 0.12, 0, w * 0.24, L.gy + 10); }
+      ctx.restore();
+      if (f.t < 0.5) { const y = J.lerp(-60, J.H * 0.22, Math.min(1, f.t / 0.4)); spr(swordKey(G.lv), swordMap(G.lv), swordPal(G.lv), J.W * 0.6, y, 5 * L.u, { ay: 0.5, rot: Math.PI }); J.glow(J.W * 0.6, y, 80, 'rgba(250,204,21,.6)'); }
+    },
+  },
+};
+function updSkills(dt) {
+  if (G.cut) { G.cut.t += dt; if (G.cut.t > 0.8) G.cut = null; }
+  for (let i = G.auras.length - 1; i >= 0; i--) { G.auras[i].t += dt; if (G.auras[i].t > 0.3) G.auras.splice(i, 1); }
+  for (let i = G.skx.length - 1; i >= 0; i--) {
+    const f = G.skx[i];
+    if (f.delay > 0) { f.delay -= dt; if (f.delay <= 0 && f.note) { J.sfx.tone(f.note, 0.18, 'square', 0.05, f.note * 1.5); burst(battleL().px + 30, battleL().gy - 50 * U(), { n: 8, color: [f.col, '#fff'], speed: 200, shape: 'star', size: 4, life: 0.4 }); } continue; }
+    f.t += dt;
+    if (SKFX[f.type].upd(f, dt)) G.skx.splice(G.skx.indexOf(f), 1);
+  }
+}
+function drawSkills(ctx) { for (const f of G.skx) if (!(f.delay > 0)) SKFX[f.type].draw(ctx, f); }
+// 필살기 컷신 (화면을 가로지르는 띠)
+function drawCut(ctx) {
+  const c = G.cut; if (!c) return; const S = SK[c.id], k = c.t / 0.8, W = J.W, y = J.H * 0.3;
+  const x = k < 0.2 ? J.lerp(-W, 0, J.ease.outBack(k / 0.2)) : k > 0.8 ? J.lerp(0, W, (k - 0.8) / 0.2) : 0;
+  ctx.save(); ctx.globalAlpha = 0.92;
+  ctx.fillStyle = '#111'; ctx.fillRect(x, y - 44, W, 88); ctx.fillStyle = S.a; ctx.fillRect(x, y - 44, W, 6); ctx.fillRect(x, y + 38, W, 6);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; for (let i = 0; i < 8; i++) ctx.fillRect(x + ((i * 137 + c.t * 1800) % (W + 120)) - 120, y - 34 + i * 9, 90, 2);
+  ctx.restore();
+  J.glow(x + W * 0.18, y, 50, S.a + '88'); skIcon(c.id, x + W * 0.18, y, 6);
+  tx(S.name + '!!', x + W * 0.6, y - 8, Math.min(34, W * 0.075), '#fff', 'center', { stroke: S.f, sw: 6 });
+  tx(`${RARE[S.rare].n} 필살기 · Lv.${G.sk[c.id] || 1}`, x + W * 0.6, y + 24, 13, S.e);
+}
+// 검기 모션: 벨 때마다 초승달 검기가 날아가요 + 휘두른 자리에 빛 궤적
+function crescent(ctx, x, y, ang, R, col, alpha) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha;
+  ctx.beginPath(); ctx.arc(0, 0, R, -1.2, 1.2); ctx.arc(-R * 0.4, 0, R * 0.92, 1.05, -1.05, true); ctx.closePath();
+  ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#111'; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-2, 0, R - 4, -0.7, 0.7); ctx.stroke();
+  ctx.restore();
+}
+function drawAuras(ctx) {
+  const L = battleL(), u = L.u, t = TIERS[tierOf(G.lv)], col = G.fireT > 0 ? '#f97316' : t.B;
+  if (G.swing > 0) { const k = 1 - G.swing / 0.16, cx = L.px + 6 * u, cy = L.gy - 46 * u, R = 58 * u, a2 = J.lerp(-2.0, 1.0, Math.min(1, k * 1.4));
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 0.85 * (1 - k * 0.6);
+    [['#111', 12 * u], [col, 8 * u], ['#fff', 2.5]].forEach(([c, w], i) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx, cy, R - (i === 2 ? 2 : 0), -2.0, a2); ctx.stroke(); });
+    ctx.restore(); }
+  for (const a of G.auras) {
+    const c = a.col || col, ang = Math.atan2(a.y1 - a.y0, a.x1 - a.x0), R = (a.big ? 30 : 22) * u;
+    if (a.t < 0.1) { const k = a.t / 0.1;
+      for (let j = 3; j >= 0; j--) { const kk = Math.max(0, k - j * 0.15); crescent(ctx, J.lerp(a.x0, a.x1, kk), J.lerp(a.y0, a.y1, kk), ang, R * (1 - j * 0.12), c, j ? 0.22 * (4 - j) / 4 : 1); } }
+    else { const q = (a.t - 0.1) / 0.2; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - q); ctx.strokeStyle = c; ctx.lineWidth = 5 * (1 - q) + 1;
+      ctx.beginPath(); ctx.arc(a.x1, a.y1, R + q * 34 * u, 0, 7); ctx.stroke(); ctx.restore(); }
+  }
+}
+
+/* 대장간: 필살기 창 (뽑기 · 강화 · 장착) */
+function openSkills() { if (G.anim || G.settings) return; G.skp = true; J.sfx.tone(660, 0.08, 'square', 0.04, 990); J.sfx.tone(990, 0.08, 'triangle', 0.03, 0, 0.07); }
+function closeSkills() { if (G.skAnim) return; G.skp = false; J.sfx.click(); }
+function skGacha() {
+  if (G.skAnim) return;
+  if (G.minerals < SK_GACHA) { noGem(J.W / 2, J.H * 0.5); return; }
+  G.minerals -= SK_GACHA; G.didSk = true;
+  const r = Math.random() * 100, rare = r < 10 ? 3 : r < 42 ? 2 : 1, pool = SKILLS.filter((s) => s.rare === rare);
+  G.skAnim = { type: 'gacha', t: 0, res: J.pick(pool).id, rare, tick: 0 };
+  J.sfx.tone(200, 1.2, 'sawtooth', 0.05, 900);
+}
+function skUpgrade() {
+  const id = G.skSel, lv = G.sk[id]; if (G.skAnim || !lv) return;
+  const P = skPanelL();
+  if (lv >= SK_MAX) { J.pop(J.W / 2, P.dy, '벌써 최고 Lv.5예요!', { size: 18, color: '#f59e0b' }); J.sfx.chord([1047, 1319], 0.05, 0.2, 'triangle', 0.04); return; }
+  if (G.minerals < skUpCost(lv)) { noGem(J.W / 2, P.dy); return; }
+  G.minerals -= skUpCost(lv); G.skAnim = { type: 'up', t: 0, id, hits: 0 }; J.sfx.click();
+}
+function skEquip() {
+  const id = G.skSel; if (G.skAnim || !G.sk[id] || G.skEq === id) return; const P = skPanelL();
+  G.skEq = id; J.sfx.chord([784, 1047, 1319], 0.04, 0.25, 'square', 0.04); J.sparkle(P.ix, P.dy + 34, SK[id].a);
+  burst(P.ix, P.dy + 34, { n: 16, color: [SK[id].a, SK[id].e, '#fff'], speed: 200, shape: 'star', size: 5, life: 0.5 });
+  J.pop(J.W / 2, P.dy, `${SK[id].name} 장착! (Q로 써요)`, { size: 18, color: SK[id].f, life: 1.2 });
+}
+function skResolve() {
+  const a = G.skAnim; G.skAnim = null; const P = skPanelL(), x = J.W / 2, y = P.ry;
+  if (a.type === 'up') {
+    const S = SK[a.id], lv = G.sk[a.id];
+    if (Math.random() < skUpChance(lv)) { G.sk[a.id] = lv + 1;
+      J.sfx.chord([523, 659, 784, 1047], 0.07, 0.45, 'square', 0.06); J.flash('gold', 0.7); J.punch(1.05); shk(0.3);
+      burst(P.ix, P.dy + 34, { n: 28, color: [S.a, S.e, '#facc15', '#fff'], speed: 280, shape: 'star', size: 6, life: 0.8 });
+      J.pop(x, P.dy, `따란! ${S.name} Lv.${lv + 1}!`, { size: 24, color: '#f59e0b', life: 1.3 });
+    } else { J.sfx.tone(260, 0.3, 'square', 0.06, 120); shk(0.3); burst(P.ix, P.dy + 34, { n: 12, color: ['#9ca3af', '#111'], speed: 180, gravity: 400 });
+      J.pop(x, P.dy, '실패! 레벨은 그대로예요', { size: 20, color: '#ef4444', life: 1.2 }); }
+    return;
+  }
+  const S = SK[a.res], had = G.sk[a.res] || 0; G.skSel = a.res;
+  if (!had) { G.sk[a.res] = 1; banner(`새 필살기! ${S.name}`, `${RARE[S.rare].n} · ${S.desc}`, RARE[S.rare].col);
+    J.pop(x, y - 70, '새 필살기!', { size: 26, color: RARE[S.rare].col, life: 1.3 }); }
+  else if (had < SK_MAX) { G.sk[a.res] = had + 1; J.pop(x, y - 70, `겹쳤어요! ${S.name} Lv.${had + 1}`, { size: 20, color: '#2563eb', life: 1.3 }); }
+  else { addFly('gem', x, y, 6); J.pop(x, y - 70, '최고 레벨이라 광물 6개로 바꿨어요', { size: 16, color: '#0891b2', life: 1.4 }); }
+  J.flash('gold', a.rare >= 3 ? 1 : 0.6); shk(a.rare >= 3 ? 0.6 : 0.25);
+  burst(x, y, { n: 20 + a.rare * 12, color: [S.a, S.e, RARE[S.rare].col, '#fff'], speed: 260 + a.rare * 60, shape: 'star', size: 6, life: 0.9 });
+  if (a.rare >= 3) { J.confetti(); J.sfx.chord([523, 659, 784, 1047, 1319], 0.08, 0.9, 'square', 0.06); J.sfx.chord([1047, 1568, 2093], 0.08, 1, 'triangle', 0.04, 0.4); }
+  else if (a.rare === 2) J.sfx.chord([523, 659, 784, 1047], 0.07, 0.5, 'square', 0.06);
+  else J.sfx.chord([523, 659, 784], 0.06, 0.35, 'square', 0.05);
+}
+function updSkillPanel(dt) {
+  const a = G.skAnim;
+  if (a) { a.t += dt;
+    if (a.type === 'gacha') { a.tick -= dt; if (a.tick <= 0) { a.tick = 0.05 + a.t * 0.09; J.sfx.tone(700 + Math.random() * 600, 0.03, 'square', 0.025); }
+      if (Math.random() < 0.4) burst(J.W / 2, skPanelL().ry, { n: 2, color: [RARE[Math.min(3, 1 + Math.floor(a.t * 3) % 3)].col, '#fff'], speed: 160, size: 4, life: 0.4 });
+      if (a.t >= 1.3) skResolve(); }
+    else { const P = skPanelL(); while (a.hits < 2 && a.t >= 0.22 * (a.hits + 1)) { a.hits++; clang(P.ix, P.dy + 34); } if (a.t >= 0.55) skResolve(); }
+    return;
+  }
+  if (J.pressed('Escape') || J.pressed('k') || J.pressed('K')) closeSkills();
+  else if (J.pressed('f') || J.pressed('F')) skGacha();
+  else if (J.pressed(' ') || J.pressed('u') || J.pressed('U')) skUpgrade();
+  else if (J.pressed('Enter')) skEquip();
+  else if (J.pressed('ArrowRight') || J.pressed('ArrowLeft')) { const i = SKILLS.findIndex((s) => s.id === G.skSel), n = SKILLS.length; G.skSel = SKILLS[(i + (J.pressed('ArrowRight') ? 1 : n - 1)) % n].id; J.sfx.click(); }
+}
+const skPanelL = () => { const W = J.W, H = J.H, pw = Math.min(420, W - 16), px = (W - pw) / 2, py = 108, ph = H - py - 8;
+  const cols = 4, gap = 6, cw = (pw - 20 - gap * (cols - 1)) / cols, ch = J.clamp((ph - 62 - 96 - 64 - 56) / 4 - gap, 46, 74);
+  const gy = py + 58, dy = gy + 4 * (ch + gap) + 6;
+  return { pw, px, py, ph, cols, gap, cw, ch, gy, dy, ix: px + 46, by: dy + 98, cy: dy + 98 + 62, ry: gy + 2 * (ch + gap) }; };
+function drawSkillPanel(ctx) {
+  const P = skPanelL(), W = J.W, a = G.skAnim;
+  ctx.fillStyle = 'rgba(17,17,17,.5)'; ctx.fillRect(0, 0, W, J.H);
+  pxBox(P.px, P.py, P.pw, P.ph, '#fff', 6);
+  tx('📜 필살기', W / 2, P.py + 22, 22, '#111');
+  tx(`장착한 필살기를 Q(필살 버튼)로 써요 · 뽑기 ${SK_GACHA}광물`, W / 2, P.py + 44, 12, '#475569');
+  SKILLS.forEach((S, i) => {
+    const c = i % P.cols, r = Math.floor(i / P.cols), x = P.px + 10 + c * (P.cw + P.gap), y = P.gy + r * (P.ch + P.gap), lv = G.sk[S.id] || 0, sel = G.skSel === S.id;
+    if (sel) J.glow(x + P.cw / 2, y + P.ch / 2, P.cw * 0.6, S.a + '66');
+    btn(x, y, P.cw, P.ch, '', sel ? '#fef9c3' : lv ? '#fff' : '#f1f5f9', () => { if (!G.skAnim) { G.skSel = S.id; J.sfx.tone(900 + i * 40, 0.04, 'square', 0.03); } }, {});
+    J.ctx.fillStyle = RARE[S.rare].col; J.ctx.fillRect(x + 3, y + 3, P.cw - 6, 4);
+    skIcon(S.id, x + P.cw / 2, y + P.ch * 0.42, Math.min(3.4, P.ch / 18), { lock: !lv });
+    tx(lv ? S.name : '🔒 ' + S.name, x + P.cw / 2, y + P.ch - 10, P.cw < 90 ? 10 : 11, lv ? '#111' : '#94a3b8');
+    if (lv) tx('Lv' + lv, x + P.cw - 5, y + 14, 10, '#b45309', 'right');
+    if (G.skEq === S.id) { pxBox(x + 3, y + 9, 20, 16, '#22c55e', 1); tx('✔', x + 13, y + 17, 11, '#fff'); }
+  });
+  // 고른 필살기 설명
+  const S = SK[G.skSel], lv = G.sk[S.id] || 0;
+  pxBox(P.px + 10, P.dy, P.pw - 20, 88, '#f8fafc', 3);
+  J.glow(P.ix, P.dy + 44, 40, S.a + '55'); skIcon(S.id, P.ix, P.dy + 44, 6, { lock: !lv });
+  tx(S.name, P.px + 84, P.dy + 18, 18, lv ? '#111' : '#64748b', 'left');
+  tx(RARE[S.rare].n, P.px + 92 + S.name.length * 18, P.dy + 18, 12, RARE[S.rare].col, 'left');
+  tx(S.desc, P.px + 84, P.dy + 42, 13, '#334155', 'left');
+  tx(lv ? `${'★'.repeat(lv)}${'☆'.repeat(SK_MAX - lv)}  위력 ×${skMul(S.id).toFixed(1)}` : '뽑기에서 나오면 쓸 수 있어요', P.px + 84, P.dy + 66, 13, lv ? '#b45309' : '#94a3b8', 'left');
+  // 버튼
+  const bw = (P.pw - 20 - 12) / 3, bh = 54, busy = !!a, up = lv && lv < SK_MAX ? skUpCost(lv) : 0;
+  btn(P.px + 10, P.by, bw, bh, '🎲 뽑기', '#ddd6fe', skGacha, { sub: `광물 ${SK_GACHA}개`, off: busy || G.minerals < SK_GACHA, size: 17 });
+  btn(P.px + 16 + bw, P.by, bw, bh, '⬆ 강화', '#fde68a', skUpgrade, { sub: !lv ? '없는 필살기' : lv >= SK_MAX ? '최고 Lv.5' : `광물 ${up}개 · ${Math.round(skUpChance(lv) * 100)}%`, off: busy || !lv || lv >= SK_MAX || G.minerals < up, size: 17 });
+  btn(P.px + 22 + bw * 2, P.by, bw, bh, G.skEq === S.id ? '✔ 장착 중' : '장착', '#bbf7d0', skEquip, { sub: lv ? 'Q로 써요' : '', off: busy || !lv || G.skEq === S.id, size: 17 });
+  btn(W / 2 - 70, P.cy, 140, 44, '닫기', '#111', closeSkills, { col: '#fff', off: busy });
+  tx('←→ 고르기 · F 뽑기 · U 강화 · 엔터 장착', W / 2, Math.min(J.H - 14, P.cy + 58), 11, '#64748b');
+  // 뽑기 연출 (빙글빙글 돌다가 멈춰요)
+  if (a && a.type === 'gacha') {
+    const x = W / 2, y = P.ry, k = Math.min(1, a.t / 1.3), stop = a.t > 1.05;
+    const id = stop ? a.res : SKILLS[1 + Math.floor(a.t * (26 - a.t * 14)) % 12].id, s = 7 + (stop ? Math.sin((a.t - 1.05) * 20) * 0.6 : 0);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(P.px, P.py, P.pw, P.ph);
+    const col = stop ? RARE[a.rare].col : '#111';
+    for (let i = 0; i < 8; i++) { const an = a.t * 4 + i * Math.PI / 4; ctx.save(); ctx.translate(x, y); ctx.rotate(an); ctx.fillStyle = (stop ? col : '#94a3b8') + '55'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(160, -18); ctx.lineTo(160, 18); ctx.fill(); ctx.restore(); }
+    pxBox(x - 60, y - 60, 120, 120, '#fff', 6, col); J.glow(x, y, 70 * k, (stop ? SK[id].a : '#94a3b8') + '66');
+    skIcon(id, x, y, s, { lock: !stop });
+    tx(stop ? RARE[a.rare].n + '!' : '두근두근…', x, y + 84, 20, col, 'center', { stroke: '#fff', sw: 5 });
+  }
+}
+
 /* ---------------- 시작 ---------------- */
 J.start({
   id: 'sword-up-01', title: TITLE, author: '01번 강주호',
   desc: '결정화된 몬스터가 끝없이 몰려와요!<br>검을 강화해서 얼마나 오래 버티는지 도전해요.',
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
-  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살 베기(Q)!', '👑 5분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v9 업데이트: 검 말고 갑옷·반지도 강화해요! (갑옷은 덜 아프고, 반지는 치명타·광물이 늘어요)',
+  howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강!)', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 필살기는 대장간에서 뽑아요', '👑 5분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
+  update_note: 'v10 업데이트: 새 필살기 12개! 대장간 「📜 필살기」에서 뽑고 강화해요. 벨 때마다 검기가 날아가요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
@@ -1434,6 +1942,7 @@ J.start({
     for (let i = UI.length - 1; i >= 0; i--) {
       const b = UI[i]; if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { if (!b.off) b.fn(); else if (G.scene === 'forge') { if (b.fn === doEnhance || b.fn === doGacha) b.fn(); } return; }
     }
+    if (G.scene === 'forge' && (G.skp || G.settings)) return;
     if (G.scene === 'forge' && !G.settings && !G.anim) {          // 모루·용광로를 직접 눌러도 돼요
       const L = forgeL();
       if (Math.abs(x - L.ax) < 70 * L.u && Math.abs(y - (L.fy - 50 * L.u)) < 60 * L.u) doEnhance();
@@ -1459,6 +1968,7 @@ J.start({
     else if (G.scene === 'cards') drawCards(ctx);
     for (const f of G.flies) { if (f.t < 0) continue; if (f.kind === 'gem') icon('gem', f.x, f.y, 2.6); else icon(f.kind, f.x, f.y, 3.4); }
     drawHud(ctx);
+    if (G.skp && G.scene === 'forge') { UI = []; drawSkillPanel(ctx); }          // v10: 필살기 창
     drawBanners();
     if (G.settings) drawSettings(ctx);
   },
