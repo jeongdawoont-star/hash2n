@@ -35,6 +35,7 @@ const clean = (v, n = MAX_TEXT) => String(v ?? '').replace(/[\u0000-\u0008\u000b
 const isTeacher = (k) => !!process.env.AFTERSCHOOL_KEY && k === process.env.AFTERSCHOOL_KEY;
 const boardRef = (cohort) => db.collection(BOARD).doc(cohort);
 const skey = (num) => 's' + String(num).padStart(2, '0');
+const ONE_COHORT = '1차';                // 차수 상관없이 모든 제출을 1차 현황판 하나로 모은다
 const isSample = (v) => /샘플|예시/.test((v && v.name) || '');
 
 // 번호는 학생이 쓴 값과 상관없이 선착순으로 준다. 같은 반에 같은 이름이 있으면 그 번호, 없으면 샘플을 뺀 다음 번호.
@@ -89,7 +90,7 @@ export default async function handler(req, res) {
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
 
     if (b.action === 'submit') {
-      const cohort = clean(b.cohort, 4), numInput = clean(b.num, 3).replace(/\D/g, ''), name = clean(b.name, 12).replace(/[\\/:*?"<>|\s]/g, '');
+      const cohort = ONE_COHORT, cohortInput = clean(b.cohort, 4), numInput = clean(b.num, 3).replace(/\D/g, ''), name = clean(b.name, 12).replace(/[\\/:*?"<>|\s]/g, '');
       const kind = b.kind === 'card' ? 'card' : 'plan';
       if (!/^\d차$/.test(cohort) || !name) return res.status(400).json({ ok: false, error: '반·이름을 확인해 주세요' });
       const token = String(b.token || '');
@@ -102,7 +103,7 @@ export default async function handler(req, res) {
       if (old.exists) return res.json({ ok: true, id: token, num: old.data().num, again: true });
       const num = await assignNum(cohort, name);
       try {
-        await ref.create({ cohort, num, numInput, name, kind, answers, nphotos, ready: nphotos === 0,
+        await ref.create({ cohort, cohortInput, num, numInput, name, kind, answers, nphotos, ready: nphotos === 0,
           photos: [], done: false, created: FieldValue.serverTimestamp() });
       } catch (e) {
         if (e.code === 6 || /already exists/i.test(e.message)) return res.json({ ok: true, id: token, num, again: true });
