@@ -51,6 +51,7 @@
    - v23: 「예수님 강림」 뒤 8초 동안 천국 맵(금빛 하늘·빛의 문·빛 계단·구름 바닥·작은 천사) — 적 0.6배 속도 · 1초마다 HP 2% 회복
    - v22: 부채 화살이 기본 — 처음부터 Q 필살기로 장착 · 활 기본 공격도 양옆 하늘색 화살 2발이 퍼짐(관통·40% 피해)
    - v24: 필살기 등급을 일반·영웅·전설 3가지로(영웅 보라 테두리·전설 반짝 금 테두리) · 처음에는 부채 화살 하나만 풀려 있어요(나머지는 뽑기)
+   - v25: 화살 필살기는 궁수만, 검 필살기는 검사만(검 칸·활 칸 따로 장착, 칸마다 검/활 표시) · 검기가 부딪힌 적에게 진짜 피해(공격력×0.9, 치명타 ×1.5)
    - 난이도: 쉬움, 시간이 갈수록 점점 어렵게 → DIFF 0.7 + 생성 간격이 점점 짧아짐
    - 꼭 넣을 소리: 강화 성공하면 "따란!"
    ================================================== */
@@ -409,8 +410,8 @@ function newGame() {
     gear: 'sword', armorLv: 0, ringLv: 0, didGear: false,          // v9
     cls: SAVE.cls === 'archer' ? 'archer' : 'sword', arrows: [], didCls: !!SAVE.cls,          // v13: 검사 / 궁수
     tk: { item: 0, gem: 0, skill: 0, lv: 0, gold: 0 }, shop: false, shSel: 'item', shAnim: null, didShop: false, curseT: 0,          // v14: 상점·뽑기권
-    sk: { fan: 1 },          // v24: 처음에는 부채 화살 하나만 풀려 있어요
- skEq: 'fan', skSel: 'fan', skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
+    sk: { fan: 1, wave: 1 },          // v24: 처음에는 부채 화살만 · v25: 검사 기본 필살 베기도
+ skEqS: 'wave', skEqB: 'fan', skSel: 'fan',          // v25: 검 필살기 칸 · 활 필살기 칸 따로 skp: false, skAnim: null, skx: [], auras: [], cut: null, didSk: false,          // v10: 필살기 · v19: 부채 화살도 처음부터
     hp: START_HP, maxHp: START_HP, atk: 0, chance: 0, splash: 0, crit: 0.12, inv: 0,
     mons: [], shards: [], flies: [], slashes: [], banners: [], embers: [], spawnQ: [], spawnT: 0, spawnGap: 1.6, boss: null,
     kills: 0, maxCombo: 0, battleT: 0, maxLvRun: SAVE.clears > 0 ? 1 : 0, swing: 0, fireT: 0, cards: null, settings: false,
@@ -1515,7 +1516,7 @@ function drawBattle(ctx) {
     if (full) J.glow(x + bw / 2, y + bh / 2, 46 + Math.sin(J.t * 8) * 6, 'rgba(250,204,21,.55)');
     btn(x, y, bw, bh, '', full ? '#fef08a' : '#f3f4f6', doSpecial, { off: !full });
     ctx.fillStyle = full ? '#facc15' : '#bfdbfe'; const fh = (bh - 10) * G.power / 100; ctx.fillRect(x + 5, y + bh - 5 - fh, 6, fh);
-    skIcon(G.skEq, x + bw / 2 + 4, y + bh / 2 - 6, 3.4, { alpha: full ? 1 : 0.45 });          // v10: 장착한 필살기 그림
+    skIcon(curEq(), x + bw / 2 + 4, y + bh / 2 - 6, 3.4, { alpha: full ? 1 : 0.45 });          // v10: 장착한 필살기 그림
     if (G.spCd > 0) {          // v17: 쿨타임 — 시계처럼 어두운 부채꼴이 줄어들어요
       const cx = x + bw / 2 + 4, cy = y + bh / 2 - 6, R = 20, k = G.spCd / SP_COOL;
       ctx.save(); ctx.fillStyle = 'rgba(15,23,42,.55)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.closePath(); ctx.fill();
@@ -1757,7 +1758,8 @@ function addPower(n) {
 function doSpecial() {
   if (G.scene !== 'battle' || G.over || G.power < 100 || G.wave || G.skx.length) return;
   const L = battleL(); G.power = 0; G.spCd = SP_COOL; G.swing = 0.16;          // v17: 쓰고 나면 쿨타임 시작
-  if (G.skEq && G.skEq !== 'wave') { castSkill(G.skEq); return; }          // v10: 장착한 새 필살기
+  const eq = curEq();          // v25: 검사는 검 필살기, 궁수는 활 필살기만
+  if (eq && eq !== 'wave') { castSkill(eq); return; }          // v10: 장착한 새 필살기
   G.cut = { id: 'wave', t: 0 };
   G.wave = { x: L.px + 30, t: 0, hit: new Set(), bossHit: false };
   J.sfx.chord([523, 784, 1047, 1568], 0.04, 0.5, 'sawtooth', 0.06); J.sfx.noise(0.5, 0.08, 1800);
@@ -1847,6 +1849,13 @@ const SKILLS = [
   { id: 'phoenix', name: '불사조 화살', desc: '불사조가 날며 맞는 곳마다 펑 터져요', rare: 3, a: '#f97316', e: '#fde047', f: '#b91c1c' },          // v20
 ];
 const SK = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+// v25: 화살 필살기는 활(궁수)에만, 검 필살기는 검(검사)에만
+const BOW_SK = new Set(['arrow', 'fan', 'snipe', 'chain', 'icearw', 'homing', 'phoenix']);
+const skBow = (id) => BOW_SK.has(id);
+const curEq = () => {
+  if (isArcher()) { if (!skBow(G.skEqB)) G.skEqB = 'fan'; return G.skEqB; }
+  if (!G.skEqS || skBow(G.skEqS)) G.skEqS = 'wave'; return G.skEqS;
+};
 // v24: 필살기 등급은 일반 · 영웅 · 전설 3가지 (0번은 옛 저장용으로 일반과 같아요)
 const RARE = [{ n: '일반', col: '#16a34a' }, { n: '일반', col: '#16a34a' }, { n: '영웅', col: '#7c3aed' }, { n: '전설', col: '#f59e0b' }];
 const SK_MAX = 5, SK_GACHA = 12;
@@ -1859,6 +1868,25 @@ const LOCK_PAL = Object.fromEntries(Object.keys(PAL).concat(['a', 'e', 'f']).map
 function skIcon(id, x, y, s, o = {}) {
   const S = SK[id], lock = o.lock;
   spr('sk_' + id + (lock ? 'L' : ''), SKI[id], lock ? LOCK_PAL : palWith({ a: S.a, e: S.e, f: S.f }), x, y, s, { ay: 0.5, alpha: o.alpha, rot: o.rot });
+}
+// v25: 필살기 칸 오른쪽 아래 작은 검 / 활 표시 (벡터 그림)
+function drawSkTag(x, y, bow, dim) {
+  const c = J.ctx; c.save(); c.globalAlpha = dim ? 0.55 : 1;
+  c.fillStyle = bow ? '#dcfce7' : '#dbeafe'; c.strokeStyle = '#111'; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.lineCap = 'round';
+  if (bow) {          // 활: 휜 활대 + 줄 + 화살
+    c.strokeStyle = '#92400e'; c.lineWidth = 2; c.beginPath(); c.arc(x - 3, y, 5.5, -1.2, 1.2); c.stroke();
+    c.strokeStyle = '#475569'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 3 + Math.cos(-1.2) * 5.5, y + Math.sin(-1.2) * 5.5); c.lineTo(x - 3 + Math.cos(1.2) * 5.5, y + Math.sin(1.2) * 5.5); c.stroke();
+    c.strokeStyle = '#15803d'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 5, y); c.stroke();
+    c.fillStyle = '#15803d'; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 3, y - 2.5); c.lineTo(x + 3, y + 2.5); c.fill();
+  } else {          // 검: 칼날 + 손잡이 막대
+    c.strokeStyle = '#111'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x + 4, y - 4); c.stroke();
+    c.strokeStyle = '#e2e8f0'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 3, y + 3); c.lineTo(x + 4, y - 4); c.stroke();
+    c.strokeStyle = '#a16207'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 5, y + 1); c.lineTo(x - 1, y + 5); c.stroke();
+    c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x - 6, y + 6); c.stroke();
+  }
+  c.restore();
 }
 const liveBoss = () => (G.boss && G.boss.st !== 'enter' && G.boss.st !== 'dying' ? G.boss : null);
 function skHit(m, dmg) { if (!G.mons.includes(m)) return false; const bx = monBox(m); hitMon(m, Math.max(1, Math.round(dmg)), m.x, bx.y + bx.h / 2, true); return true; }
@@ -2407,7 +2435,8 @@ function launchBlade(tx0, ty0, big) {
   const L = battleL(), u = L.u, x = L.px + 34 * u, y = L.gy - 52 * u;
   const ang = Math.max(-1.1, Math.min(1.1, Math.atan2(ty0 - y, tx0 - x) || 0));
   const t = TIERS[tierOf(G.lv)], col = G.fireT > 0 ? '#f97316' : t.B;
-  G.blades.push({ x, y, ang, sp: (big ? 1150 : 950), t: 0, life: 0.75, R: (big ? 46 : 34) * u, col, big, trail: [], spin: J.rand(-0.25, 0.25) });
+  const dmg = Math.round(dmgNow() * (big ? 1.5 : 0.9)) + 3;          // v25: 검기도 진짜 피해를 줘요 (공격력 UP!)
+  G.blades.push({ x, y, ang, sp: (big ? 1150 : 950), t: 0, life: 0.75, R: (big ? 46 : 34) * u, col, big, dmg, trail: [], spin: J.rand(-0.25, 0.25) });
   if (G.blades.length > 8) G.blades.shift();
   J.sfx.noise(0.14, big ? 0.06 : 0.035, big ? 2200 : 3500);          // 휙~
   J.sfx.tone(big ? 900 : 1300, 0.12, 'sawtooth', big ? 0.035 : 0.022, big ? 300 : 500);
@@ -2428,7 +2457,12 @@ function updBlades(dt) {
       burst(b.x, b.y, { n: b.big ? 18 : 10, color: [b.col, '#fff', '#111'], speed: 240, shape: 'star', size: b.big ? 6 : 4, life: 0.45 });
       J.sparkle(b.x, b.y, '#fff'); J.sfx.tone(b.big ? 700 : 1000, 0.06, 'square', 0.03, b.big ? 350 : 500);
       G.bladeHits = (G.bladeHits || []); G.bladeHits.push({ x: b.x, y: b.y, R: b.R, col: b.col, t: 0, ang: b.ang });
-      G.blades.splice(i, 1); continue;
+      G.blades.splice(i, 1);
+      // v25: 검기 피해 — 부딪힌 적(보스)에게 검기 공격력만큼
+      if (stop === G.boss) { const lb = liveBoss(); if (lb) { hitBoss(lb, b.dmg); J.pop(b.x, b.y - 30, '검기 -' + b.dmg, { size: b.big ? 22 : 17, color: b.col, life: 0.6 }); } }
+      else if (skHit(stop, b.dmg)) J.pop(b.x + J.rand(-8, 8), b.y - 30, '검기 ' + b.dmg, { size: b.big ? 22 : 17, color: b.col, life: 0.6 });
+      if (b.big) shk(0.15);
+      continue;
     }
     if (b.t > b.life || b.x > J.W + 80 || b.y < -80 || b.y > J.H + 80) {
       if (b.x < J.W + 40 && b.y > -40 && b.y < J.H + 40) burst(b.x, b.y, { n: b.big ? 14 : 8, color: [b.col, '#fff', '#111'], speed: 180, size: 4, life: 0.4 });
@@ -2474,10 +2508,13 @@ function skUpgrade() {
   G.minerals -= skUpCost(lv); G.skAnim = { type: 'up', t: 0, id, hits: 0 }; J.sfx.click();
 }
 function skEquip() {
-  const id = G.skSel; if (G.skAnim || !G.sk[id] || G.skEq === id) return; const P = skPanelL();
-  G.skEq = id; J.sfx.chord([784, 1047, 1319], 0.04, 0.25, 'square', 0.04); J.sparkle(P.ix, P.dy + 34, SK[id].a);
+  const id = G.skSel; if (G.skAnim || !G.sk[id] || G.skEqS === id || G.skEqB === id) return; const P = skPanelL();
+  const bow = skBow(id), mine = bow === isArcher();          // v25: 활 필살기는 활 칸에, 검 필살기는 검 칸에
+  if (bow) G.skEqB = id; else G.skEqS = id;
+  J.sfx.chord(bow ? [880, 1175, 1568] : [784, 1047, 1319], 0.04, 0.25, 'square', 0.04); J.sparkle(P.ix, P.dy + 34, SK[id].a);
+  if (!bow) J.sfx.noise(0.06, 0.04, 5000); else J.sfx.tone(1400, 0.1, 'triangle', 0.04, 500);
   burst(P.ix, P.dy + 34, { n: 16, color: [SK[id].a, SK[id].e, '#fff'], speed: 200, shape: 'star', size: 5, life: 0.5 });
-  J.pop(J.W / 2, P.dy, `${SK[id].name} 장착! (Q로 써요)`, { size: 18, color: SK[id].f, life: 1.2 });
+  J.pop(J.W / 2, P.dy, mine ? `${SK[id].name} 장착! (Q로 써요)` : `${bow ? '🏹 활' : '⚔ 검'} 칸에 장착! ${bow ? '궁수' : '검사'}일 때 써요`, { size: 18, color: SK[id].f, life: 1.4 });
 }
 function skResolve() {
   const a = G.skAnim; G.skAnim = null; const P = skPanelL(), x = J.W / 2, y = P.ry;
@@ -2526,7 +2563,7 @@ function drawSkillPanel(ctx) {
   ctx.fillStyle = 'rgba(17,17,17,.5)'; ctx.fillRect(0, 0, W, J.H);
   pxBox(P.px, P.py, P.pw, P.ph, '#fff', 6);
   tx('📜 필살기', W / 2, P.py + 22, 22, '#111');
-  tx(`장착한 필살기를 Q(필살 버튼)로 써요 · 뽑기 ${SK_GACHA}광물`, W / 2, P.py + 44, 12, '#475569');
+  tx(`⚔ 검 필살기는 검사만 · 🏹 활 필살기는 궁수만 써요 · 뽑기 ${SK_GACHA}광물`, W / 2, P.py + 44, 12, '#475569');          // v25
   SKILLS.forEach((S, i) => {
     const c = i % P.cols, r = Math.floor(i / P.cols), x = P.px + 10 + c * (P.cw + P.gap), y = P.gy + r * (P.ch + P.gap), lv = G.sk[S.id] || 0, sel = G.skSel === S.id;
     if (sel) J.glow(x + P.cw / 2, y + P.ch / 2, P.cw * 0.6, S.a + '66');
@@ -2538,11 +2575,13 @@ function drawSkillPanel(ctx) {
       cx2.strokeRect(x + 2.5, y + 2.5, P.cw - 5, P.ch - 5); cx2.restore();
       if (S.rare >= 3) { const sp = (t * 0.6 + i * 0.37) % 1, sx = x + 6 + sp * (P.cw - 12), s2 = 2 + Math.abs(Math.sin(t * 6 + i)) * 2;
         cx2.fillStyle = '#fff7cc'; cx2.fillRect(sx - s2 / 2, y + 6 - s2 / 2 + 2, s2, s2); cx2.fillStyle = '#facc15'; cx2.fillRect(sx - 0.5, y + 2, 1, s2 + 6); } }
-    if (G.skEq !== S.id) tx(RARE[S.rare].n, x + 5, y + 16, 9, RARE[S.rare].col, 'left');
-    skIcon(S.id, x + P.cw / 2, y + P.ch * 0.42, Math.min(3.4, P.ch / 18), { lock: !lv });
+    const eqd = G.skEqS === S.id || G.skEqB === S.id, other = skBow(S.id) !== isArcher();          // v25
+    if (!eqd) tx(RARE[S.rare].n, x + 5, y + 16, 9, RARE[S.rare].col, 'left');
+    skIcon(S.id, x + P.cw / 2, y + P.ch * 0.42, Math.min(3.4, P.ch / 18), { lock: !lv, alpha: other ? 0.45 : 1 });
+    drawSkTag(x + P.cw - 9, y + P.ch * 0.42 + 8, skBow(S.id), other);          // v25: 검/활 전용 표시
     tx(lv ? S.name : '🔒 ' + S.name, x + P.cw / 2, y + P.ch - 10, P.cw < 90 ? 10 : 11, lv ? '#111' : '#94a3b8');
     if (lv) tx('Lv' + lv, x + P.cw - 5, y + 14, 10, '#b45309', 'right');
-    if (G.skEq === S.id) { pxBox(x + 3, y + 9, 20, 16, '#22c55e', 1); tx('✔', x + 13, y + 17, 11, '#fff'); }
+    if (eqd) { pxBox(x + 3, y + 9, 20, 16, other ? '#94a3b8' : '#22c55e', 1); tx('✔', x + 13, y + 17, 11, '#fff'); }
   });
   // 고른 필살기 설명
   const S = SK[G.skSel], lv = G.sk[S.id] || 0;
@@ -2551,12 +2590,14 @@ function drawSkillPanel(ctx) {
   tx(S.name, P.px + 84, P.dy + 18, 18, lv ? '#111' : '#64748b', 'left');
   tx(RARE[S.rare].n, P.px + 92 + S.name.length * 18, P.dy + 18, 12, RARE[S.rare].col, 'left');
   tx(S.desc, P.px + 84, P.dy + 42, 13, '#334155', 'left');
+  tx(skBow(S.id) ? '🏹 궁수 전용' : '⚔ 검사 전용', P.px + P.pw - 18, P.dy + 18, 12, skBow(S.id) ? '#15803d' : '#1d4ed8', 'right');          // v25
   tx(lv ? `${'★'.repeat(lv)}${'☆'.repeat(SK_MAX - lv)}  위력 ×${skMul(S.id).toFixed(1)}` : '뽑기에서 나오면 쓸 수 있어요', P.px + 84, P.dy + 66, 13, lv ? '#b45309' : '#94a3b8', 'left');
   // 버튼
   const bw = (P.pw - 20 - 12) / 3, bh = 54, busy = !!a, up = lv && lv < SK_MAX ? skUpCost(lv) : 0;
   btn(P.px + 10, P.by, bw, bh, '🎲 뽑기', '#ddd6fe', skGacha, { sub: `광물 ${SK_GACHA}개`, off: busy || G.minerals < SK_GACHA, size: 17 });
   btn(P.px + 16 + bw, P.by, bw, bh, '⬆ 강화', '#fde68a', skUpgrade, { sub: !lv ? '없는 필살기' : lv >= SK_MAX ? '최고 Lv.5' : `광물 ${up}개 · ${Math.round(skUpChance(lv) * 100)}%`, off: busy || !lv || lv >= SK_MAX || G.minerals < up, size: 17 });
-  btn(P.px + 22 + bw * 2, P.by, bw, bh, G.skEq === S.id ? '✔ 장착 중' : '장착', '#bbf7d0', skEquip, { sub: lv ? 'Q로 써요' : '', off: busy || !lv || G.skEq === S.id, size: 17 });
+  const eqS = G.skEqS === S.id || G.skEqB === S.id, mineS = skBow(S.id) === isArcher();          // v25
+  btn(P.px + 22 + bw * 2, P.by, bw, bh, eqS ? '✔ 장착 중' : '장착', '#bbf7d0', skEquip, { sub: lv ? (mineS ? 'Q로 써요' : (skBow(S.id) ? '활 칸에 넣어요' : '검 칸에 넣어요')) : '', off: busy || !lv || eqS, size: 17 });
   btn(W / 2 - 70, P.cy, 140, 44, '닫기', '#111', closeSkills, { col: '#fff', off: busy });
   tx('←→ 고르기 · F 뽑기 · U 강화 · 엔터 장착', W / 2, Math.min(J.H - 14, P.cy + 58), 11, '#64748b');
   // 뽑기 연출 (빙글빙글 돌다가 멈춰요)
@@ -2747,7 +2788,7 @@ J.start({
   lives: 0, stars: [1000, 2500, 5000],
   sound: { sfx: 'retro', bgm: 'none' },          // 효과음 넣기(따란!) · 배경음악 없음
   howto: ['🔨 광물로 검·갑옷·반지를 강화해요 (실패하면 -1강! 0.01%는 0강!)', '🏪 상점에서 뽑기권을 사서 찢어 봐요', '🏹 대장간에서 검사·궁수를 골라요 (검·활은 따로 강화, 화살은 줄줄이 관통!)', '💣 아이템 1~7: 물약·폭탄·불꽃·❄얼음 결정·⭐무적 별·⚡번개 구슬·🧲광물 자석', '⚔ 몬스터를 톡톡 눌러 베고, 게이지가 차면 필살기(Q)! 처음엔 🏹 부채 화살만 있고, 나머지는 뽑기로 모아요 (일반·영웅·전설)', '👑 1분마다 보스(해골 마왕·결정 드래곤·거미 여왕·결정화 대왕)가 와요. 쓰러질 때까지 버텨요!'],
-  update_note: 'v24 업데이트: 필살기가 일반·영웅·전설로 나뉘어요! 처음엔 부채 화살만 있어요',
+  update_note: 'v25 업데이트: 화살 필살기는 궁수만, 검 필살기는 검사만 써요! 검기 공격력도 세졌어요',
   theme: { bg1: '#ffffff', bg2: '#f1f5f9', accent: '#111111' },
   init() { newGame(); },
   update(dt) {
