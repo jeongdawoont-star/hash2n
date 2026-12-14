@@ -31,7 +31,7 @@ export const RECORDS = [
 
   {
     title: "발전기 강화하기",
-    desc: "화력·수력·풍력·지열·해양·바이오 발전소를 강화해서 집부터 비행기까지 전기를 배불리 먹이는 에너지와 환경 과학 게임이다. 안전점검 퀴즈를 맞히면 강화 확률이 오른다.",
+    desc: "몰려오는 집·버스·비행기를 눌러 검은 전깃줄로 전기를 보내고, 화력·수력·풍력·지열·해양·바이오 발전소를 강화하고 진화시키는 에너지와 환경 과학 게임이다. 안전점검 퀴즈를 맞히면 강화 확률이 오른다.",
     tags: "science, energy, environment, power-plant, quiz, upgrade, games",
     category: "games",
     link: "./vibe-apps/power-upgrade/",
