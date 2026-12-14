@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>발전기 강화하기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#e5e7eb;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#111;touch-action:manipulation}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:fixed;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#fff;border-bottom:3px solid #111;z-index:5;overflow:hidden}
+.hb{display:flex;align-items:center;gap:6px;border:2px solid #111;padding:3px 8px;background:#fff;box-shadow:3px 3px 0 #111;font-weight:800;white-space:nowrap;font-size:15px;height:36px}
+.hb small{font-size:11px;font-weight:700;color:#475569}
+.bar{width:84px;height:12px;border:2px solid #111;background:#e5e7eb;position:relative;overflow:hidden}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:#22c55e;transition:width .2s}
+#coin{font-size:18px;min-width:96px}
+.sp{flex:1}
+.ib{width:40px;height:36px;padding:0;font-size:18px;box-shadow:3px 3px 0 #111;border-width:2px}
+#chips{position:fixed;left:8px;top:64px;z-index:4;display:flex;flex-direction:column;gap:4px;pointer-events:none;align-items:flex-start}
+.chip{background:rgba(255,255,255,.93);border:2px solid #111;padding:2px 8px;font-size:13px;font-weight:700;box-shadow:2px 2px 0 #111;max-width:62vw}
+.chip.bad{background:#fee2e2}
+#panel{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid #111;z-index:5;padding:6px 8px 8px}
+#tabs{display:flex;gap:6px;margin-bottom:6px}
+.tab{flex:1;border:2px solid #111;background:#f1f5f9;padding:3px 2px;font-weight:800;font-size:14px;text-align:center;box-shadow:2px 2px 0 #111;cursor:pointer;line-height:1.15;min-width:0}
+.tab.sel{background:#fde047;box-shadow:3px 3px 0 #111;transform:translate(-1px,-1px)}
+.tab.locked{opacity:.45}
+.tab.closed{background:#d1d5db;text-decoration:line-through}
+.tab small{display:block;font-size:11px;font-weight:700;color:#475569;text-decoration:none}
+#row{display:flex;gap:8px;align-items:stretch}
+#info{flex:1;min-width:0;border:2px solid #111;padding:4px 8px;background:#f8fafc}
+#pname{font-weight:900;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pstat{font-size:13px;color:#334155;line-height:1.4}
+#btns{flex:1.7;display:flex;gap:7px;flex-wrap:wrap;align-items:stretch}
+button{white-space:nowrap;font-family:inherit;border:3px solid #111;background:#fff;box-shadow:4px 4px 0 #111;font-weight:900;font-size:15px;padding:5px 9px;cursor:pointer;color:#111;line-height:1.15}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #111}
+button small{white-space:normal;display:block;font-size:12px;font-weight:700;color:#475569;margin-top:2px}
+button:disabled{opacity:.42}
+#btns button{flex:1;min-width:96px;font-size:14px;padding:5px 6px}
+#btns #bUp{background:#fde047;font-size:19px;flex:1.5;min-width:140px}
+#bUp.busy{background:#fb923c}
+#bEvo{background:#a7f3d0;animation:pulse 1s infinite}
+#bClose{background:#fecaca}
+@keyframes pulse{50%{background:#34d399}}
+.shk{animation:shk .3s}
+@keyframes shk{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:15;display:flex;flex-direction:column;gap:4px;align-items:center;pointer-events:none;width:max-content;max-width:90vw}
+.tt{background:#111;color:#fff;padding:6px 12px;font-weight:800;font-size:14px;animation:tt 2.8s forwards;text-align:center}
+@keyframes tt{0%{opacity:0;transform:translateY(-6px)}8%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+#modal.on{display:flex}
+.card{background:#fff;border:3px solid #111;box-shadow:7px 7px 0 #111;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:16px 18px}
+.card h1{margin:0 0 6px;font-size:34px;text-shadow:3px 3px 0 #fde047}
+.card h2{margin:0 0 8px;font-size:23px}
+.card p{margin:6px 0;line-height:1.55}
+.how{border:2px solid #111;background:#f8fafc;padding:8px 12px 8px 28px;margin:8px 0;line-height:1.7;font-size:15px}
+.mb{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.mb button{flex:1;font-size:18px;padding:10px}
+.go{background:#fde047}
+.choice{display:block;width:100%;text-align:left;margin:8px 0;font-size:17px;padding:10px 12px}
+.choice.ok{background:#86efac}.choice.no{background:#fca5a5}
+.why{border-left:5px solid #111;padding:6px 10px;background:#fef9c3;margin-top:8px;font-weight:700}
+.plants{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:8px}
+.pc{border:3px solid #111;box-shadow:4px 4px 0 #111;padding:8px;cursor:pointer;background:#fff;text-align:left;font-weight:700;font-size:13px;line-height:1.45}
+.pc:hover{background:#fef9c3}
+.pc canvas{width:100%;height:110px;display:block;background:linear-gradient(#bae6fd,#e0f2fe 70%,#86efac 70%);border:2px solid #111;margin-bottom:6px}
+.pc b{font-size:17px}
+.gbox{font-size:110px;text-align:center;cursor:pointer;line-height:1.2;margin:10px 0}
+.gbox.wob{animation:wob .25s}
+@keyframes wob{25%{transform:rotate(-10deg) scale(1.08)}75%{transform:rotate(10deg) scale(1.08)}}
+.prize{border:3px solid #111;padding:12px;text-align:center;font-size:20px;font-weight:900;box-shadow:4px 4px 0 #111}
+.prize .e{font-size:64px;display:block}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-weight:700;margin:8px 0}
+@media (max-width:760px){#row{flex-direction:column}#btns button{min-width:90px;font-size:14px}#bUp{font-size:18px}.tab{font-size:12px}.hb{font-size:13px;padding:2px 5px}.bar{width:52px}#coin{min-width:70px;font-size:15px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top">
+  <div class="hb" id="coin">💰 0</div>
+  <div class="hb" title="전기가 모자라면 주파수가 떨어져요">📻 <span id="hzv">60.00Hz</span><div class="bar"><i id="hzb"></i></div><small id="hzt">안정</small></div>
+  <div class="hb" title="화력발전이 하늘을 더럽혀요">🌫 오염 <span id="plv">0</span><div class="bar"><i id="plb"></i></div></div>
+  <div class="hb" id="stg">📈 1단계</div>
+  <div class="sp"></div>
+  <button class="ib" id="bHelp" title="도움말">❓</button>
+  <button class="ib" id="bSet" title="설정">⚙️</button>
+</div>
+<div id="chips"></div>
+<div id="toast"></div>
+<div id="panel">
+  <div id="tabs"></div>
+  <div id="row">
+    <div id="info"><div id="pname"></div><div id="pstat"></div></div>
+    <div id="btns">
+      <button id="bUp">🔨 강화하기<small id="upSub"></small></button>
+      <button id="bQuiz">🔍 안전점검<small id="quizSub">퀴즈 맞히면 +15%</small></button>
+      <button id="bBox">🎁 에너지 상자<small id="boxSub"></small></button>
+      <button id="bTree">🌳 나무 심기<small id="treeSub"></small></button>
+      <button id="bEvo">🔀 새 발전소<small>+10강 달성!</small></button>
+      <button id="bClose">🛑 화력 폐쇄<small>에너지 전환</small></button>
+    </div>
+  </div>
+</div>
+<div id="modal"><div class="card" id="mcard"></div></div>
+<script>
+'use strict';
+/* =====================================================================
+   발전기 강화하기 — 에너지와 환경 과학 게임 (118)
+   주호(1차)의 「검 강화하기」 강화 시스템을 빌려 왔어요.
+   교과서 발전소 6가지만: 화력 · 수력 · 풍력 · 지열 · 해양 · 바이오
+   - 발전소를 눌러 ⚡을 보내 손님(집~비행기)의 ⚡ 막대를 채우면 배불러 사라지고 💰
+   - 💰로 강화(성공 확률 100%에서 한 단계마다 4%씩 줄어요, 최저 20%), 실패하면 -1강, 5강마다 🔒
+   - +10강이면 새 발전소로 진화, 전 발전소는 자동 발전(클릭 X, 강화 O)
+   - 오염은 체력이 아니라 날씨를 바꿔요(미세먼지·폭염·이상기후·스모그 경보)
+   - 정전 페널티는 60Hz 주파수 바늘: 59Hz가 되면 대정전(주력 -1강)
+   주소 옵션: ?bot (자동 플레이) ?speed=8 ?fresh (저장 무시)
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const Q = new URLSearchParams(location.search);
+const BOT = Q.has('bot'), SPEED = +(Q.get('speed') || 1), FRESH = Q.has('fresh');
+const SAVE_KEY = 'gen-upgrade-v1';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => 1 - Math.pow(1 - t, 3);
+
+const MAXLV = 30, GEN_MUL = 5.2, LV_MUL = 1.18, EVO_LV = 10;
+const ORDER_ALL = ['coal', 'hydro', 'wind', 'geo', 'ocean', 'bio'];
+
+/* ---------------- 발전소 6가지 ---------------- */
+const PL = {
+  coal: { name: '화력', full: '화력발전소', icon: '🔥', col: '#fb923c', auto: 2,
+    desc: '석탄·석유·천연가스를 태운 열로 물을 끓이고, 그 수증기로 터빈을 돌려요.',
+    good: '힘이 세고 날씨와 상관없어요', bad: '이산화탄소와 미세먼지가 많이 나와요',
+    trait: '🔥 언제나 같은 힘 · 쓸수록 하늘이 탁해져요',
+    fails: ['보일러 압력이 너무 높았어요', '석탄재가 쌓여 관이 막혔어요', '터빈이 덜덜 떨렸어요', '굴뚝 필터가 꽉 막혔어요'] },
+  hydro: { name: '수력', full: '수력발전소', icon: '💧', col: '#38bdf8', auto: 2,
+    desc: '댐에 높이 모아 둔 물이 아래로 떨어지는 힘으로 터빈을 돌려요.',
+    good: '오염 물질이 거의 없어요', bad: '비가 적게 오면 물이 모자라요',
+    trait: '💧 댐 물을 쓰면 세게 돌아요. 물이 떨어지면 약해지고, 🌧 비가 오면 다시 차요',
+    fails: ['수문이 꽉 끼었어요', '물길에 나뭇가지가 걸렸어요', '터빈에 모래가 들어갔어요'] },
+  wind: { name: '풍력', full: '풍력발전소', icon: '🌬️', col: '#e0f2fe', auto: 2,
+    desc: '바람이 커다란 날개를 돌리고, 날개에 이어진 발전기가 전기를 만들어요.',
+    good: '연료를 태우지 않아 깨끗해요', bad: '바람이 약하면 힘도 약해요',
+    trait: '💨 바람 세기가 계속 바뀌어요. 운이 좋으면 1.8배!',
+    fails: ['날개에 번개가 쳤어요', '바람 방향이 휙 바뀌었어요', '기어에 기름이 모자랐어요'] },
+  geo: { name: '지열', full: '지열발전소', icon: '🌋', col: '#f97316', auto: 3,
+    desc: '땅속 깊은 곳의 뜨거운 열로 물을 데우고, 그 수증기로 터빈을 돌려요.',
+    good: '날씨·밤낮과 상관없이 꾸준해요', bad: '땅속 열이 가까운 곳에만 짓기 좋아요',
+    trait: '♨ 날씨와 상관없어요. 자동 발전이 다른 발전소보다 1.5배 빨라요',
+    fails: ['땅속 관이 돌가루로 막혔어요', '수증기가 새어 나갔어요', '뜨거운 물에 소금 찌꺼기가 생겼어요'] },
+  ocean: { name: '해양', full: '해양(조력)발전소', icon: '🌊', col: '#2dd4bf', auto: 2,
+    desc: '밀물과 썰물 때 생기는 바닷물 높이 차이로 터빈을 돌려요. 파도의 힘을 쓰는 파력발전도 있어요.',
+    good: '밀물·썰물 시간을 미리 알 수 있어요', bad: '바닷물 높이에 따라 힘이 달라져요',
+    trait: '🌊 밀물 때 세지고 썰물 때 약해져요 (40초마다 돌아와요)',
+    fails: ['수문에 따개비가 붙었어요', '파도가 너무 세서 멈췄어요', '바닷물 때문에 녹이 슬었어요'] },
+  bio: { name: '바이오', full: '바이오발전소', icon: '🌱', col: '#4ade80', auto: 2,
+    desc: '음식물 쓰레기·가축 똥 같은 생물 자원이 썩을 때 나오는 가스로 전기를 만들어요.',
+    good: '버려지는 쓰레기를 연료로 써요', bad: '태울 때 이산화탄소가 조금 나와요',
+    trait: '🍂 손님이 남긴 음식물 쓰레기가 연료가 돼요. 연료가 있으면 1.3배',
+    fails: ['가스 통에 공기가 들어갔어요', '쓰레기가 덜 썩었어요', '미생물이 배탈 났어요'] },
+};
+
+/* ---------------- 안전점검 퀴즈 (교과서 범위) ---------------- */
+const QUIZ = {
+  coal: [
+    ['화력발전소에서 터빈을 돌리는 것은?', ['물을 끓여 생긴 수증기', '바람', '바닷물'], '연료를 태운 열로 물을 끓이고, 그 수증기가 터빈을 돌려요.'],
+    ['화력발전의 연료가 아닌 것은?', ['햇빛', '석탄', '천연가스'], '석탄·석유·천연가스 같은 화석연료를 태워요.'],
+    ['화석연료를 태우면 많이 나와 지구를 덥게 만드는 기체는?', ['이산화탄소', '산소', '헬륨'], '이산화탄소 같은 온실가스가 늘면 지구가 더워져요.'],
+    ['화석연료는 무엇이 변해서 만들어졌을까요?', ['아주 옛날 생물이 땅속에 묻혀서', '바닷물이 굳어서', '번개가 땅에 떨어져서'], '아주 오랜 시간 땅속에 묻힌 옛날 생물이 변해서 생겼어요.'],
+    ['화석연료의 문제점으로 알맞은 것은?', ['양이 정해져 있어 언젠가 바닥난다', '밤에는 쓸 수 없다', '바람이 없으면 못 쓴다'], '화석연료는 다시 만들어지는 데 아주 오래 걸려서 쓰면 줄어들어요.'],
+    ['화력발전의 좋은 점은?', ['날씨와 상관없이 많은 전기를 만든다', '오염 물질이 전혀 없다', '연료가 공짜다'], '날씨와 상관없이 언제든 많은 전기를 만들 수 있어요.'],
+  ],
+  hydro: [
+    ['수력발전은 무엇의 힘으로 터빈을 돌리나요?', ['높은 곳에서 떨어지는 물', '땅속의 열', '햇빛'], '높은 곳의 물이 떨어지며 터빈을 돌려요.'],
+    ['높은 곳에 모인 물이 가진 에너지는?', ['위치 에너지', '빛 에너지', '화학 에너지'], '높은 곳에 있는 물체는 위치 에너지를 가져요.'],
+    ['수력발전소에 큰 댐을 짓는 까닭은?', ['물을 높이 모아 두려고', '물을 데우려고', '물고기를 키우려고'], '물을 높이 모아 둘수록 떨어지는 힘이 커져요.'],
+    ['비가 오랫동안 오지 않으면 수력발전은?', ['물이 모자라 전기를 적게 만든다', '전기를 더 많이 만든다', '아무 상관없다'], '댐의 물이 줄면 만들 수 있는 전기도 줄어요.'],
+    ['댐을 지을 때 함께 생각해야 할 점은?', ['물에 잠기는 땅과 그곳의 생물', '바람의 방향', '땅속의 온도'], '댐을 지으면 넓은 땅이 물에 잠겨 생물의 집이 바뀌어요.'],
+    ['수력발전이 내뿜는 이산화탄소는?', ['화력발전보다 훨씬 적다', '화력발전보다 많다', '화력발전과 같다'], '연료를 태우지 않아서 이산화탄소가 거의 안 나와요.'],
+  ],
+  wind: [
+    ['풍력발전기의 날개를 돌리는 것은?', ['바람', '물', '수증기'], '바람이 날개를 돌리고, 날개에 이어진 발전기가 전기를 만들어요.'],
+    ['풍력발전소를 짓기 좋은 곳은?', ['바람이 많이 부는 바닷가나 산 위', '바람이 없는 골짜기', '땅속 깊은 곳'], '바람이 세고 꾸준히 부는 곳이 좋아요.'],
+    ['바람이 멈추면 풍력발전은?', ['전기를 거의 못 만든다', '전기를 더 많이 만든다', '똑같이 만든다'], '바람이 없으면 날개가 돌지 않아요.'],
+    ['움직이는 공기(바람)가 가진 에너지는?', ['운동 에너지', '위치 에너지', '화학 에너지'], '움직이는 물체는 운동 에너지를 가져요.'],
+    ['바다 위에 짓는 풍력발전을 뭐라고 할까요?', ['해상 풍력', '지하 풍력', '우주 풍력'], '바다 위는 바람이 세고 막는 것이 없어서 해상 풍력을 많이 지어요.'],
+    ['풍력발전의 좋은 점은?', ['연료를 태우지 않아 오염 물질이 거의 없다', '바람이 늘 똑같이 분다', '땅이나 바다가 전혀 필요 없다'], '바람은 다시 얻을 수 있는 재생 에너지예요.'],
+  ],
+  geo: [
+    ['지열발전은 무엇을 이용하나요?', ['땅속의 뜨거운 열', '바람', '밀물과 썰물'], '땅속 깊은 곳의 열로 물을 데워 수증기를 만들어요.'],
+    ['땅속으로 깊이 들어갈수록 온도는?', ['높아진다', '낮아진다', '똑같다'], '땅속은 깊이 들어갈수록 뜨거워져요.'],
+    ['지열발전을 많이 하는 나라는?', ['화산이 많은 아이슬란드', '비가 많은 나라만', '바다가 없는 나라만'], '화산이 많은 곳은 뜨거운 열이 땅 가까이 있어요.'],
+    ['지열발전의 좋은 점은?', ['날씨·밤낮과 상관없이 꾸준하다', '아무 곳에나 지을 수 있다', '석탄을 많이 쓴다'], '땅속 열은 날씨와 상관없이 늘 있어요.'],
+    ['지열발전에서 터빈을 돌리는 것은?', ['땅속 열로 만든 수증기', '햇빛', '바람'], '뜨거운 수증기가 터빈을 돌려요.'],
+    ['지열발전의 어려운 점은?', ['땅속 열이 가까운 곳에만 짓기 좋다', '비가 오면 멈춘다', '밤에는 멈춘다'], '땅속 열이 깊이 있으면 땅을 아주 깊게 파야 해요.'],
+  ],
+  ocean: [
+    ['조력발전은 무엇을 이용하나요?', ['밀물과 썰물의 바닷물 높이 차이', '바닷물의 소금', '바닷속 물고기'], '밀물과 썰물 때 바닷물이 드나드는 힘으로 터빈을 돌려요.'],
+    ['우리나라의 큰 조력발전소가 있는 곳은?', ['시화호', '한라산', '설악산'], '경기도 시화호에 큰 조력발전소가 있어요.'],
+    ['밀물과 썰물이 생기는 까닭과 가장 관계있는 것은?', ['달이 끌어당기는 힘', '바람', '물고기의 헤엄'], '달이 바닷물을 끌어당겨서 밀물과 썰물이 생겨요.'],
+    ['파도의 힘으로 전기를 만드는 것은?', ['파력발전', '지열발전', '화력발전'], '파도가 오르내리는 힘을 쓰는 것이 파력발전이에요.'],
+    ['우리나라에서 밀물과 썰물의 차이가 큰 바다는?', ['서해', '동해', '모든 바다가 같다'], '서해는 밀물과 썰물의 높이 차이가 커서 갯벌이 넓어요.'],
+    ['해양 에너지의 좋은 점은?', ['밀물·썰물 시간을 미리 알 수 있다', '어디서나 힘이 똑같다', '연료를 태워야 한다'], '밀물·썰물은 날마다 정해진 때에 와서 미리 계획할 수 있어요.'],
+  ],
+  bio: [
+    ['바이오 에너지의 연료가 될 수 있는 것은?', ['음식물 쓰레기와 가축 똥', '돌멩이', '유리병'], '생물에서 나온 것은 연료가 될 수 있어요.'],
+    ['음식물 쓰레기가 썩을 때 나와서 연료로 쓰는 가스는?', ['바이오가스', '산소', '헬륨'], '썩을 때 나오는 바이오가스를 태워 전기를 만들어요.'],
+    ['바이오 에너지의 원료가 되는 생물 자원을 뭐라고 할까요?', ['바이오매스', '화석연료', '핵연료'], '나무·풀·음식물 쓰레기 같은 생물 자원을 바이오매스라고 해요.'],
+    ['바이오 에너지의 좋은 점은?', ['버려질 쓰레기를 다시 쓴다', '오염 물질이 전혀 없다', '연료가 필요 없다'], '쓰레기를 줄이면서 에너지도 얻어요.'],
+    ['바이오 연료를 태워도 이산화탄소가 비교적 적다고 하는 까닭은?', ['식물이 자라면서 이산화탄소를 빨아들였기 때문에', '불에 타지 않아서', '물에 녹아서'], '식물이 자랄 때 빨아들인 이산화탄소가 다시 나오는 셈이라 더 늘지 않는다고 봐요.'],
+    ['옥수수·사탕수수로 만들어 자동차 연료로 쓰는 것은?', ['바이오에탄올', '석탄', '천연가스'], '곡식이나 사탕수수에서 바이오에탄올을 만들어요.'],
+  ],
+  all: [
+    ['다 써도 다시 얻을 수 있는 에너지를 뭐라고 할까요?', ['재생 에너지', '화석 에너지', '사라지는 에너지'], '물·바람·땅속 열·바다·생물 자원은 다시 얻을 수 있어요.'],
+    ['나무가 공기에서 빨아들이는 기체는?', ['이산화탄소', '질소', '헬륨'], '나무는 이산화탄소를 빨아들여 자라요.'],
+    ['우리나라 전기의 주파수는 몇 Hz에 맞춰져 있을까요?', ['60Hz', '6Hz', '600Hz'], '우리나라 전기는 1초에 60번 방향이 바뀌어요. 전기가 모자라면 이 숫자가 떨어져요.'],
+    ['전기를 아끼는 방법은?', ['안 쓰는 플러그 뽑기', '문을 열고 에어컨 켜기', '불을 켜 두고 외출하기'], '안 쓰는 전기 제품의 플러그를 뽑으면 새는 전기가 줄어요.'],
+    ['발전소에서 만든 전기를 멀리 보내는 길은?', ['송전선', '수도관', '가스관'], '높은 철탑에 걸린 송전선으로 전기를 보내요.'],
+    ['탄소중립이란?', ['내뿜는 이산화탄소만큼 줄여서 0으로 만드는 것', '석탄을 더 많이 쓰는 것', '전기를 아예 안 쓰는 것'], '내뿜는 양과 줄이는 양을 같게 만들어 0을 맞추는 거예요.'],
+  ],
+};
+
+/* ---------------- 손님 (전기를 먹는 것들) ---------------- */
+const KINDS = [
+  { e: '🏠', name: '집', mul: 1, zone: 'land', mv: 'pop' },
+  { e: '🏪', name: '가게', mul: 1.8, zone: 'land', mv: 'pop' },
+  { e: '🚗', name: '전기차', mul: 2.4, zone: 'land', mv: 'slide' },
+  { e: '🏫', name: '학교', mul: 3.5, zone: 'land', mv: 'pop' },
+  { e: '🏥', name: '병원', mul: 5, zone: 'land', mv: 'pop' },
+  { e: '🚌', name: '전기버스', mul: 6.5, zone: 'land', mv: 'slide' },
+  { e: '🏢', name: '빌딩', mul: 8.5, zone: 'land', mv: 'pop' },
+  { e: '🚇', name: '지하철', mul: 11, zone: 'land', mv: 'slide' },
+  { e: '🏭', name: '공장', mul: 14, zone: 'land', mv: 'pop' },
+  { e: '🚢', name: '전기배', mul: 18, zone: 'sea', mv: 'slide' },
+  { e: '✈️', name: '전기비행기', mul: 24, zone: 'sky', mv: 'slide' },
+  { e: '🏟️', name: '경기장', mul: 30, zone: 'land', mv: 'pop' },
+];
+const BOSSES = [
+  { e: '🖥️', name: 'AI 데이터센터', say: '컴퓨터 수만 대가 쉬지 않고 돌아가요' },
+  { e: '🌇', name: '폭염 도시', say: '오후 2시, 모두 에어컨을 켰어요' },
+  { e: '🏙️', name: '한파 도시', say: '추운 밤, 모두 전기난로를 켰어요' },
+];
+
+/* ---------------- 상태 ---------------- */
+function newState() {
+  const plants = {};
+  for (const id of ORDER_ALL) plants[id] = { lv: 0, gen: -1, st: 'locked' };
+  plants.coal = { lv: 0, gen: 0, st: 'active' };
+  return { coins: 30, served: 0, stage: 0, hz: 60, poll: 0, trees: 0, plants, active: 'coal', sel: 'coal', order: ['coal'],
+    guard: 0, luck: 0, boost: 0, boxes: 0, water: 100, fuel: 30, tries: 0, wins: 0, blackouts: 0, bigBO: 0, bossWins: 0, bossN: 0,
+    energy: 0, clean: 0, ending: false, bossT: 120, playT: 0, sound: true };
+}
+let S = newState();
+function load() {
+  if (FRESH || BOT) return false;
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.plants) { S = Object.assign(newState(), d); return true; } } catch (e) {}
+  return false;
+}
+function save() { if (BOT) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+let consumers = [], bolts = [], parts = [], texts = [], banners = [];
+let running = false, modalOn = false, upg = null, focus = null;
+let quizBonus = false, quizUsed = {}, darkT = 0, smogT = 0, rainT = 0, rainCD = 40, spawnT = 0.5;
+let wind = 1, windTarget = 1, windT = 0, shakeT = 0, squash = 0, T = 0, saveT = 5, lastShot = 0;
+const autoT = {}, rot = {};
+let prevStage = 0;
+
+/* ---------------- 계산 ---------------- */
+const unlocked = id => S.plants[id].st !== 'locked';
+function basePow(id) { const p = S.plants[id]; return 5 * Math.pow(GEN_MUL, Math.max(0, p.gen)) * Math.pow(LV_MUL, p.lv); }
+function costOf(id) { const p = S.plants[id]; return Math.round(basePow(id) * (15 + 5 * p.lv)); }
+const baseChance = lv => Math.max(0.2, 1 - 0.04 * lv);
+function chanceOf(id) { return Math.min(1, baseChance(S.plants[id].lv) + (quizBonus === id ? 0.15 : 0) + (S.luck > 0 ? 0.2 : 0)); }
+function tide() { const amp = S.poll >= 85 ? 0.85 : 0.65; return Math.max(0.2, 0.95 + amp * Math.sin(S.playT * 2 * Math.PI / 40)); }
+function factor(id, auto) {
+  switch (id) {
+    case 'hydro': return S.water > 5 ? 1.15 : 0.35;
+    case 'wind': return wind;
+    case 'geo': return 0.9;
+    case 'ocean': return tide();
+    case 'bio': return auto ? 1 : (S.fuel > 0 ? 1.3 : 0.6);
+    default: return 1;
+  }
+}
+const tapPow = id => basePow(id) * factor(id) * (S.boost > 0 ? 2 : 1);
+const autoPerSec = id => basePow(id) * factor(id, true) * PL[id].auto;
+const demandMul = () => S.poll >= 60 ? 1.3 : S.poll >= 30 ? 1.15 : 1;
+const patMul = () => S.poll >= 30 ? 0.9 : 1;
+const nKinds = () => Math.min(KINDS.length, 1 + Math.floor(S.stage / 3));
+const boxCost = () => Math.max(60, Math.round(costOf(S.active) * 0.5));
+const treeCost = () => Math.round(basePow(S.active) * 12 * Math.pow(1.25, S.trees));
+const canEvolve = () => S.plants[S.active].lv >= EVO_LV && S.order.length < 6;
+const coalRunning = () => ['active', 'auto'].includes(S.plants.coal.st);
+function fmt(n) {
+  n = Math.floor(n);
+  if (n < 10000) return n.toLocaleString('ko-KR');
+  const u = [['경', 1e16], ['조', 1e12], ['억', 1e8], ['만', 1e4]];
+  for (const [s, v] of u) if (n >= v) { const x = n / v; return (x < 100 ? x.toFixed(1).replace(/\.0$/, '') : Math.floor(x).toLocaleString('ko-KR')) + s; }
+  return '' + n;
+}
+
+/* ---------------- 소리 ---------------- */
+let AC = null, lastZap = 0;
+function ensureAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+function tone(f, d, type = 'square', v = 0.06, slide = 0, delay = 0) {
+  if (!S.sound || !AC || BOT) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.03);
+}
+const sfx = {
+  zap() { const n = performance.now(); if (n - lastZap < 45) return; lastZap = n; tone(rand(700, 950), 0.06, 'square', 0.035, -300); },
+  ding() { tone(880, 0.1, 'triangle', 0.08); tone(1320, 0.14, 'triangle', 0.07, 0, 0.07); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, 0, i * 0.09)); tone(1568, 0.4, 'square', 0.04, 0, 0.36); }, // 따란!
+  fail() { tone(300, 0.35, 'sawtooth', 0.07, -200); tone(150, 0.4, 'square', 0.05, -60, 0.12); },
+  charge(t) { tone(200 + t * 700, 0.07, 'square', 0.03); },
+  out() { tone(140, 0.3, 'sawtooth', 0.06, -80); },
+  big() { tone(90, 0.9, 'sawtooth', 0.12, -50); tone(60, 1.2, 'square', 0.08, -20, 0.1); },
+  warn() { tone(660, 0.12, 'square', 0.05); },
+  coin() { tone(1200, 0.06, 'square', 0.04); tone(1600, 0.08, 'square', 0.04, 0, 0.05); },
+  rip() { tone(rand(200, 400), 0.12, 'sawtooth', 0.05, 300); },
+};
+
+/* ---------------- 화면 배치 ---------------- */
+let W = 0, H = 0, DPR = 1, F = { x: 0, y: 0, w: 0, h: 0 }, L = {}, SLOTS = [];
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  layout();
+}
+function layout() {
+  const top = $('top').offsetHeight, bot = $('panel').offsetHeight;
+  F = { x: 0, y: top, w: W, h: Math.max(160, H - top - bot) };
+  const skyH = F.h * 0.25, seaH = F.h * 0.2;
+  L.horizon = F.y + skyH * 0.95;
+  L.landTop = F.y + skyH; L.landBot = F.y + F.h - seaH; L.seaX = F.w * 0.43;
+  L.ground = F.y + F.h * 0.9;
+  L.ps = Math.min(F.h * 0.5, F.w * (F.w < F.h ? 0.34 : 0.25));
+  L.px = F.w * 0.2;
+  L.towerX = F.w * 0.385; L.towerTop = Math.max(F.y + F.h * 0.3, L.ground - L.ps * 1.05);
+  L.mini = Math.min(skyH * 0.75, F.w * 0.075);
+  const x0 = F.w * 0.47, x1 = F.w * 0.985, cw = (x1 - x0) / 3, rh = (L.landBot - L.landTop) / 2;
+  const sz = Math.min(cw, rh) * 0.98;
+  SLOTS = [];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) SLOTS.push({ zone: 'land', col: c, x: x0 + cw * (c + 0.5), y: L.landTop + rh * (r + 0.55), size: sz });
+  const ss = Math.min(skyH, cw) * 0.95, es = Math.min(seaH, cw) * 1.05;
+  SLOTS.push({ zone: 'sky', x: x0 + cw * 1.0, y: F.y + skyH * 0.5, size: ss }, { zone: 'sky', x: x0 + cw * 2.3, y: F.y + skyH * 0.5, size: ss });
+  SLOTS.push({ zone: 'sea', x: x0 + cw * 0.7, y: L.landBot + seaH * 0.5, size: es }, { zone: 'sea', x: x0 + cw * 2.2, y: L.landBot + seaH * 0.5, size: es });
+  SLOTS.push({ zone: 'boss', x: x0 + cw * 1.5, y: L.landTop + rh * 1.05, size: Math.min(cw * 1.5, rh * 1.9) });
+}
+function miniPos(i) { return { x: F.w * 0.035 + L.mini * 0.6 + i * L.mini * 1.25, y: F.y + F.h * 0.06 + L.mini * 0.95 }; }
+function srcPoint(id) {
+  if (id === S.active) return { x: L.px + L.ps * 0.42, y: L.ground - L.ps * 0.42 };
+  const autos = S.order.filter(o => S.plants[o].st === 'auto');
+  const m = miniPos(autos.indexOf(id)); return { x: m.x, y: m.y - L.mini * 0.4 };
+}
+
+/* ---------------- 손님 ---------------- */
+const bossBlock = () => S.bossT <= 12 || consumers.some(c => c.boss && c.st !== 'gone');
+function freeSlot(zone) {
+  const busy = new Set(consumers.map(c => c.slot));
+  const ok = [];
+  SLOTS.forEach((s, i) => { if (s.zone === zone && !busy.has(i) && !(zone === 'land' && s.col === 1 && bossBlock())) ok.push(i); });
+  return ok.length ? pick(ok) : -1;
+}
+function trySpawn() {
+  const n = nKinds();
+  for (let k = 0; k < 6; k++) {
+    const ki = Math.random() < 0.7 ? n - 1 - Math.floor(Math.random() * Math.min(3, n)) : Math.floor(Math.random() * n);
+    const kind = KINDS[ki], slot = freeSlot(kind.zone);
+    if (slot < 0) continue;
+    const D = Math.round(10 * kind.mul * Math.pow(1.1, S.stage) * demandMul() * rand(0.9, 1.1));
+    consumers.push({ kind, slot, D, got: 0, inc: 0, pat: (13 + 3 * Math.sqrt(kind.mul)) * patMul(), age: 0, st: 'in', enter: 0, t: 0 });
+    return;
+  }
+}
+function spawnBoss() {
+  const b = BOSSES[S.bossN % BOSSES.length]; S.bossN++;
+  const top = KINDS[nKinds() - 1].mul;
+  const D = Math.round(10 * top * Math.pow(1.1, S.stage) * 10 * demandMul());
+  consumers.push({ kind: { e: b.e, name: b.name, mul: top * 10, zone: 'boss', mv: 'pop' }, boss: b, slot: SLOTS.length - 1, D, got: 0, inc: 0, pat: 45, age: 0, st: 'in', enter: 0, t: 0 });
+  toast(`👑 ${b.name} 등장! ${b.say}`);
+  sfx.warn();
+}
+function pickTarget() {
+  const live = consumers.filter(c => c.st === 'want' && c.D - c.got - c.inc > 0);
+  if (!live.length) return null;
+  if (focus && live.includes(focus)) return focus;
+  let best = null, bl = 1e9;
+  for (const c of live) { const left = c.pat - c.age; if (left < bl) { bl = left; best = c; } }
+  return best;
+}
+function consumerPos(c) {
+  const s = SLOTS[c.slot]; let x = s.x, y = s.y;
+  if (c.st === 'in' && c.kind.mv === 'slide') x += (1 - ease(c.enter)) * (W - s.x + s.size);
+  if (c.st === 'happy') y -= ease(Math.min(1, c.t / 0.8)) * s.size * 0.5;
+  return { x, y, s: s.size };
+}
+
+/* ---------------- 전기 쏘기 ---------------- */
+function launch(id, amt, c, auto) {
+  c.inc += amt;
+  const src = srcPoint(id);
+  bolts.push({ id, amt, c, t: 0, dur: 0.28, auto, sx: src.x, sy: src.y });
+  if (id === 'coal') {
+    S.poll = Math.min(100, S.poll + 0.08 * (1 + 0.03 * S.plants.coal.lv));
+    if (!auto || Math.random() < 0.5) puff('coal', auto);
+  } else if (id === 'bio') S.poll = Math.min(100, S.poll + 0.02);
+}
+function fire() {
+  if (!running || modalOn || darkT > 0) return;
+  const id = S.active;
+  if (id === 'coal' && smogT > 0) { toastOnce('🚨 스모그 경보 중이라 화력발전소가 멈췄어요'); return; }
+  squash = 1;
+  const src = srcPoint(id);
+  for (let i = 0; i < 3; i++) parts.push({ x: src.x, y: src.y, vx: rand(-90, 90), vy: rand(-120, 20), life: 0.3, max: 0.3, c: '#fde047', r: rand(2, 4) });
+  const c = pickTarget();
+  if (!c) return;
+  const amt = tapPow(id);
+  if (id === 'hydro') S.water = Math.max(0, S.water - 0.6);
+  if (id === 'bio' && S.fuel > 0) S.fuel = Math.max(0, S.fuel - 1);
+  launch(id, amt, c, false);
+  sfx.zap();
+}
+function fireAuto(id) {
+  if (id === 'coal' && smogT > 0) return;
+  const c = pickTarget(); if (!c) return;
+  launch(id, basePow(id) * factor(id, true), c, true);
+}
+function arrive(b) {
+  const c = b.c; c.inc -= b.amt;
+  if (c.st !== 'want') return;
+  c.got += b.amt; S.energy += b.amt; if (b.id !== 'coal') S.clean += b.amt;
+  const p = consumerPos(c);
+  for (let i = 0; i < 4; i++) parts.push({ x: p.x, y: p.y, vx: rand(-80, 80), vy: rand(-80, 40), life: 0.35, max: 0.35, c: PL[b.id].col, r: rand(2, 4) });
+  if (c.got >= c.D) serve(c);
+}
+function serve(c) {
+  c.st = 'happy'; c.t = 0;
+  const coin = Math.ceil(c.D * 0.6 * (c.boss ? 1.5 : 1));
+  S.coins += coin; S.served++;
+  S.hz = Math.min(60, S.hz + (c.boss ? 0.25 : 0.012));
+  if (unlocked('bio')) S.fuel = Math.min(100, S.fuel + 5);
+  const p = consumerPos(c);
+  text(p.x, p.y - p.s * 0.3, `+${fmt(coin)}💰`, '#facc15', 18);
+  sfx.ding();
+  if (c.boss) { S.bossWins++; S.boxes++; banner('👑 보스 완료!', `${c.kind.name}에 전기를 꽉 채웠어요 · 🎁 무료 상자 1개`, '#facc15'); sfx.win(); }
+  if (focus === c) focus = null;
+  const ns = Math.floor(S.served / 12);
+  if (ns > S.stage) {
+    const before = nKinds(); S.stage = ns;
+    const after = nKinds();
+    toast(after > before ? `📈 ${S.stage + 1}단계! 새 손님 ${KINDS[after - 1].e} ${KINDS[after - 1].name}이(가) 와요` : `📈 ${S.stage + 1}단계! 전기를 더 많이 먹어요`);
+  }
+}
+function blackout(c) {
+  c.st = 'dark'; c.t = 0; S.blackouts++;
+  S.hz -= c.boss ? 0.45 : 0.06 + 0.03 * Math.sqrt(c.kind.mul);
+  toast(`🕯 정전! ${c.kind.name}에 전기가 모자랐어요`);
+  sfx.out(); shakeT = 0.25;
+  if (focus === c) focus = null;
+  if (S.hz <= 59.0) bigBlackout();
+}
+function bigBlackout() {
+  darkT = 4.5; S.bigBO++;
+  consumers = []; bolts = []; focus = null;
+  const p = S.plants[S.active], lock = Math.floor(p.lv / 5) * 5;
+  if (p.lv > lock) { p.lv--; banner('⚡ 대정전!', `전기가 모자라 도시 전체가 깜깜해졌어요 · ${PL[S.active].full} -1강`, '#ef4444'); }
+  else banner('⚡ 대정전!', '전기가 모자라 도시 전체가 깜깜해졌어요 · 🔒 안전 단계라 강화는 지켰어요', '#ef4444');
+  S.hz = 59.6; sfx.big(); shakeT = 0.6; save();
+}
+
+/* ---------------- 강화 ---------------- */
+function tryUpgrade() {
+  if (upg || !running) return;
+  const id = S.sel, p = S.plants[id];
+  if (p.st === 'locked' || p.st === 'closed') return;
+  if (p.lv >= MAXLV) { toast('최고 단계(+30)예요!'); return; }
+  const c = costOf(id);
+  if (S.coins < c) { toast('💰 전기요금이 모자라요. 전기를 더 팔아요!'); const b = $('bUp'); b.classList.remove('shk'); void b.offsetWidth; b.classList.add('shk'); return; }
+  S.coins -= c;
+  upg = { id, t: 0, dur: BOT ? 0.05 : 0.9, ch: chanceOf(id), beep: 0 };
+}
+function resolveUp() {
+  const { id, ch } = upg; upg = null;
+  const p = S.plants[id], f = PL[id];
+  S.tries++;
+  const usedLuck = S.luck > 0; if (usedLuck) S.luck--;
+  quizBonus = false; quizUsed[id] = false;
+  if (p.lv >= 1 && Math.random() < 0.0001) {
+    p.lv = 0; banner('💥 전설의 대고장!', `0.01% 확률에 걸렸어요… ${f.full} +0으로!`, '#7f1d1d'); sfx.big(); shakeT = 0.6; save(); return;
+  }
+  if (Math.random() < ch) {
+    p.lv++; S.wins++;
+    banner(`✨ 강화 성공! +${p.lv}`, p.lv % 5 === 0 ? `🔒 +${p.lv} 안전 단계 도착!` : `${f.full} 힘이 1.18배!`, '#f59e0b');
+    sfx.win();
+    const pt = id === S.active ? { x: L.px, y: L.ground - L.ps * 0.5 } : srcPoint(id);
+    for (let i = 0; i < 40; i++) { const a = rand(0, 6.28), v = rand(80, 320); parts.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.9, max: 0.9, c: `hsl(${rand(0, 360)},90%,60%)`, r: rand(3, 6) }); }
+    if (id === S.active && p.lv === EVO_LV && S.order.length < 6) toast('🔀 +10강 달성! 새 발전소로 진화할 수 있어요');
+  } else {
+    const why = pick(f.fails);
+    if (S.guard > 0) { S.guard--; banner('😓 강화 실패…', `${why} · 🔧 정기점검권이 지켜 줬어요`, '#2563eb'); }
+    else if (p.lv % 5 === 0) banner('😓 강화 실패…', `${why} · 🔒 +${p.lv} 안전 단계라 그대로예요`, '#2563eb');
+    else { p.lv--; banner('💢 강화 실패! -1강', `${why}`, '#ef4444'); shakeT = 0.3; }
+    sfx.fail();
+  }
+  save(); refreshPanel(true);
+}
+
+/* ---------------- 진화 · 폐쇄 · 나무 · 상자 ---------------- */
+function evolve(id) {
+  const prev = S.active;
+  S.plants[prev].st = 'auto';
+  S.plants[id] = { lv: 0, gen: S.order.length, st: 'active' };
+  S.order.push(id); S.active = id; S.sel = id; focus = null;
+  autoT[prev] = 0.3;
+  banner(`🔀 ${PL[id].full}로 진화!`, `${PL[prev].full}는 이제 자동으로 전기를 보내요`, '#10b981');
+  sfx.win(); save(); refreshPanel(true);
+}
+function closeCoal() {
+  const reward = costOf('coal') * 3;
+  S.plants.coal.st = 'closed'; S.coins += reward; S.poll = Math.max(0, S.poll - 25);
+  if (S.sel === 'coal') S.sel = S.active;
+  banner('🛑 화력발전소 폐쇄', `에너지 전환 보상 💰${fmt(reward)} · 하늘이 맑아져요`, '#10b981');
+  sfx.win(); save(); refreshPanel(true);
+}
+function plantTree() {
+  const c = treeCost();
+  if (S.coins < c) { toast('💰 전기요금이 모자라요'); return; }
+  S.coins -= c; S.trees++;
+  toast(`🌳 나무 ${S.trees}그루! 나무가 이산화탄소를 빨아들여 오염이 더 빨리 줄어요`);
+  sfx.coin(); save();
+}
+const PRIZES = [
+  { e: '🔧', name: '정기점검권', d: '강화에 실패해도 단계가 그대로예요', w: 25, f: () => S.guard++ },
+  { e: '🍀', name: '행운 클로버', d: '다음 강화 성공 확률 +20%', w: 25, f: () => S.luck++ },
+  { e: '🌳', name: '나무 묘목 3그루', d: '오염이 더 빨리 줄어요', w: 20, f: () => S.trees += 3 },
+  { e: '⚡', name: '번개 충전', d: '20초 동안 누르는 힘 2배', w: 15, f: () => S.boost = Math.max(0, S.boost) + 20 },
+  { e: '💰', name: '전기요금 주머니', d: '상자 값의 3배를 받아요', w: 12, f: () => S.coins += boxCost() * 3 },
+  { e: '🌟', name: '전설의 강화석', d: '주력 발전소 즉시 +1강!', w: 3, f: () => { const p = S.plants[S.active]; if (p.lv < MAXLV) p.lv++; } },
+];
+function rollPrize() { let r = Math.random() * 100; for (const p of PRIZES) { r -= p.w; if (r < 0) return p; } return PRIZES[0]; }
+
+/* ---------------- 연출 ---------------- */
+function text(x, y, t, c, size = 16) { texts.push({ x, y, t, c, size, life: 1, max: 1 }); if (texts.length > 40) texts.shift(); }
+function banner(t, sub, c) { banners = [{ t, sub, c, life: 2.2, max: 2.2 }]; }
+let toastLast = {};
+function toast(msg) {
+  if (BOT) return;
+  const box = $('toast');
+  while (box.children.length >= 3) box.firstChild.remove();
+  const d = document.createElement('div'); d.className = 'tt'; d.textContent = msg; box.appendChild(d);
+  setTimeout(() => d.remove(), 2800);
+}
+function toastOnce(msg) { const n = performance.now(); if (toastLast[msg] && n - toastLast[msg] < 2500) return; toastLast[msg] = n; toast(msg); }
+function puff(id, auto) {
+  let pts;
+  if (!auto || id === S.active) { const x = L.px, y = L.ground, s = L.ps; pts = [[x + s * 0.2, y - s * 0.8], [x + s * 0.34, y - s * 0.66]]; }
+  else { const m = srcPoint(id); pts = [[m.x, m.y - L.mini * 0.3]]; }
+  for (const [x, y] of pts) parts.push({ x, y, vx: rand(10, 30), vy: rand(-40, -20), life: 2.2, max: 2.2, c: 'smoke', r: rand(5, 9) * (auto ? 0.6 : 1) });
+}
+
+/* ---------------- 업데이트 ---------------- */
+function update(dt) {
+  T += dt; S.playT += dt;
+  // 날씨
+  windT -= dt;
+  if (windT <= 0) { windT = rand(2, 4); windTarget = S.poll >= 85 ? rand(0.1, 2.2) : rand(0.3, 1.8); }
+  wind += (windTarget - wind) * Math.min(1, dt * 0.8);
+  S.water = Math.min(100, S.water + dt * (S.poll >= 85 ? 0.8 : 2) + (rainT > 0 ? dt * 10 : 0));
+  if (rainT > 0) rainT -= dt;
+  if (unlocked('hydro')) { rainCD -= dt; if (rainCD <= 0) { rainT = 8; rainCD = rand(30, 55) * (S.poll >= 85 ? 2 : 1); toast('🌧 비가 와요! 댐에 물이 차요'); } }
+  if (S.boost > 0) S.boost = Math.max(0, S.boost - dt);
+  if (smogT > 0) smogT -= dt;
+  if (darkT > 0) darkT -= dt;
+  for (const id of ORDER_ALL) rot[id] = (rot[id] || 0) + dt * (id === 'wind' ? wind * 3 : 2);
+  // 오염: 자연이 조금씩 줄이고, 나무가 더 줄여요
+  S.poll = clamp(S.poll - (S.poll * 0.005 + S.trees * 0.05) * dt, 0, 100);
+  if (S.poll >= 99.5 && smogT <= 0 && coalRunning()) { smogT = 12; toast('🚨 스모그 경보! 화력발전소가 12초 동안 멈춰요'); sfx.big(); }
+  S.hz = Math.min(60, S.hz + 0.004 * dt);
+  // 자동 발전
+  if (darkT <= 0) for (const id of S.order) {
+    if (S.plants[id].st !== 'auto') continue;
+    autoT[id] = (autoT[id] || 0) - dt;
+    if (autoT[id] <= 0) { autoT[id] += 1 / PL[id].auto; fireAuto(id); }
+  }
+  // 손님 오기
+  if (darkT <= 0) {
+    spawnT -= dt;
+    if (spawnT <= 0) { spawnT = Math.max(0.8, 2.2 - S.stage * 0.04) * (S.poll >= 60 ? 0.8 : 1); trySpawn(); }
+    const pb = S.bossT; S.bossT -= dt;
+    if (S.bossT <= 10 && S.bossT > 0 && Math.ceil(pb) !== Math.ceil(S.bossT)) sfx.warn();
+    if (S.bossT <= 0) {
+      const busy = consumers.some(c => SLOTS[c.slot].col === 1 && SLOTS[c.slot].zone === 'land');
+      if (!busy && !consumers.some(c => c.boss)) { spawnBoss(); S.bossT = 150; } else S.bossT = 0;
+    }
+  }
+  for (const c of consumers) {
+    if (c.st === 'in') { c.enter = Math.min(1, c.enter + dt * 2.2); if (c.enter >= 1) c.st = 'want'; }
+    else if (c.st === 'want') { c.age += dt; if (c.age >= c.pat) blackout(c); }
+    else { c.t += dt; if (c.t > (c.st === 'happy' ? 0.8 : 1.4)) c.st = 'gone'; }
+  }
+  consumers = consumers.filter(c => c.st !== 'gone');
+  for (const b of bolts) { b.t += dt / b.dur; if (b.t >= 1) { arrive(b); b.done = true; } }
+  bolts = bolts.filter(b => !b.done);
+  for (const p of parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.c !== 'smoke') p.vy += 300 * dt; }
+  parts = parts.filter(p => p.life > 0); if (parts.length > 500) parts.splice(0, parts.length - 500);
+  if (unlocked('geo') && Math.random() < dt * 3) steam();
+  for (const t of texts) { t.life -= dt; t.y -= 30 * dt; }
+  texts = texts.filter(t => t.life > 0);
+  for (const b of banners) b.life -= dt;
+  banners = banners.filter(b => b.life > 0);
+  if (squash > 0) squash = Math.max(0, squash - dt * 8);
+  if (shakeT > 0) shakeT -= dt;
+  if (upg) { upg.t += dt; const k = Math.floor(upg.t / 0.15); if (k !== upg.beep) { upg.beep = k; sfx.charge(upg.t / upg.dur); } if (upg.t >= upg.dur) resolveUp(); }
+  // 탄소중립 엔딩
+  if (!S.ending && S.order.length === 6 && S.plants.coal.st === 'closed' && S.poll < 20) { S.ending = true; save(); showEnding(); }
+  if (BOT) botStep(dt);
+  saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
+}
+function steam() {
+  const pts = [];
+  if (S.active === 'geo') pts.push([L.px - L.ps * 0.29, L.ground - L.ps * 0.62]);
+  else if (S.plants.geo.st === 'auto') { const m = srcPoint('geo'); pts.push([m.x, m.y - L.mini * 0.3]); }
+  for (const [x, y] of pts) parts.push({ x, y, vx: rand(-8, 8), vy: rand(-35, -20), life: 2, max: 2, c: 'steam', r: rand(5, 9) });
+}
+
+/* ---------------- 그리기 도구 ---------------- */
+function hex2rgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+function mix(a, b, t) { const A = hex2rgb(a), B = hex2rgb(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], clamp(t, 0, 1)))).join(',')})`; }
+function ol(g, s) { g.lineWidth = Math.max(1.5, s * 0.022); g.strokeStyle = '#111'; g.lineJoin = 'round'; g.lineCap = 'round'; }
+function box(g, x, y, w, h, fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+function poly(g, pts, fill) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); }
+function circ(g, x, y, r, fill, stroke = true) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); if (stroke) g.stroke(); }
+function tierColor(lv, t) { const tier = Math.floor(lv / 5); return tier >= 5 ? `hsl(${(t * 140) % 360},90%,60%)` : ['#e2e8f0', '#d97706', '#94a3b8', '#facc15', '#22d3ee'][tier]; }
+
+/* ---------------- 발전소 그림 (x,y = 바닥 가운데, s = 크기) ---------------- */
+function drawPlant(g, id, x, y, s, lv, t, o = {}) {
+  const tier = Math.floor(lv / 5);
+  if (tier >= 1 && !o.noAura) {
+    const c = tierColor(lv, t), gr = g.createRadialGradient(x, y - s * 0.45, s * 0.05, x, y - s * 0.45, s * (0.65 + 0.05 * tier));
+    gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.save(); g.globalAlpha = 0.5 + 0.1 * Math.sin(t * 4); g.fillStyle = gr; g.beginPath(); g.arc(x, y - s * 0.45, s * (0.65 + 0.05 * tier), 0, 6.29); g.fill(); g.restore();
+    if (tier >= 3) for (let i = 0; i < 2 + tier; i++) {
+      const a = t * 1.2 + i * 6.28 / (2 + tier), r = s * 0.62;
+      star(g, x + Math.cos(a) * r, y - s * 0.45 + Math.sin(a) * r * 0.55, s * 0.04 * (1 + 0.3 * Math.sin(t * 6 + i)), c);
+    }
+  }
+  ol(g, s);
+  const W2 = o.water != null ? o.water : 100;
+  switch (id) {
+    case 'coal': {
+      g.fillStyle = '#1f2937'; g.beginPath(); g.moveTo(x - s * 0.62, y); g.quadraticCurveTo(x - s * 0.52, y - s * 0.22, x - s * 0.4, y); g.closePath(); g.fill(); g.stroke();
+      box(g, x - s * 0.4, y - s * 0.42, s * 0.52, s * 0.42, '#cbd5e1');
+      poly(g, [[x - s * 0.44, y - s * 0.42], [x - s * 0.14, y - s * 0.57], [x + s * 0.16, y - s * 0.42]], '#64748b');
+      for (let i = 0; i < 3; i++) box(g, x - s * 0.34 + i * s * 0.15, y - s * 0.32, s * 0.09, s * 0.11, o.dim ? '#475569' : '#fde047');
+      box(g, x - s * 0.2, y - s * 0.15, s * 0.1, s * 0.15, '#475569');
+      for (const [cx, h] of [[x + s * 0.2, 0.8], [x + s * 0.34, 0.66]]) {
+        const w = s * 0.1, top = y - s * h;
+        box(g, cx - w / 2, top, w, s * h, '#f1f5f9');
+        g.fillStyle = '#ef4444'; for (let k = 0; k < 3; k++) g.fillRect(cx - w / 2 + 1, top + s * h * (0.06 + k * 0.3), w - 2, s * 0.06);
+        g.strokeRect(cx - w / 2, top, w, s * h);
+      }
+      break;
+    }
+    case 'hydro': {
+      const lvH = s * (0.12 + 0.52 * W2 / 100);
+      g.fillStyle = '#7dd3fc'; g.fillRect(x - s * 0.62, y - lvH, s * 0.5, lvH);
+      g.strokeStyle = '#0369a1'; g.beginPath(); for (let i = 0; i <= 10; i++) { const xx = x - s * 0.62 + i * s * 0.05; g.lineTo(xx, y - lvH + Math.sin(t * 3 + i) * s * 0.01); } g.stroke();
+      ol(g, s);
+      poly(g, [[x - s * 0.15, y - s * 0.72], [x - s * 0.02, y - s * 0.72], [x + s * 0.2, y], [x - s * 0.15, y]], '#d6d3d1');
+      g.beginPath(); for (let k = 1; k < 4; k++) { const yy = y - s * 0.72 + k * s * 0.18; g.moveTo(x - s * 0.15, yy); g.lineTo(x - s * 0.02 + k * s * 0.055, yy); } g.stroke();
+      if (W2 > 5) {
+        g.fillStyle = '#38bdf8'; g.beginPath(); g.moveTo(x - s * 0.02, y - s * 0.5); g.lineTo(x + s * 0.06, y - s * 0.5); g.lineTo(x + s * 0.24, y); g.lineTo(x + s * 0.13, y); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.85)';
+        for (let k = 0; k < 4; k++) { const u = ((t * 1.6 + k / 4) % 1); g.fillRect(x + s * (0.0 + u * 0.16), y - s * 0.5 + u * s * 0.48, s * 0.05, s * 0.025); }
+      }
+      box(g, x + s * 0.2, y - s * 0.26, s * 0.26, s * 0.26, '#e2e8f0');
+      poly(g, [[x + s * 0.18, y - s * 0.26], [x + s * 0.33, y - s * 0.36], [x + s * 0.48, y - s * 0.26]], '#0ea5e9');
+      wheel(g, x + s * 0.33, y - s * 0.12, s * 0.07, t * 3, '#94a3b8');
+      g.fillStyle = '#38bdf8'; g.fillRect(x + s * 0.24, y - s * 0.02, s * 0.4, s * 0.03);
+      break;
+    }
+    case 'wind': {
+      turbine(g, x - s * 0.4, y, s * 0.6, rot.wind * 0.9 + 1, true);
+      turbine(g, x + s * 0.02, y, s, rot.wind || 0, false);
+      break;
+    }
+    case 'geo': {
+      g.fillStyle = '#ea580c'; g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 3);
+      g.beginPath(); g.ellipse(x, y + s * 0.02, s * 0.55, s * 0.05, 0, 0, 6.29); g.fill(); g.globalAlpha = 1;
+      poly(g, [[x + s * 0.05, y], [x + s * 0.32, y - s * 0.55], [x + s * 0.42, y - s * 0.52], [x + s * 0.62, y]], '#a8a29e');
+      poly(g, [[x + s * 0.3, y - s * 0.52], [x + s * 0.32, y - s * 0.55], [x + s * 0.42, y - s * 0.52], [x + s * 0.4, y - s * 0.47], [x + s * 0.34, y - s * 0.49]], '#f97316');
+      g.beginPath(); g.moveTo(x - s * 0.5, y); g.quadraticCurveTo(x - s * 0.36, y - s * 0.33, x - s * 0.44, y - s * 0.62); g.lineTo(x - s * 0.14, y - s * 0.62); g.quadraticCurveTo(x - s * 0.22, y - s * 0.33, x - s * 0.08, y); g.closePath(); g.fillStyle = '#e7e5e4'; g.fill(); g.stroke();
+      g.fillStyle = '#f97316'; g.fillRect(x - s * 0.44, y - s * 0.5, s * 0.3, s * 0.04);
+      box(g, x - s * 0.04, y - s * 0.3, s * 0.36, s * 0.3, '#fed7aa');
+      for (let i = 0; i < 2; i++) box(g, x + s * 0.02 + i * s * 0.15, y - s * 0.22, s * 0.09, s * 0.09, o.dim ? '#475569' : '#fde047');
+      g.lineWidth = s * 0.035; g.strokeStyle = '#64748b';
+      g.beginPath(); g.moveTo(x - s * 0.1, y - s * 0.1); g.lineTo(x - s * 0.04, y - s * 0.1); g.moveTo(x + s * 0.32, y - s * 0.08); g.lineTo(x + s * 0.4, y - s * 0.08); g.lineTo(x + s * 0.4, y + s * 0.03); g.stroke();
+      ol(g, s);
+      break;
+    }
+    case 'ocean': {
+      const tn = clamp((tide() - 0.3) / 1.3, 0, 1);
+      const sea = s * (0.1 + 0.26 * tn);
+      g.fillStyle = '#0ea5e9'; g.fillRect(x - s * 0.66, y - sea, s * 0.36, sea);
+      g.fillStyle = '#7dd3fc'; g.fillRect(x + s * 0.24, y - s * 0.2, s * 0.42, s * 0.2);
+      g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, s * 0.012);
+      g.beginPath(); for (let i = 0; i <= 8; i++) { const xx = x - s * 0.66 + i * s * 0.045; g.lineTo(xx, y - sea + Math.sin(t * 4 + i * 1.3) * s * 0.012); } g.stroke();
+      ol(g, s);
+      box(g, x - s * 0.3, y - s * 0.34, s * 0.54, s * 0.34, '#cbd5e1');
+      for (let i = 0; i < 4; i++) {
+        box(g, x - s * 0.26 + i * s * 0.125, y - s * 0.2, s * 0.08, s * 0.16, '#334155');
+        g.strokeStyle = '#e0f2fe'; g.lineWidth = s * 0.012; g.beginPath();
+        const ph = (t * 2 + i * 0.3) % 1; g.moveTo(x - s * 0.24 + i * s * 0.125 + ph * s * 0.04, y - s * 0.17); g.lineTo(x - s * 0.24 + i * s * 0.125 + ph * s * 0.04, y - s * 0.07); g.stroke();
+        ol(g, s);
+      }
+      box(g, x - s * 0.05, y - s * 0.52, s * 0.2, s * 0.18, '#f8fafc');
+      g.beginPath(); g.moveTo(x + s * 0.12, y - s * 0.52); g.lineTo(x + s * 0.12, y - s * 0.7); g.stroke();
+      poly(g, [[x + s * 0.12, y - s * 0.7], [x + s * 0.24, y - s * 0.66], [x + s * 0.12, y - s * 0.62]], '#2dd4bf');
+      wheel(g, x + s * 0.05, y - s * 0.43, s * 0.05, t * 3 * (tn + 0.3), '#94a3b8');
+      break;
+    }
+    case 'bio': {
+      g.fillStyle = '#92400e'; g.beginPath(); g.moveTo(x - s * 0.66, y); g.quadraticCurveTo(x - s * 0.58, y - s * 0.16, x - s * 0.48, y); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fb923c'; circ(g, x - s * 0.6, y - s * 0.06, s * 0.025, '#facc15', false); circ(g, x - s * 0.55, y - s * 0.1, s * 0.022, '#84cc16', false);
+      g.lineWidth = s * 0.04; g.strokeStyle = '#64748b'; g.beginPath(); g.moveTo(x - s * 0.3, y - s * 0.2); g.lineTo(x + s * 0.3, y - s * 0.2); g.stroke(); ol(g, s);
+      for (const [cx, r] of [[x - s * 0.3, s * 0.17], [x + s * 0.02, s * 0.21]]) {
+        box(g, cx - r, y - s * 0.12, r * 2, s * 0.12, '#a8a29e');
+        g.beginPath(); g.arc(cx, y - s * 0.12, r, Math.PI, 0); g.closePath(); g.fillStyle = '#4ade80'; g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(cx - r * 0.35, y - s * 0.12 - r * 0.5, r * 0.18, 0, 6.29); g.fill();
+      }
+      box(g, x + s * 0.24, y - s * 0.28, s * 0.24, s * 0.28, '#dcfce7');
+      g.beginPath(); g.moveTo(x + s * 0.42, y - s * 0.28); g.lineTo(x + s * 0.42, y - s * 0.46); g.stroke();
+      const fl = 0.8 + 0.3 * Math.sin(t * 12);
+      poly(g, [[x + s * 0.39, y - s * 0.46], [x + s * 0.42, y - s * (0.46 + 0.1 * fl)], [x + s * 0.45, y - s * 0.46]], '#f97316');
+      circ(g, x + s * 0.36, y - s * 0.16, s * 0.055, '#22c55e');
+      g.fillStyle = '#fff'; g.font = `${Math.round(s * 0.07)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♻', x + s * 0.36, y - s * 0.16);
+      break;
+    }
+  }
+  if (o.badge) {
+    const c = tierColor(lv, t), fs = Math.max(12, s * 0.12), txt = `+${lv}`;
+    g.font = `900 ${fs}px sans-serif`; const tw = g.measureText(txt).width + fs * 0.8;
+    const by = y - s * (id === 'coal' ? 0.98 : 0.92);
+    g.fillStyle = c; g.strokeStyle = '#111'; g.lineWidth = 2.5;
+    g.beginPath(); g.roundRect ? g.roundRect(x - tw / 2, by - fs * 0.7, tw, fs * 1.4, fs * 0.4) : g.rect(x - tw / 2, by - fs * 0.7, tw, fs * 1.4); g.fill(); g.stroke();
+    g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, by + 1);
+  }
+}
+function turbine(g, x, y, s, a, back) {
+  ol(g, s);
+  const top = y - s * 0.8;
+  poly(g, [[x - s * 0.045, y], [x - s * 0.02, top], [x + s * 0.02, top], [x + s * 0.045, y]], back ? '#e2e8f0' : '#f8fafc');
+  box(g, x - s * 0.05, top - s * 0.04, s * 0.14, s * 0.07, '#e2e8f0');
+  const hx = x - s * 0.05, hy = top - s * 0.005;
+  for (let i = 0; i < 3; i++) {
+    const an = a + i * 2.094, c = Math.cos(an), sn = Math.sin(an), L2 = s * 0.42, w = s * 0.04;
+    poly(g, [[hx - sn * w, hy + c * w], [hx + c * L2, hy + sn * L2], [hx + sn * w, hy - c * w]], '#fff');
+    g.fillStyle = '#ef4444'; g.beginPath(); g.arc(hx + c * L2 * 0.92, hy + sn * L2 * 0.92, s * 0.015, 0, 6.29); g.fill();
+  }
+  circ(g, hx, hy, s * 0.035, '#94a3b8');
+}
+function wheel(g, x, y, r, a, c) {
+  circ(g, x, y, r, c);
+  g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(x, y); g.lineTo(x + Math.cos(a + i * 1.57) * r, y + Math.sin(a + i * 1.57) * r); } g.stroke();
+}
+function star(g, x, y, r, c) {
+  g.save(); g.fillStyle = c; g.strokeStyle = '#111'; g.lineWidth = 1.2; g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.35 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+function tower(g, x, top, base) {
+  const h = base - top, w = h * 0.18;
+  g.strokeStyle = '#334155'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(x - w, base); g.lineTo(x - w * 0.15, top); g.lineTo(x + w * 0.15, top); g.lineTo(x + w, base); g.stroke();
+  g.lineWidth = 1.4; g.beginPath();
+  for (let i = 0; i < 5; i++) { const y1 = top + h * i / 5, y2 = top + h * (i + 1) / 5, a1 = lerp(w * 0.15, w, i / 5), a2 = lerp(w * 0.15, w, (i + 1) / 5); g.moveTo(x - a1, y1); g.lineTo(x + a2, y2); g.moveTo(x + a1, y1); g.lineTo(x - a2, y2); }
+  g.moveTo(x - w * 0.7, top + h * 0.12); g.lineTo(x + w * 0.7, top + h * 0.12); g.moveTo(x - w * 0.55, top + h * 0.3); g.lineTo(x + w * 0.55, top + h * 0.3);
+  g.stroke();
+}
+function wire(g, x1, y1, x2, y2, c, w) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2, Math.max(y1, y2) + Math.abs(x2 - x1) * 0.08, x2, y2); g.stroke(); }
+function onWire(x1, y1, x2, y2, u) { const cx = (x1 + x2) / 2, cy = Math.max(y1, y2) + Math.abs(x2 - x1) * 0.08, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; return [a * x1 + b * cx + c * x2, a * y1 + b * cy + c * y2]; }
+
+/* ---------------- 그리기 ---------------- */
+function draw() {
+  const g = ctx;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (shakeT > 0) g.translate(rand(-5, 5) * shakeT * 3, rand(-5, 5) * shakeT * 3);
+  const p = S.poll / 100;
+  // 하늘: 오염이 쌓이면 회색 → 주황
+  let skyTop = p < 0.6 ? mix('#38bdf8', '#9ca3af', p / 0.6) : mix('#9ca3af', '#c2410c', (p - 0.6) / 0.4);
+  let skyBot = p < 0.6 ? mix('#e0f2fe', '#d6d3d1', p / 0.6) : mix('#d6d3d1', '#fdba74', (p - 0.6) / 0.4);
+  const sg = g.createLinearGradient(0, F.y, 0, L.horizon); sg.addColorStop(0, skyTop); sg.addColorStop(1, skyBot);
+  g.fillStyle = sg; g.fillRect(0, 0, W, H);
+  // 해
+  g.fillStyle = mix('#fde047', '#fb923c', p); g.globalAlpha = 1 - p * 0.5;
+  g.beginPath(); g.arc(F.w * 0.4, F.y + F.h * 0.1, Math.min(F.w, F.h) * 0.045, 0, 6.29); g.fill(); g.globalAlpha = 1;
+  // 구름
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i * 0.31 + T * 0.006 * (i + 1)) % 1.2 - 0.1) * W, cy = F.y + F.h * (0.06 + 0.05 * (i % 2)), r = F.h * 0.04;
+    g.fillStyle = p > 0.3 ? mix('#ffffff', '#78716c', p) : '#fff'; g.globalAlpha = 0.85;
+    g.beginPath(); g.arc(cx, cy, r, 0, 6.29); g.arc(cx + r, cy - r * 0.4, r * 1.2, 0, 6.29); g.arc(cx + r * 2.1, cy, r * 0.9, 0, 6.29); g.fill(); g.globalAlpha = 1;
+  }
+  // 땅·바다
+  g.fillStyle = mix('#86efac', '#a8a29e', p * 0.9); g.fillRect(0, L.horizon, W, F.y + F.h - L.horizon);
+  g.fillStyle = mix('#4ade80', '#78716c', p * 0.9); g.fillRect(0, L.horizon, W, 6);
+  g.fillStyle = '#fde68a'; g.fillRect(L.seaX - 6, L.landBot - 6, W, 10);
+  g.fillStyle = mix('#38bdf8', '#64748b', p * 0.8); g.fillRect(L.seaX, L.landBot, W, F.y + F.h - L.landBot);
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2;
+  for (let i = 0; i < 5; i++) { const wy = L.landBot + 10 + i * 12; if (wy > F.y + F.h) break; g.beginPath(); for (let x = L.seaX; x < W; x += 16) g.lineTo(x, wy + Math.sin(x * 0.05 + T * 2 + i) * 2); g.stroke(); }
+  // 나무
+  const nt = Math.min(S.trees, 14);
+  for (let i = 0; i < nt; i++) { const tx = F.w * 0.47 + (i % 7) * F.w * 0.075, ty = L.horizon + 8 + Math.floor(i / 7) * 10; g.font = `${Math.round(F.h * 0.045)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('🌳', tx, ty); }
+  // 전선
+  const tt = { x: L.towerX, y: L.towerTop };
+  tower(g, L.towerX, L.towerTop, L.ground);
+  const src = srcPoint(S.active);
+  wire(g, src.x, src.y, tt.x, tt.y, '#1e293b', 2);
+  const autos = S.order.filter(o => S.plants[o].st === 'auto');
+  autos.forEach(id => { const s2 = srcPoint(id); wire(g, s2.x, s2.y, tt.x, tt.y, 'rgba(30,41,59,.5)', 1.5); });
+  const busy = new Set(consumers.map(c => c.slot));
+  SLOTS.forEach((s, i) => { if (s.zone === 'boss' && !busy.has(i)) return; wire(g, tt.x, tt.y, s.x - s.size * 0.05, s.y - s.size * 0.3, busy.has(i) ? 'rgba(30,41,59,.75)' : 'rgba(30,41,59,.18)', busy.has(i) ? 1.6 : 1); });
+  // 자동 발전소(작게)
+  autos.forEach((id, i) => {
+    const m = miniPos(i), pl = S.plants[id], sz = L.mini;
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.strokeStyle = '#111'; g.lineWidth = 2;
+    g.fillRect(m.x - sz * 0.6, m.y - sz * 1.0, sz * 1.2, sz * 1.15); g.strokeRect(m.x - sz * 0.6, m.y - sz * 1.0, sz * 1.2, sz * 1.15);
+    drawPlant(g, id, m.x + sz * 0.05, m.y, sz * 0.9, pl.lv, T, { noAura: true, water: S.water, dim: id === 'coal' && smogT > 0 });
+    g.font = `900 ${clamp(sz * 0.17, 10, 15)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#111';
+    g.fillText(`${PL[id].name} +${pl.lv}`, m.x, m.y + sz * 0.17);
+    if (id === 'coal' && smogT > 0) { g.fillStyle = '#ef4444'; g.fillText('멈춤', m.x, m.y - sz * 0.6); }
+  });
+  // 주력 발전소
+  {
+    const a = S.active, pl = S.plants[a];
+    let x = L.px, y = L.ground, s = L.ps * (1 + pl.lv * 0.004);
+    g.save();
+    if (upg && upg.id === a) g.translate(rand(-3, 3) * (upg.t / upg.dur + 0.3), rand(-2, 2));
+    g.translate(x, y); g.scale(1 + squash * 0.04, 1 - squash * 0.06); g.translate(-x, -y);
+    drawPlant(g, a, x, y, s, pl.lv, T, { badge: true, water: S.water, dim: a === 'coal' && smogT > 0 });
+    g.restore();
+    // 변압기(전기가 나가는 곳)
+    g.fillStyle = '#facc15'; g.strokeStyle = '#111'; g.lineWidth = 2; g.fillRect(src.x - 7, src.y - 7, 14, 14); g.strokeRect(src.x - 7, src.y - 7, 14, 14);
+    g.font = `900 ${clamp(L.ps * 0.06, 12, 17)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#111';
+    g.fillText(`${PL[a].full} · 눌러서 ⚡ 보내기`, x, y + 6 > F.y + F.h - 16 ? F.y + F.h - 18 : y + 6);
+    if (a === 'coal' && smogT > 0) { g.fillStyle = '#ef4444'; g.font = `900 ${L.ps * 0.1}px sans-serif`; g.fillText(`🚨 멈춤 ${Math.ceil(smogT)}초`, x, y - L.ps * 1.15); }
+    if (upg && upg.id === a) { g.font = `${L.ps * 0.22}px sans-serif`; g.textBaseline = 'middle'; g.save(); g.translate(x + L.ps * 0.35, y - L.ps * 0.9); g.rotate(Math.sin(upg.t * 25) * 0.6); g.fillText('🔨', 0, 0); g.restore(); }
+  }
+  // 손님
+  for (const c of consumers) drawConsumer(g, c);
+  // 번개
+  for (const b of bolts) {
+    const tp = { x: L.towerX, y: L.towerTop }, cp = consumerPos(b.c), tx = cp.x, ty = cp.y - cp.s * 0.1;
+    const at = u => u < 0.5 ? onWire(b.sx, b.sy, tp.x, tp.y, u * 2) : onWire(tp.x, tp.y, tx, ty, (u - 0.5) * 2);
+    const col = PL[b.id].col, r = b.auto ? 4 : 6;
+    for (let k = 3; k >= 0; k--) { const u = Math.max(0, b.t - k * 0.05), [px, py] = at(u); g.globalAlpha = 1 - k * 0.22; circ(g, px, py, r * (1 - k * 0.15), k ? col : '#fff', false); }
+    g.globalAlpha = 1;
+    const [px, py] = at(b.t); g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(px, py, r + 2, 0, 6.29); g.stroke();
+  }
+  // 입자
+  for (const q of parts) {
+    const a = q.life / q.max;
+    if (q.c === 'smoke' || q.c === 'steam') {
+      g.globalAlpha = a * (q.c === 'smoke' ? 0.55 : 0.6); g.fillStyle = q.c === 'smoke' ? '#44403c' : '#ffffff';
+      g.beginPath(); g.arc(q.x, q.y, q.r * (2 - a), 0, 6.29); g.fill();
+    } else { g.globalAlpha = a; g.fillStyle = q.c; g.fillRect(q.x - q.r / 2, q.y - q.r / 2, q.r, q.r); }
+  }
+  g.globalAlpha = 1;
+  // 비
+  if (rainT > 0) { g.strokeStyle = 'rgba(30,64,175,.45)'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 70; i++) { const rx = (i * 97 + T * 400) % W, ry = F.y + ((i * 53 + T * 700) % F.h); g.moveTo(rx, ry); g.lineTo(rx - 4, ry + 12); } g.stroke(); }
+  // 뿌연 공기
+  if (p > 0.05) { g.fillStyle = `rgba(120,100,80,${p * 0.28})`; g.fillRect(0, F.y, W, F.h); }
+  // 떠오르는 글자
+  for (const t of texts) { g.globalAlpha = Math.min(1, t.life * 2); outlineText(g, t.t, t.x, t.y, t.size, t.c); }
+  g.globalAlpha = 1;
+  // 보스 경고
+  if (S.bossT <= 10 && S.bossT > 0 && darkT <= 0) {
+    const b = BOSSES[S.bossN % BOSSES.length];
+    g.fillStyle = `rgba(239,68,68,${0.15 + 0.15 * Math.sin(T * 10)})`; g.fillRect(0, F.y, W, F.h);
+    outlineText(g, `⚠ ${Math.ceil(S.bossT)}초 뒤 ${b.e} ${b.name}이(가) 와요!`, W / 2, F.y + F.h * 0.2, Math.max(18, F.h * 0.06), '#fff');
+  }
+  // 대정전
+  if (darkT > 0) {
+    g.fillStyle = `rgba(2,6,23,${Math.min(0.88, darkT)})`; g.fillRect(0, F.y, W, F.h);
+    outlineText(g, '🕯 대정전 🕯', W / 2, F.y + F.h * 0.42, Math.max(30, F.h * 0.1), '#fde047');
+    outlineText(g, `${Math.ceil(darkT)}초 뒤 다시 전기가 들어와요`, W / 2, F.y + F.h * 0.56, Math.max(16, F.h * 0.045), '#fff');
+  }
+  // 강화 결과
+  for (const b of banners) {
+    const a = Math.min(1, b.life / 0.4), k = 1 + Math.max(0, (b.life - b.max + 0.2)) * 2;
+    g.globalAlpha = a;
+    const fs = Math.max(24, Math.min(F.h * 0.09, W * 0.06)) * k;
+    outlineText(g, b.t, W / 2, F.y + F.h * 0.33, fs, b.c);
+    outlineText(g, b.sub, W / 2, F.y + F.h * 0.33 + fs * 0.95, Math.max(15, fs * 0.42), '#fff');
+    g.globalAlpha = 1;
+  }
+  if (upg) {
+    const pct = Math.round(upg.ch * 100);
+    outlineText(g, `🔨 강화 중${'.'.repeat(1 + Math.floor(upg.t * 5) % 3)} (성공 ${pct}%)`, W / 2, F.y + F.h * 0.33, Math.max(20, F.h * 0.06), '#fde047');
+  }
+}
+function outlineText(g, t, x, y, size, c) {
+  g.font = `900 ${size}px 'Pretendard','Malgun Gothic',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = Math.max(3, size * 0.16); g.strokeStyle = '#111'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);
+}
+function drawConsumer(g, c) {
+  const { x, y, s } = consumerPos(c);
+  let sc = 1;
+  if (c.st === 'in' && c.kind.mv === 'pop') sc = ease(c.enter) * (1 + 0.15 * Math.sin(c.enter * Math.PI));
+  const left = 1 - c.age / c.pat, danger = c.st === 'want' && left < 0.3;
+  const jx = danger ? Math.sin(T * 40) * 2 : 0;
+  g.save();
+  if (c.st === 'happy') { g.globalAlpha = 1 - c.t / 0.8; const gl = g.createRadialGradient(x, y, 0, x, y, s * 0.6); gl.addColorStop(0, 'rgba(253,224,71,.9)'); gl.addColorStop(1, 'rgba(253,224,71,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, s * 0.6, 0, 6.29); g.fill(); sc = 1.15; }
+  if (c.boss) { g.fillStyle = 'rgba(255,255,255,.55)'; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - s * 0.05, s * 0.42, 0, 6.29); g.fill(); g.stroke(); }
+  if (c.st === 'dark') g.globalAlpha = 0.45;
+  g.font = `${Math.round(s * (c.boss ? 0.55 : 0.5) * sc)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (c.kind.zone === 'land' && c.kind.mv === 'slide') { g.save(); g.translate(x + jx, y - s * 0.05); g.scale(-1, 1); g.fillText(c.kind.e, 0, 0); g.restore(); }
+  else g.fillText(c.kind.e, x + jx, y - s * 0.05);
+  g.globalAlpha = 1;
+  if (c.st === 'dark') { g.font = `${Math.round(s * 0.28)}px sans-serif`; g.fillText('🕯️', x, y - s * 0.32); }
+  if (c.st === 'happy') outlineText(g, '냠! 😋', x, y - s * 0.38, Math.max(14, s * 0.16), '#fde047');
+  if (c.st === 'want' || c.st === 'in') {
+    if (S.poll >= 30 && c.kind.zone === 'land' && c.kind.mv === 'pop' && !c.boss) { g.font = `${Math.round(s * 0.16)}px sans-serif`; g.fillText('😷', x + s * 0.24, y - s * 0.26); }
+    const bw = s * (c.boss ? 0.8 : 0.72), bh = Math.max(9, s * 0.09), bx = x - bw / 2, by = y + s * 0.24;
+    g.fillStyle = '#fff'; g.fillRect(bx, by, bw, bh);
+    g.fillStyle = '#facc15'; g.fillRect(bx, by, bw * clamp(c.got / c.D, 0, 1), bh);
+    g.strokeStyle = '#111'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+    const fs = Math.max(10, bh * 0.95);
+    g.font = `900 ${fs}px sans-serif`; g.fillStyle = '#111'; g.textBaseline = 'middle';
+    g.fillText(`⚡${fmt(Math.max(0, c.D - c.got))}`, x, by + bh / 2 + 1);
+    const pb = by + bh + 3;
+    g.fillStyle = '#e5e7eb'; g.fillRect(bx, pb, bw, 5);
+    g.fillStyle = left > 0.5 ? '#22c55e' : left > 0.3 ? '#f59e0b' : '#ef4444'; g.fillRect(bx, pb, bw * clamp(left, 0, 1), 5);
+    if (danger) outlineText(g, '!', x + s * 0.3, y - s * 0.3, Math.max(16, s * 0.2), '#ef4444');
+    if (c.boss) outlineText(g, `👑 ${c.kind.name}`, x, y - s * 0.42, Math.max(14, s * 0.1), '#fde047');
+    if (focus === c) { g.setLineDash([6, 5]); g.strokeStyle = '#111'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, s * 0.42, 0, 6.29); g.stroke(); g.setLineDash([]); }
+  }
+  g.restore();
+}
+
+/* ---------------- 화면 위·아래 칸 ---------------- */
+const tabEls = {};
+function buildTabs() {
+  const box = $('tabs'); box.innerHTML = '';
+  for (const id of ORDER_ALL) {
+    const b = document.createElement('div'); b.className = 'tab';
+    b.addEventListener('click', () => { if (S.plants[id].st === 'locked') { toast(`🔒 ${PL[id].full}: 주력 발전소를 +10강으로 만들면 고를 수 있어요`); } S.sel = id; refreshPanel(true); });
+    box.appendChild(b); tabEls[id] = b;
+  }
+}
+let panelT = 0;
+function refreshPanel(force) {
+  for (const id of ORDER_ALL) {
+    const p = S.plants[id], b = tabEls[id];
+    const st = { locked: '잠김', active: `주력 +${p.lv}`, auto: `자동 +${p.lv}`, closed: '폐쇄' }[p.st];
+    const html = `${PL[id].icon} ${PL[id].name}<small>${st}</small>`;
+    if (b.innerHTML !== html) b.innerHTML = html;
+    b.className = 'tab' + (S.sel === id ? ' sel' : '') + (p.st === 'locked' ? ' locked' : '') + (p.st === 'closed' ? ' closed' : '');
+  }
+  const id = S.sel, p = S.plants[id], f = PL[id];
+  $('pname').textContent = p.st === 'locked' ? `🔒 ${f.full}` : p.st === 'closed' ? `🛑 ${f.full} (폐쇄)` : `${f.icon} ${f.full} +${p.lv} ${p.st === 'active' ? '· 주력' : '· 자동'}`;
+  let st = '';
+  if (p.st === 'active') st = `누를 때마다 ⚡${fmt(tapPow(id))} · ${f.trait}`;
+  else if (p.st === 'auto') st = `자동으로 1초에 ⚡${fmt(autoPerSec(id))} (누르기는 안 돼요, 강화는 돼요)` + (id === 'coal' ? ' · 계속 연기를 내요' : '');
+  else if (p.st === 'locked') st = `${f.desc} 👍 ${f.good} 👎 ${f.bad}`;
+  else st = '폐쇄했어요. 연기가 사라져 하늘이 맑아져요.';
+  if (p.st === 'active' || p.st === 'auto') st += `<br>${p.lv % 5 === 0 ? `🔒 안전 단계: 실패해도 +${p.lv} 그대로` : '실패하면 -1강!'}`;
+  if (id === 'hydro' && unlocked(id)) st += ` · 💧 댐 물 ${Math.round(S.water)}%${rainT > 0 ? ' 🌧' : ''}`;
+  if (id === 'wind' && unlocked(id)) st += ` · 💨 바람 ${wind.toFixed(1)}배`;
+  if (id === 'ocean' && unlocked(id)) st += ` · 🌊 지금 ${tide().toFixed(1)}배`;
+  if (id === 'bio' && unlocked(id)) st += ` · 🍂 연료 ${Math.round(S.fuel)}`;
+  const it = [];
+  if (S.guard) it.push(`🔧 정기점검권 ${S.guard}`); if (S.luck) it.push(`🍀 클로버 ${S.luck}`); if (S.boost > 0) it.push(`⚡2배 ${Math.ceil(S.boost)}초`);
+  if (it.length) st += `<br>${it.join(' · ')}`;
+  if ($('pstat').innerHTML !== st) $('pstat').innerHTML = st;
+  const can = p.st === 'active' || p.st === 'auto';
+  const bu = $('bUp');
+  bu.disabled = !can || p.lv >= MAXLV;
+  bu.classList.toggle('busy', !!upg);
+  $('upSub').textContent = !can ? (p.st === 'locked' ? '아직 잠겨 있어요' : '폐쇄됨') : p.lv >= MAXLV ? '최고 단계!' : upg ? '두근두근…' : `성공 ${Math.round(chanceOf(id) * 100)}% · 💰${fmt(costOf(id))}`;
+  $('bQuiz').disabled = !can || !!quizUsed[id] || p.lv >= MAXLV;
+  $('quizSub').textContent = quizBonus === id ? '✅ +15% 적용 중' : quizUsed[id] ? '다음 강화 뒤에 다시' : '퀴즈 맞히면 +15%';
+  $('boxSub').textContent = S.boxes > 0 ? `무료 ${S.boxes}개!` : `💰${fmt(boxCost())}`;
+  $('treeSub').textContent = `💰${fmt(treeCost())} · ${S.trees}그루`;
+  $('bEvo').style.display = canEvolve() ? '' : 'none';
+  $('bClose').style.display = S.plants.coal.st === 'auto' ? '' : 'none';
+  // 위 칸
+  $('coin').textContent = `💰 ${fmt(S.coins)}`;
+  $('hzv').textContent = S.hz.toFixed(2) + 'Hz';
+  const hp = clamp((S.hz - 59) / 1, 0, 1);
+  const hc = S.hz >= 59.8 ? '#22c55e' : S.hz >= 59.5 ? '#f59e0b' : '#ef4444';
+  $('hzb').style.width = (hp * 100) + '%'; $('hzb').style.background = hc;
+  $('hzt').textContent = S.hz >= 59.8 ? '안정' : S.hz >= 59.5 ? '주의' : '위험!';
+  $('plv').textContent = Math.round(S.poll);
+  $('plb').style.width = S.poll + '%'; $('plb').style.background = S.poll >= 60 ? '#ef4444' : S.poll >= 30 ? '#f59e0b' : '#22c55e';
+  $('stg').textContent = `📈 ${S.stage + 1}단계 · 👑 ${Math.max(0, Math.ceil(S.bossT))}초`;
+  // 오염 효과 칩
+  const ch = [];
+  if (S.poll >= 30) ch.push(['bad', '😷 미세먼지: 창문 닫고 공기청정기 ON → 전기가 1.15배 더 필요해요']);
+  if (S.poll >= 60) ch.push(['bad', '🥵 폭염: 에어컨 때문에 전기 1.3배 · 손님이 더 자주 와요']);
+  if (S.poll >= 85) ch.push(['bad', '🌪 이상기후: 바람·밀물이 들쭉날쭉, 가뭄으로 댐 물이 잘 안 차요']);
+  if (smogT > 0) ch.push(['bad', `🚨 스모그 경보: 화력발전소 멈춤 ${Math.ceil(smogT)}초`]);
+  if (S.poll < 30 && S.order.length > 1) ch.push(['', `🌿 재생에너지 비율 ${S.energy ? Math.round(S.clean / S.energy * 100) : 0}%`]);
+  const chHtml = ch.map(([c, t]) => `<div class="chip ${c}">${t}</div>`).join('');
+  if ($('chips').innerHTML !== chHtml) $('chips').innerHTML = chHtml;
+  if (force) layout();
+}
+
+/* ---------------- 창(모달) ---------------- */
+function openModal(html) { $('mcard').innerHTML = html; $('modal').classList.add('on'); modalOn = true; }
+function closeModal() { $('modal').classList.remove('on'); modalOn = false; refreshPanel(true); }
+const HOW = `<ol class="how">
+<li><b>발전소를 톡톡</b> 누르면 ⚡ 전기가 송전탑을 타고 날아가요. (스페이스 키도 돼요)</li>
+<li>집·학교·배·비행기의 <b>⚡ 막대를 꽉 채우면</b> 배불러서 사라지고 💰 전기요금을 내요. 손님을 누르면 그 손님에게 먼저 보내요.</li>
+<li>💰로 <b>강화</b>! 성공 확률은 +0에서 100%, 한 단계마다 4%씩 줄어요. 실패하면 -1강, 5강마다 🔒 안전 단계.</li>
+<li><b>+10강</b>이 되면 새 발전소로 진화해요. 전에 쓰던 발전소는 <b>자동으로</b> 전기를 보내요. 누르기는 안 되지만 강화는 돼요.</li>
+<li>전기를 못 받은 곳은 🕯 <b>정전</b>! 📻 주파수가 60Hz에서 떨어지고, <b>59Hz</b>가 되면 대정전(주력 -1강)이에요.</li>
+<li>🔥 화력발전은 힘이 세지만 🌫 <b>오염</b>이 쌓여요. 오염이 높으면 미세먼지·폭염 때문에 전기가 더 필요해져요. 🌳 나무를 심거나 화력을 폐쇄해요.</li>
+<li>🔍 <b>안전점검 퀴즈</b>를 맞히면 이번 강화 성공 확률 +15%!</li>
+</ol>`;
+function showStart() {
+  const has = !!localStorage.getItem(SAVE_KEY) && !FRESH;
+  openModal(`<h1>⚡ 발전기 강화하기</h1>
+  <p>화력 · 수력 · 풍력 · 지열 · 해양 · 바이오, 교과서에 나오는 <b>발전소 6가지</b>를 강화해서 온 동네에 전기를 배불리 먹여요.</p>
+  ${HOW}
+  <p>🌏 <b>목표:</b> 발전소 6가지를 모두 모으고, 화력발전소를 폐쇄하고, 오염을 20 아래로 내려 <b>탄소중립 도시</b>를 만들어요!</p>
+  <div class="mb">${has ? '<button class="go" id="mGo">▶ 이어하기</button><button id="mNew">처음부터</button>' : '<button class="go" id="mGo">▶ 시작하기</button>'}</div>`);
+  $('mGo').onclick = () => { ensureAudio(); closeModal(); running = true; };
+  if ($('mNew')) $('mNew').onclick = () => { if (confirm('저장된 발전소를 모두 지우고 처음부터 할까요?')) { localStorage.removeItem(SAVE_KEY); S = newState(); consumers = []; ensureAudio(); closeModal(); running = true; } };
+}
+function showQuiz() {
+  const id = S.sel; if (quizUsed[id]) return;
+  const pool = Math.random() < 0.3 ? QUIZ.all : QUIZ[id];
+  const q = pick(pool), right = q[1][0], ch = [...q[1]].sort(() => Math.random() - 0.5);
+  openModal(`<h2>🔍 ${PL[id].full} 안전점검</h2><p style="font-size:19px;font-weight:800">${q[0]}</p>
+    ${ch.map((c, i) => `<button class="choice" data-i="${i}">${['①', '②', '③'][i]} ${c}</button>`).join('')}<div id="qr"></div>`);
+  quizUsed[id] = true;
+  document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+    if (b.parentNode.dataset.done) return; b.parentNode.dataset.done = 1;
+    const ok = ch[+b.dataset.i] === right;
+    document.querySelectorAll('.choice').forEach(x => { if (ch[+x.dataset.i] === right) x.classList.add('ok'); });
+    if (!ok) b.classList.add('no');
+    if (ok) { quizBonus = id; sfx.ding(); } else sfx.fail();
+    $('qr').innerHTML = `<div class="why">${ok ? '⭕ 정답! 점검 완료, 이번 강화 성공 확률 +15%' : '❌ 아쉬워요. 다음 강화 뒤에 다시 도전해요'}<br>💡 ${q[2]}</div><div class="mb"><button class="go" id="qOk">확인</button></div>`;
+    $('qOk').onclick = closeModal;
+  });
+}
+function showEvolve() {
+  if (!canEvolve()) return;
+  const left = ORDER_ALL.filter(id => S.plants[id].st === 'locked');
+  openModal(`<h2>🔀 다음 발전소를 골라요</h2><p>지금 ${PL[S.active].full}는 <b>자동 발전</b>으로 바뀌어요. 새 발전소는 +0부터 시작하지만 힘은 더 세요.</p>
+   <div class="plants">${left.map(id => `<div class="pc" data-id="${id}"><canvas width="420" height="220"></canvas><b>${PL[id].icon} ${PL[id].full}</b><br>${PL[id].desc}<br>👍 ${PL[id].good}<br>👎 ${PL[id].bad}<br>🎮 ${PL[id].trait}</div>`).join('')}</div>
+   <div class="mb"><button id="eNo">나중에</button></div>`);
+  document.querySelectorAll('.pc').forEach(el => {
+    const c = el.querySelector('canvas'), g = c.getContext('2d');
+    drawPlant(g, el.dataset.id, 210, 200, 170, 0, 1, { noAura: true });
+    el.onclick = () => { closeModal(); evolve(el.dataset.id); };
+  });
+  $('eNo').onclick = closeModal;
+}
+function showClose() {
+  const reward = costOf('coal') * 3;
+  openModal(`<h2>🛑 화력발전소를 폐쇄할까요?</h2>
+  <p>화력발전소는 자동으로 전기를 보내지만 <b>계속 연기</b>를 내요. 닫으면 자동 전기는 끊기지만 하늘이 맑아져요.</p>
+  <p>보상: 💰 <b>${fmt(reward)}</b> · 🌫 오염 <b>-25</b></p>
+  <p>💡 석탄 같은 화석연료 대신 재생 에너지로 바꾸는 것을 <b>에너지 전환</b>이라고 해요.</p>
+  <div class="mb"><button class="go" id="cY">폐쇄하기</button><button id="cN">그냥 둘래요</button></div>`);
+  $('cY').onclick = () => { closeModal(); closeCoal(); };
+  $('cN').onclick = closeModal;
+}
+function showBox() {
+  const free = S.boxes > 0, c = boxCost();
+  if (!free && S.coins < c) { toast('💰 전기요금이 모자라요'); return; }
+  if (free) S.boxes--; else S.coins -= c;
+  let taps = 0;
+  openModal(`<h2>🎁 에너지 상자</h2><p>상자를 <b>3번</b> 눌러서 찢어요!</p><div class="gbox" id="gb">🎁</div><div id="gp"></div>`);
+  const gb = $('gb');
+  gb.onclick = () => {
+    if (taps >= 3) return; taps++; sfx.rip();
+    gb.classList.remove('wob'); void gb.offsetWidth; gb.classList.add('wob');
+    gb.textContent = ['🎁', '📦', '💥'][taps - 1] || '💥';
+    if (taps === 3) {
+      const pz = rollPrize(); pz.f();
+      const rare = pz.w <= 3 ? '#fde047' : pz.w <= 12 ? '#c4b5fd' : '#fff';
+      gb.style.display = 'none';
+      $('gp').innerHTML = `<div class="prize" style="background:${rare}"><span class="e">${pz.e}</span>${pz.name}<br><small>${pz.d}</small></div><div class="mb"><button class="go" id="gOk">좋아요!</button></div>`;
+      pz.w <= 3 ? sfx.win() : sfx.coin();
+      $('gOk').onclick = closeModal; save();
+    }
+  };
+}
+function showSettings() {
+  const cl = S.energy ? Math.round(S.clean / S.energy * 100) : 0;
+  openModal(`<h2>⚙️ 설정 · 기록</h2>
+  <div class="stats"><div>🔨 강화 시도 ${S.tries}번</div><div>✨ 성공 ${S.wins}번 (${S.tries ? Math.round(S.wins / S.tries * 100) : 0}%)</div>
+  <div>😋 배부른 손님 ${S.served}</div><div>🕯 정전 ${S.blackouts}번</div><div>⚡ 대정전 ${S.bigBO}번</div><div>👑 보스 ${S.bossWins}번</div>
+  <div>🌿 재생에너지 비율 ${cl}%</div><div>🌳 나무 ${S.trees}그루</div></div>
+  <div class="mb"><button id="sSnd">${S.sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'}</button><button id="sReset">🗑 처음부터</button><button class="go" id="sOk">닫기</button></div>`);
+  $('sSnd').onclick = () => { S.sound = !S.sound; $('sSnd').textContent = S.sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; save(); };
+  $('sReset').onclick = () => { if (confirm('정말 처음부터 할까요? 강화한 발전소가 모두 사라져요.')) { localStorage.removeItem(SAVE_KEY); S = newState(); consumers = []; bolts = []; closeModal(); } };
+  $('sOk').onclick = closeModal;
+}
+function showEnding() {
+  const cl = S.energy ? Math.round(S.clean / S.energy * 100) : 0;
+  openModal(`<h1>🌏 탄소중립 도시!</h1>
+  <p>발전소 6가지를 모두 모으고, 화력발전소를 닫고, 하늘을 맑게 되돌렸어요.</p>
+  <p>지금까지 보낸 전기 중 <b>재생 에너지가 ${cl}%</b>였어요. 강화 ${S.tries}번 · 정전 ${S.blackouts}번 · 나무 ${S.trees}그루.</p>
+  <p>💡 실제로도 많은 나라가 화석연료를 줄이고 재생 에너지를 늘려 탄소중립을 이루려고 노력하고 있어요.</p>
+  <p>계속하면서 +30강에 도전해 봐요!</p>
+  <div class="mb"><button class="go" id="enOk">계속하기</button></div>`);
+  sfx.win(); $('enOk').onclick = closeModal;
+}
+
+/* ---------------- 자동 플레이 (검증용 ?bot) ---------------- */
+window.__log = [];
+let botTap = 0, botLogT = 0;
+function botStep(dt) {
+  botTap += dt * 6; while (botTap >= 1) { botTap--; fire(); }
+  if (!upg) {
+    if (canEvolve()) { evolve(ORDER_ALL.find(id => S.plants[id].st === 'locked')); }
+    else if (S.coins >= costOf(S.active) && S.plants[S.active].lv < MAXLV) { S.sel = S.active; tryUpgrade(); }
+  }
+  if (S.plants.coal.st === 'auto' && S.order.length >= 4) closeCoal();
+  if (S.poll > 50 && S.coins >= treeCost() * 3) plantTree();
+  botLogT -= dt;
+  if (botLogT <= 0) { botLogT = 30; window.__log.push({ t: Math.round(S.playT), stage: S.stage + 1, active: S.active, lv: S.plants[S.active].lv, gens: S.order.length, coins: Math.round(S.coins), hz: +S.hz.toFixed(2), poll: Math.round(S.poll), served: S.served, bo: S.blackouts, big: S.bigBO, boss: S.bossWins, cons: consumers.length }); }
+}
+
+/* ---------------- 시작 ---------------- */
+function bind() {
+  cv.addEventListener('pointerdown', e => {
+    if (!running || modalOn) return;
+    ensureAudio();
+    const n = performance.now(); if (n - lastShot < 45) return; lastShot = n;
+    for (const c of consumers) { if (c.st !== 'want') continue; const p = consumerPos(c); if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.s * 0.45) { focus = c; break; } }
+    fire(); e.preventDefault();
+  });
+  addEventListener('keydown', e => {
+    if (modalOn || !running) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) fire(); }
+    if (e.code === 'KeyU') tryUpgrade();
+  });
+  $('bUp').onclick = tryUpgrade;
+  $('bQuiz').onclick = showQuiz;
+  $('bBox').onclick = showBox;
+  $('bTree').onclick = plantTree;
+  $('bEvo').onclick = showEvolve;
+  $('bClose').onclick = showClose;
+  $('bHelp').onclick = () => { openModal(`<h2>❓ 하는 법</h2>${HOW}<div class="mb"><button class="go" id="hOk">알겠어요</button></div>`); $('hOk').onclick = closeModal; };
+  $('bSet').onclick = showSettings;
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+}
+buildTabs(); bind(); load(); refreshPanel(true); resize();
+if (BOT) { running = true; } else showStart();
+let last = performance.now();
+function loop(now) {
+  let dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
+  if (running && !modalOn) while (dt > 0) { const d = Math.min(0.05, dt); update(d); dt -= d; }
+  panelT -= 1; if (panelT <= 0) { panelT = 6; refreshPanel(false); }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
