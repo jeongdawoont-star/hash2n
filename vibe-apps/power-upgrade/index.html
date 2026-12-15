@@ -348,7 +348,7 @@ function save() { if (BOT) return; try { localStorage.setItem(SAVE_KEY, JSON.str
 
 let enemies = [], cables = [], parts = [], texts = [], banners = [], coinFx = [], fxs = [], spawnQ = [];
 let running = false, modalOn = false, upg = null, ptr = null;
-let quizBonus = false, quizCD = 0, darkT = 0, smogT = 0, rainT = 0, rainCD = 40, spawnT = 0.6, coinBoost = 0;
+let quizBonus = {}, quizCD = 0, darkT = 0, smogT = 0, rainT = 0, rainCD = 40, spawnT = 0.6, coinBoost = 0;
 let wind = 1, windTarget = 1, windT = 0, shakeT = 0, squash = 0, T = 0, saveT = 5, plantHit = 0;
 let combo = 0, comboT = 0, comboPop = 0, dispCoins = 30, missN = 0;
 const autoT = {}, rot = {};
@@ -358,7 +358,7 @@ const unlocked = id => S.plants[id].st !== 'locked';
 function basePow(id) { const p = S.plants[id]; return 5 * Math.pow(GEN_MUL, Math.max(0, p.gen)) * Math.pow(LV_MUL, p.lv); }
 function costOf(id) { const p = S.plants[id]; return Math.round(basePow(id) * (40 + 16 * p.lv)); }
 const baseChance = lv => Math.max(0.2, 1 - 0.04 * lv);
-function chanceOf(id) { return Math.min(1, baseChance(S.plants[id].lv) + (quizBonus === id ? 0.15 : 0) + (S.luck > 0 ? 0.2 : 0)); }
+function chanceOf(id) { return Math.min(1, baseChance(S.plants[id].lv) + (quizBonus[id] ? 0.15 : 0) + (S.luck > 0 ? 0.2 : 0)); }
 function tide() { const amp = S.poll >= 85 ? 0.85 : 0.65; return Math.max(0.2, 0.95 + amp * Math.sin(S.playT * 2 * Math.PI / 40)); }
 function factor(id, auto) {
   switch (id) {
@@ -451,7 +451,7 @@ function miniPos(i) { return { x: F.w * 0.02 + L.mini * 0.7 + i * L.mini * 1.25,
 function plantBox(id) {   // 그림이 놓인 자리 {x, fy, h}
   if (id === S.active) return { x: L.px, fy: L.ground, h: L.ps * (1 + S.plants[id].lv * 0.004) };
   const autos = S.order.filter(o => S.plants[o].st === 'auto');
-  const m = miniPos(autos.indexOf(id)); return { x: m.x, fy: m.y, h: L.mini };
+  const m = miniPos(Math.max(0, autos.indexOf(id))); return { x: m.x, fy: m.y, h: L.mini };
 }
 function anchor(id, ax, ay) {
   const b = plantBox(id), im = IMG[SPR[id]], w = im ? b.h * im.width / im.height : b.h;
@@ -557,7 +557,10 @@ function updCables(dt) {
   for (const c of cables) {
     if (c.e.st === 'walk') { const s = socket(c.e); c.ex = s.x; c.ey = s.y; } else c.ret = true;
     c.wob = Math.max(0, c.wob - dt * 3);
-    if (c.ret) { c.ext -= dt * 5; c.bul = []; continue; }
+    if (c.ret) {
+      if (c.bul.length) { for (const b of c.bul) c.e.inc = Math.max(0, c.e.inc - b.amt); c.bul = []; }
+      c.ext -= dt * 5; continue;
+    }
     c.ext = Math.min(1, c.ext + dt * 9);
     if (c.ext >= 1) for (const b of c.bul) { b.u += dt / (b.auto ? 0.42 : 0.3); if (b.u >= 1) { b.done = true; arrive(c, b); } }
     c.bul = c.bul.filter(b => !b.done);
@@ -582,10 +585,10 @@ function drawCable(g, c) {
   if (c.ext >= 1 && !c.ret) { const [x, y] = pts[N]; g.fillStyle = '#151515'; g.beginPath(); g.arc(x, y, base * 1.3, 0, 6.29); g.fill(); }
 }
 function arrive(c, b) {
-  const e = c.e; e.inc -= b.amt;
+  const e = c.e; e.inc = Math.max(0, e.inc - b.amt);
   if (e.st !== 'walk') return;
   feed(e, b.amt, b.crit);
-  S.energy += b.amt; if (b.id !== 'coal' && c.id !== 'coal') S.clean += b.amt;
+  S.energy += b.amt; if (c.id !== 'coal') S.clean += b.amt;
 }
 function feed(e, amt, crit) {
   e.got += amt; e.hf = 0.08; e.sq = 1; e.kb += (crit ? 70 : 28) / (e.boss ? 5 : 1);
@@ -722,21 +725,23 @@ function drawFx(g) {
 
 /* ---------------- 강화 ---------------- */
 function tryUpgrade() {
-  if (upg || !running) return;
+  if (upg || !running || modalOn) return;
   const id = S.sel, p = S.plants[id];
   if (p.st === 'locked' || p.st === 'closed') return;
   if (p.lv >= MAXLV) { toast('최고 단계예요!'); return; }
   const c = costOf(id);
   if (S.coins < c) { toast('돈이 모자라요'); const b = $('bUp'); b.classList.remove('shk'); void b.offsetWidth; b.classList.add('shk'); return; }
+  const ch = chanceOf(id);
   S.coins -= c; dispCoins = Math.min(dispCoins, S.coins);
-  upg = { id, t: 0, dur: BOT ? 0.05 : 0.9, ch: chanceOf(id), beep: 0 };
+  if (S.luck > 0) S.luck--;
+  if (quizBonus[id]) delete quizBonus[id];
+  upg = { id, t: 0, dur: BOT ? 0.05 : 0.9, ch, beep: 0 };
+  refreshPanel(false);
 }
 function resolveUp() {
   const { id, ch } = upg; upg = null;
   const p = S.plants[id], f = PL[id];
   S.tries++;
-  if (S.luck > 0) S.luck--;
-  quizBonus = false;
   const b = plantBox(id);
   if (p.lv >= 1 && Math.random() < 0.0001) { p.lv = 0; banner('전설의 대고장!', '0.01%… +0으로!', '#ef4444'); sfx.big(); shakeT = 0.6; save(); return; }
   if (Math.random() < ch) {
@@ -770,11 +775,12 @@ function closeCoal() {
   const reward = costOf('coal') * 3;
   S.plants.coal.st = 'closed'; S.coins += reward; S.poll = Math.max(0, S.poll - 25);
   if (S.sel === 'coal') S.sel = S.active;
-  for (const c of cables) if (c.id === 'coal') c.ret = true;
+  cables = cables.filter(c => { if (c.id === 'coal') { for (const b of c.bul) c.e.inc = Math.max(0, c.e.inc - b.amt); return false; } return true; });
   banner('화력 끄기 성공!', `하늘이 맑아져요 · +${fmt(reward)}`, '#34d399');
   sfx.win(); save(); refreshPanel(true);
 }
 function plantTree() {
+  if (!running || modalOn) return;
   const c = treeCost();
   if (S.coins < c) { toast('돈이 모자라요'); return; }
   S.coins -= c; dispCoins = Math.min(dispCoins, S.coins); S.trees++;
@@ -824,13 +830,13 @@ function update(dt) {
   if (windT <= 0) { windT = rand(2, 4); windTarget = S.poll >= 85 ? rand(0.1, 2.2) : rand(0.3, 1.8); }
   wind += (windTarget - wind) * Math.min(1, dt * 0.8);
   S.water = Math.min(100, S.water + dt * (S.poll >= 85 ? 0.8 : 2) + (rainT > 0 ? dt * 10 : 0));
-  if (rainT > 0) rainT -= dt;
+  if (rainT > 0) rainT = Math.max(0, rainT - dt);
   if (unlocked('hydro')) { rainCD -= dt; if (rainCD <= 0) { rainT = 8; rainCD = rand(30, 55) * (S.poll >= 85 ? 2 : 1); toast('비가 와요! 댐 물이 차요'); } }
   if (S.boost > 0) S.boost = Math.max(0, S.boost - dt);
-  if (coinBoost > 0) coinBoost -= dt;
-  if (smogT > 0) smogT -= dt;
-  if (darkT > 0) darkT -= dt;
-  if (quizCD > 0) quizCD -= dt;
+  if (coinBoost > 0) coinBoost = Math.max(0, coinBoost - dt);
+  if (smogT > 0) smogT = Math.max(0, smogT - dt);
+  if (darkT > 0) darkT = Math.max(0, darkT - dt);
+  if (quizCD > 0) quizCD = Math.max(0, quizCD - dt);
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
   comboPop = Math.max(0, comboPop - dt * 4);
   for (const id of ORDER_ALL) rot[id] = (rot[id] || 0) + dt * (id === 'wind' ? wind * 4 : 2);
@@ -887,7 +893,7 @@ function update(dt) {
   for (const b of banners) b.life -= dt;
   banners = banners.filter(b => b.life > 0);
   squash = Math.max(0, squash - dt * 9); plantHit = Math.max(0, plantHit - dt * 3);
-  if (shakeT > 0) shakeT -= dt;
+  if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
   if (upg) { upg.t += dt; const k = Math.floor(upg.t / 0.15); if (k !== upg.beep) { upg.beep = k; sfx.charge(upg.t / upg.dur); } if (upg.t >= upg.dur) resolveUp(); }
   if (!S.ending && S.order.length === 6 && S.plants.coal.st === 'closed' && S.poll < 20) { S.ending = true; save(); showEnding(); }
   if (BOT) botStep(dt);
@@ -1130,8 +1136,8 @@ function refreshPanel(force) {
   $('bUp').disabled = !can || p.lv >= MAXLV;
   $('bUp').classList.toggle('busy', !!upg);
   $('upSub').textContent = !can ? (p.st === 'locked' ? '잠김' : '꺼짐') : p.lv >= MAXLV ? '최고!' : upg ? '두근두근…' : `${Math.round(chanceOf(id) * 100)}% · ${fmt(costOf(id))}`;
-  $('bQuiz').disabled = !can || quizCD > 0 || quizBonus === id || p.lv >= MAXLV;
-  $('quizSub').textContent = quizBonus === id ? '+15% 받음' : quizCD > 0 ? `${Math.ceil(quizCD)}초` : '+15%';
+  $('bQuiz').disabled = !can || quizCD > 0 || !!quizBonus[id] || p.lv >= MAXLV;
+  $('quizSub').textContent = quizBonus[id] ? '+15% 받음' : quizCD > 0 ? `${Math.ceil(quizCD)}초` : '+15%';
   $('boxSub').textContent = S.boxes > 0 ? `공짜 ${S.boxes}개!` : fmt(boxCost());
   $('treeSub').textContent = fmt(treeCost());
   $('bEvo').style.display = canEvolve() ? '' : 'none';
@@ -1156,7 +1162,16 @@ function refreshPanel(force) {
 }
 
 /* ---------------- 창(모달) ---------------- */
-function openModal(html) { $('mcard').innerHTML = html; $('modal').classList.add('on'); modalOn = true; ptr = null; }
+function resetRun() {
+  localStorage.removeItem(SAVE_KEY);
+  S = newState();
+  enemies = []; cables = []; parts = []; texts = []; banners = []; coinFx = []; fxs = []; spawnQ = [];
+  upg = null; ptr = null; quizBonus = {}; quizCD = 0; darkT = 0; smogT = 0; rainT = 0; rainCD = 40; spawnT = 0.6; coinBoost = 0;
+  wind = 1; windTarget = 1; windT = 0; shakeT = 0; squash = 0; plantHit = 0;
+  combo = 0; comboT = 0; comboPop = 0; dispCoins = S.coins; missN = 0; easeK = 1;
+  for (const k of Object.keys(autoT)) delete autoT[k];
+}
+function openModal(html) { delete $('mcard').dataset.done; $('mcard').innerHTML = html; $('modal').classList.add('on'); modalOn = true; ptr = null; }
 function closeModal() { $('modal').classList.remove('on'); modalOn = false; refreshPanel(true); }
 const HOW = `<div class="how">
 <div><img src="img/c_house.webp" alt=""><span>손님을 <b>눌러서</b> 전기를 보내요. 꾹 누르면 계속!</span></div>
@@ -1173,26 +1188,30 @@ function showStart() {
   <p class="goal">목표: 발전소 6개를 모으고 화력을 꺼요!</p>
   <div class="mb">${has ? '<button class="go" id="mGo">이어하기</button><button id="mNew">처음부터</button>' : '<button class="go" id="mGo">시작하기</button>'}</div>`);
   $('mGo').onclick = () => { ensureAudio(); closeModal(); running = true; };
-  if ($('mNew')) $('mNew').onclick = () => { if (confirm('저장된 발전소를 모두 지우고 처음부터 할까요?')) { localStorage.removeItem(SAVE_KEY); S = newState(); enemies = []; cables = []; dispCoins = S.coins; ensureAudio(); closeModal(); running = true; } };
+  if ($('mNew')) $('mNew').onclick = () => { if (confirm('저장된 발전소를 모두 지우고 처음부터 할까요?')) { resetRun(); ensureAudio(); closeModal(); running = true; } };
 }
 function showQuiz() {
-  const id = S.sel; if (quizCD > 0 || quizBonus === id) return;
+  if (!running || modalOn) return;
+  const id = S.sel, p = S.plants[id];
+  if ((p.st !== 'active' && p.st !== 'auto') || p.lv >= MAXLV || quizCD > 0 || quizBonus[id]) return;
   const pool = Math.random() < 0.3 ? QUIZ.all : QUIZ[id];
   const q = pick(pool), right = q[1][0], ch = [...q[1]].sort(() => Math.random() - 0.5);
   openModal(`<h2><img class="h2i" src="img/u_quiz.webp" alt="">안전점검 퀴즈</h2><p style="font-size:19px;font-weight:800">${q[0]}</p>
     ${ch.map((c, i) => `<button class="choice" data-i="${i}">${['①', '②', '③'][i]} ${c}</button>`).join('')}<div id="qr"></div>`);
+  let done = false;
   document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
-    if (b.parentNode.dataset.done) return; b.parentNode.dataset.done = 1;
+    if (done) return; done = true;
     const ok = ch[+b.dataset.i] === right;
     document.querySelectorAll('.choice').forEach(x => { if (ch[+x.dataset.i] === right) x.classList.add('ok'); });
     if (!ok) b.classList.add('no');
-    if (ok) { quizBonus = id; sfx.pop(); } else { quizCD = 10; sfx.fail(); }
+    if (ok) { quizBonus[id] = true; sfx.pop(); } else { quizCD = 10; sfx.fail(); }
     $('qr').innerHTML = `<div class="why">${ok ? '정답! 다음 강화 확률 +15%' : '아쉬워요. 10초 뒤에 다시!'}<br>💡 ${q[2]}</div><div class="mb"><button class="go" id="qOk">확인</button></div>`;
     $('qOk').onclick = closeModal;
   });
 }
 function showEvolve() {
-  if (!canEvolve()) return;
+  if (!running || modalOn || !canEvolve()) return;
+  if (upg) { toast('강화 중이에요!'); return; }
   const left = ORDER_ALL.filter(id => S.plants[id].st === 'locked');
   openModal(`<h2>어떤 발전소로 진화할까요?</h2><p>지금 발전소는 자동으로 일해요.</p>
    <div class="plants">${left.map(id => `<div class="pc" data-id="${id}"><div class="pi"><img src="img/${SPR[id]}.webp" alt=""></div><b>${PL[id].full}</b><br>${PL[id].desc}<br><span class="sk">필살기 ${SKILLS[id].name}</span></div>`).join('')}</div>
@@ -1201,6 +1220,8 @@ function showEvolve() {
   $('eNo').onclick = closeModal;
 }
 function showClose() {
+  if (!running || modalOn || S.plants.coal.st !== 'auto') return;
+  if (upg) { toast('강화 중이에요!'); return; }
   const reward = costOf('coal') * 3;
   openModal(`<h2><img class="h2i" src="img/u_stop.webp" alt="">화력발전소를 끌까요?</h2>
   <p>연기가 멈추고 하늘이 맑아져요. 보상 <b>${fmt(reward)}</b></p>
@@ -1210,6 +1231,7 @@ function showClose() {
   $('cN').onclick = closeModal;
 }
 function showBox() {
+  if (!running || modalOn) return;
   const free = S.boxes > 0, c = boxCost();
   if (!free && S.coins < c) { toast('돈이 모자라요'); return; }
   if (free) S.boxes--; else { S.coins -= c; dispCoins = Math.min(dispCoins, S.coins); }
@@ -1238,7 +1260,7 @@ function showSettings() {
   <div>최고 콤보 ${S.bestCombo}</div><div>나무 ${S.trees}그루</div><div>재생에너지 비율 ${cl}%</div></div>
   <div class="mb"><button id="sSnd">${S.sound ? '소리 켜짐' : '소리 꺼짐'}</button><button id="sReset">처음부터</button><button class="go" id="sOk">닫기</button></div>`);
   $('sSnd').onclick = () => { S.sound = !S.sound; $('sSnd').textContent = S.sound ? '소리 켜짐' : '소리 꺼짐'; save(); };
-  $('sReset').onclick = () => { if (confirm('정말 처음부터 할까요? 강화한 발전소가 모두 사라져요.')) { localStorage.removeItem(SAVE_KEY); S = newState(); enemies = []; cables = []; dispCoins = S.coins; closeModal(); } };
+  $('sReset').onclick = () => { if (confirm('정말 처음부터 할까요? 강화한 발전소가 모두 사라져요.')) { resetRun(); closeModal(); } };
   $('sOk').onclick = closeModal;
 }
 function showEnding() {
