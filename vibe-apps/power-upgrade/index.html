@@ -7,12 +7,12 @@
 <link rel="icon" href="img/i_bolt.webp">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#dff3ff;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#3b2f4a;touch-action:manipulation}
+html,body{margin:0;width:100%;max-width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#dff3ff;font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#3b2f4a;touch-action:manipulation}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 img{-webkit-user-drag:none;pointer-events:none}
 img.ic{width:22px;height:22px;object-fit:contain;vertical-align:middle}
 /* 위 칸: 말랑한 사탕 알약 */
-#top{position:fixed;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:8px;padding:8px 10px;z-index:5;pointer-events:none}
+#top{position:fixed;left:0;right:0;top:0;width:100%;max-width:100%;height:60px;display:flex;align-items:center;gap:8px;padding:8px 10px;z-index:5;pointer-events:none;overflow:hidden}
 #top>*{pointer-events:auto}
 .hb{display:flex;align-items:center;gap:6px;padding:3px 14px 3px 4px;background:linear-gradient(#fff 55%,#f3ecff);border-radius:999px;box-shadow:0 4px 0 #d9cdee,0 6px 10px rgba(80,60,120,.18),inset 0 2px 0 #fff;font-weight:900;white-space:nowrap;font-size:16px;height:42px}
 .hb img.ic{width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 2px 1px rgba(0,0,0,.15))}
@@ -30,9 +30,14 @@ img.ic{width:22px;height:22px;object-fit:contain;vertical-align:middle}
 .chip{background:rgba(255,255,255,.92);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:900;box-shadow:0 3px 0 #d9cdee;max-width:60vw}
 .chip.bad{background:#ffe4ec;color:#b4234f;box-shadow:0 3px 0 #f5b5c8}
 /* 아래 칸 */
-#panel{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(#fffaf0,#fdeedd);border-radius:22px 22px 0 0;box-shadow:0 -4px 0 #f2d9b8,0 -10px 24px rgba(120,80,40,.15);z-index:5;padding:8px 10px 10px}
+#panel{position:fixed;left:0;right:0;bottom:0;width:100%;max-width:100%;overflow:hidden;background:linear-gradient(#fffaf0,#fdeedd);border-radius:22px 22px 0 0;box-shadow:0 -4px 0 #f2d9b8,0 -10px 24px rgba(120,80,40,.15);z-index:5;padding:8px 10px 10px}
 #tabs{display:flex;gap:6px;margin-bottom:8px}
 .tab{position:relative;flex:1;display:flex;align-items:center;gap:4px;justify-content:center;background:linear-gradient(#fff,#f6eefc);padding:3px 4px;font-weight:900;font-size:14px;border-radius:16px;box-shadow:0 4px 0 #dccbe9,inset 0 2px 0 #fff;cursor:pointer;line-height:1.1;min-width:0;transition:transform .12s}
+.tab .tbar{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);pointer-events:none;display:none}
+.tab.auto .tbar{display:block}
+.tab .tbar rect{fill:none;stroke:#38bdf8;stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset .12s linear}
+.tab.skfire{animation:skpop .45s}
+@keyframes skpop{50%{transform:scale(1.07);box-shadow:0 0 14px #facc15}}
 .tab img{width:40px;height:34px;object-fit:contain;filter:drop-shadow(0 2px 1px rgba(0,0,0,.15))}
 .tim{position:relative;display:inline-flex}
 .tab img.lk{display:none;position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
@@ -66,6 +71,7 @@ button img.bi{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-sh
 #bUp.busy img.bi{animation:hammer .25s infinite}
 @keyframes hammer{50%{transform:rotate(-25deg)}}
 #bEvo{animation:pulse 0.9s infinite;font-size:20px}
+#bClose.hi{animation:pulse 1.3s infinite}
 @keyframes pulse{50%{transform:scale(1.06)}}
 .shk{animation:shk .3s}
 @keyframes shk{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
@@ -98,7 +104,7 @@ button img.bi{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-sh
 .pc .pi img{max-height:112px;max-width:100%}
 .pc b{font-size:18px;color:#4a2f6b}
 .pc .sk{display:inline-block;margin-top:4px;background:#fff1c2;border-radius:99px;padding:1px 10px;font-weight:900;color:#a16207}
-.hero{display:flex;justify-content:center;gap:6px;margin:4px 0 8px}
+.hero{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .hero img{height:84px;animation:hop 1.2s infinite ease-in-out}
 .hero img:nth-child(2n){animation-delay:.3s}
 @keyframes hop{50%{transform:translateY(-8px)}}
@@ -109,8 +115,9 @@ button img.bi{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-sh
 .prize{border-radius:20px;padding:12px;text-align:center;font-size:20px;font-weight:900;box-shadow:0 5px 0 #e3cfb5}
 .prize .e{font-size:58px;display:block}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-weight:700;margin:8px 0}
-@media (max-width:760px){.tab{flex-direction:column;gap:0;padding:3px 2px}.tab .nm{display:none}.tab .tx{text-align:center}.tab small{font-size:11px}#row{flex-direction:column}#btns button{min-width:84px;font-size:15px;min-height:56px}button img.bi{width:34px;height:34px}#bUp{font-size:19px}#bUp img.bi{width:42px;height:42px}.tab{font-size:12px}.tab img{width:30px}.hb{font-size:14px;padding:2px 10px 2px 3px;height:38px}.hb img.ic{width:30px;height:30px}.bar{width:46px}#coin{min-width:84px;font-size:17px}.ib,.ib img{width:40px;height:40px}}
-@media (max-width:520px){#stg{display:none}#hzv{font-size:12px}.hb{gap:3px}#top{gap:5px;padding:8px 6px}.bar{width:40px}#coin{min-width:76px}}
+@media (max-width:760px){.tab{flex-direction:column;gap:0;padding:3px 2px}.tab .nm{display:none}.tab .tx{text-align:center}.tab small{font-size:11px}#row{flex-direction:column;gap:6px}#btns{gap:6px}#btns button{min-width:78px;font-size:14px;min-height:52px;border-width:8px 14px 14px;border-image-width:8px 14px 14px}button img.bi{width:32px;height:32px}#btns #bUp{font-size:18px;min-width:130px}#bUp img.bi{width:40px;height:40px}.tab{font-size:12px}.tab img{width:28px}.hb{font-size:13px;padding:2px 9px 2px 3px;height:36px}.hb img.ic{width:26px;height:26px}.bar{width:42px}#coin{min-width:0;font-size:15px}.ib,.ib img{width:36px;height:36px;flex:none}}
+@media (max-width:520px){#stg{display:none}#top{gap:4px;padding:6px;height:46px}#chips{top:50px}.hb{gap:3px;height:32px;padding:2px 7px 2px 3px;font-size:12px;min-width:0}.hb img.ic{width:22px;height:22px}#hzv{font-size:11px}.bar{width:28px;height:10px}#coin{min-width:0;font-size:13px;flex-shrink:1}.ib,.ib img{width:32px;height:32px}.hero img{height:54px}.card{padding:14px 14px}.card h1{font-size:30px}}
+@media (max-width:380px){#top{gap:3px;padding:5px 4px}.hb{padding:2px 5px 2px 2px;gap:2px}.hb img.ic{width:20px;height:20px}#coin{font-size:12px}#hzv{font-size:10px}.bar{width:22px}.ib,.ib img{width:28px;height:28px}}
 </style>
 </head>
 <body>
@@ -132,11 +139,12 @@ button img.bi{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-sh
     <div id="info"><div id="pname"></div><div id="pstat"></div></div>
     <div id="btns">
       <button id="bUp" class="b-y"><img class="bi" src="img/u_up.webp" alt=""><span class="bt">강화<small id="upSub"></small></span></button>
+      <button id="bSwap" class="b-b"><img class="bi" src="img/u_evo.webp" alt=""><span class="bt">교체<small>주력으로</small></span></button>
       <button id="bEvo" class="b-g"><img class="bi" src="img/u_evo.webp" alt=""><span class="bt">진화!<small>새 발전소</small></span></button>
       <button id="bQuiz" class="b-b"><img class="bi" src="img/u_quiz.webp" alt=""><span class="bt">퀴즈<small id="quizSub">+15%</small></span></button>
       <button id="bBox" class="b-w"><img class="bi" src="img/i_box.webp" alt=""><span class="bt">상자<small id="boxSub"></small></span></button>
       <button id="bTree" class="b-g"><img class="bi" src="img/i_tree.webp" alt=""><span class="bt">나무<small id="treeSub"></small></span></button>
-      <button id="bClose" class="b-w"><img class="bi" src="img/u_stop.webp" alt=""><span class="bt">화력 끄기<small>하늘 맑게</small></span></button>
+      <button id="bClose" class="b-w"><img class="bi" src="img/u_stop.webp" alt=""><span class="bt">화력 끄기<small>영구 버프</small></span></button>
     </div>
   </div>
 </div>
@@ -299,7 +307,7 @@ const BOSSES = [
 const SKILLS = {
   coal: { name: '석탄 폭풍', desc: '모든 손님에게 번개 연타!' },
   hydro: { name: '댐 방류', desc: '물결이 손님을 쓸고 가요' },
-  wind: { name: '돌풍', desc: '손님을 뒤로 휙 밀어요' },
+  wind: { name: '돌풍', desc: '바람 세기만큼 손님을 뒤로 밀어요' },
   geo: { name: '간헐천', desc: '물기둥이 6명을 꽉!' },
   ocean: { name: '해일', desc: '큰 파도가 덮쳐요' },
   bio: { name: '가스 폭죽', desc: '폭죽 펑! 8초 동안 돈 2배' },
@@ -351,14 +359,29 @@ let running = false, modalOn = false, upg = null, ptr = null;
 let quizBonus = {}, quizCD = 0, darkT = 0, smogT = 0, rainT = 0, rainCD = 40, spawnT = 0.6, coinBoost = 0;
 let wind = 1, windTarget = 1, windT = 0, shakeT = 0, squash = 0, T = 0, saveT = 5, plantHit = 0;
 let combo = 0, comboT = 0, comboPop = 0, dispCoins = 30, missN = 0;
-const autoT = {}, rot = {};
+const autoT = {}, autoSk = {}, rot = {};
 
 /* ---------------- 계산 ---------------- */
 const unlocked = id => S.plants[id].st !== 'locked';
-function basePow(id) { const p = S.plants[id]; return 5 * Math.pow(GEN_MUL, Math.max(0, p.gen)) * Math.pow(LV_MUL, p.lv); }
-function costOf(id) { const p = S.plants[id]; return Math.round(basePow(id) * (40 + 16 * p.lv)); }
-const baseChance = lv => Math.max(0.2, 1 - 0.04 * lv);
-function chanceOf(id) { return Math.min(1, baseChance(S.plants[id].lv) + (quizBonus[id] ? 0.15 : 0) + (S.luck > 0 ? 0.2 : 0)); }
+const latestId = () => S.order[S.order.length - 1] || S.active;
+const maxGen = () => Math.max(0, S.order.length - 1);
+const treePowMul = id => id === 'coal' ? 1 : (1 + Math.min(0.6, S.trees * 0.03));
+const treeEcoMul = () => Math.max(0.75, 1 - S.trees * 0.012);
+const cleanBuff = id => (S.plants.coal.st === 'closed' && id !== 'coal') ? 1.25 : 1;
+const coinBuff = () => S.plants.coal.st === 'closed' ? 1.2 : 1;
+function basePow(id) {
+  const p = S.plants[id], mg = maxGen();
+  const effGen = id === S.active ? Math.max(p.gen, mg) : p.st === 'auto' ? Math.max(p.gen, mg - 1.2) : Math.max(0, p.gen);
+  return 5 * Math.pow(GEN_MUL, Math.max(0, effGen)) * Math.pow(LV_MUL, p.lv);
+}
+function costOf(id) {
+  const p = S.plants[id], mg = maxGen();
+  const cGen = Math.max(p.gen, mg - 0.55);
+  const cPow = 5 * Math.pow(GEN_MUL, Math.max(0, cGen)) * Math.pow(LV_MUL, p.lv);
+  return Math.round(cPow * (40 + 16 * p.lv));
+}
+const baseChance = lv => lv === 0 ? 1 : lv <= 9 ? Math.max(0.25, +(0.92 - 0.07 * lv).toFixed(2)) : Math.max(0.1, +(0.29 - 0.02 * (lv - 9)).toFixed(2));
+function chanceOf(id) { return Math.min(1, baseChance(S.plants[id].lv) + ((quizBonus[id] || 0) / 100) + (S.luck > 0 ? 0.2 : 0)); }
 function tide() { const amp = S.poll >= 85 ? 0.85 : 0.65; return Math.max(0.2, 0.95 + amp * Math.sin(S.playT * 2 * Math.PI / 40)); }
 function factor(id, auto) {
   switch (id) {
@@ -370,13 +393,13 @@ function factor(id, auto) {
     default: return 1;
   }
 }
-const tapPow = id => basePow(id) * factor(id) * (S.boost > 0 ? 2 : 1);
-const autoPerSec = id => basePow(id) * factor(id, true) * PL[id].auto;
-const demandMul = () => S.poll >= 60 ? 1.3 : S.poll >= 30 ? 1.15 : 1;
+const tapPow = id => basePow(id) * factor(id) * treePowMul(id) * cleanBuff(id) * (S.boost > 0 ? 2 : 1);
+const autoPerSec = id => basePow(id) * factor(id, true) * treePowMul(id) * cleanBuff(id) * PL[id].auto;
+const demandMul = () => (S.poll >= 60 ? 1.3 : S.poll >= 30 ? 1.15 : 1) * treeEcoMul();
 const nKinds = () => Math.min(KINDS.length, 1 + Math.floor(S.stage / 2));
-const boxCost = () => Math.max(60, Math.round(costOf(S.active) * 0.5));
-const treeCost = () => Math.round(basePow(S.active) * 10 * Math.pow(1.25, S.trees));
-const canEvolve = () => S.plants[S.active].lv >= EVO_LV && S.order.length < 6;
+const boxCost = () => Math.max(60, Math.round(costOf(latestId()) * 0.5));
+const treeCost = () => Math.round(basePow(latestId()) * 8 * Math.pow(1.22, S.trees));
+const canEvolve = () => S.plants[latestId()].lv >= EVO_LV && S.order.length < 6;
 const coalRunning = () => ['active', 'auto'].includes(S.plants.coal.st);
 const comboMul = () => 1 + Math.min(0.5, combo * 0.02);
 function fmt(n) {
@@ -625,7 +648,7 @@ function fireAuto(id) {
   if (id === 'coal' && smogT > 0) return;
   let best = null;
   for (const e of enemies) if (e.st === 'walk' && e.D - e.got - e.inc > 0 && (!best || e.x < best.x)) best = e;
-  if (best) sendBolt(id, best, basePow(id) * factor(id, true), true, false);
+  if (best) sendBolt(id, best, basePow(id) * factor(id, true) * treePowMul(id) * cleanBuff(id), true, false);
 }
 
 /* ---------------- 배부름 · 정전 ---------------- */
@@ -633,7 +656,7 @@ function serve(e) {
   e.st = 'pop'; e.t = 0;
   if (comboT > 0) combo++; else combo = 1;
   comboT = 2.5; comboPop = 1; S.bestCombo = Math.max(S.bestCombo, combo);
-  const coin = Math.ceil(e.D * comboMul() * (coinBoost > 0 ? 2 : 1) * (e.boss ? 1.5 : 1));
+  const coin = Math.ceil(e.D * comboMul() * coinBuff() * (coinBoost > 0 ? 2 : 1) * (e.boss ? 1.5 : 1));
   S.coins += coin; S.served++; easeK = Math.min(1, easeK + 0.004);
   S.hz = Math.min(60, S.hz + (e.boss ? 0.25 : 0.012));
   S.sk = Math.min(1, S.sk + (e.boss ? 0.5 : 0.07));
@@ -674,25 +697,50 @@ function bigBlackout() {
 function skillReady() { return S.sk >= 1 && darkT <= 0 && !(S.active === 'coal' && smogT > 0); }
 function useSkill() {
   if (!skillReady()) { if (S.sk < 1) toastOnce('손님을 채우면 필살기가 차요'); return; }
-  S.sk = 0; const id = S.active; sfx.skill(); shakeT = 0.3;
-  banner(SKILLS[id].name + '!', SKILLS[id].desc, '#fde047');
+  S.sk = 0; triggerSkill(S.active, false);
+}
+function triggerSkill(id, isAuto) {
+  const kScale = isAuto ? 0.6 : 1;
+  if (isAuto) {
+    const b = plantBox(id);
+    text(b.x, b.fy - b.h - 10, `${SKILLS[id].name}!`, '#fde047', 15);
+    const tab = tabEls[id];
+    if (tab) { tab.classList.remove('skfire'); void tab.offsetWidth; tab.classList.add('skfire'); }
+    sfx.zap();
+  } else {
+    sfx.skill(); shakeT = 0.3;
+    let desc = SKILLS[id].desc;
+    if (id === 'wind') desc = `바람 ${wind.toFixed(1)}배 · ${wind >= 1.3 ? '강풍으로 크게 밀어요!' : wind <= 0.6 ? '미풍이라 살짝만 밀어요' : '손님을 뒤로 밀어요'}`;
+    banner(SKILLS[id].name + '!', desc, '#fde047');
+  }
   const walk = enemies.filter(e => e.st === 'walk');
-  if (id === 'coal') { fxs.push({ k: 'storm', t: 0, dur: 2.5, acc: 0 }); S.poll = Math.min(100, S.poll + 5); }
-  if (id === 'hydro') fxs.push({ k: 'flood', t: 0, x: L.px, hit: new Set() });
-  if (id === 'wind') { fxs.push({ k: 'gust', t: 0, dur: 1.4 }); for (const e of walk) { e.kb += F.w * (e.boss ? 0.2 : 0.9); feedFrac(e, 0.4); } }
-  if (id === 'geo') fxs.push({ k: 'geyser', t: 0, acc: 0, list: walk.sort((a, b) => a.x - b.x).slice(0, 6), i: 0, cols: [] });
-  if (id === 'ocean') fxs.push({ k: 'tsunami', t: 0, dur: 1.8, done: false });
-  if (id === 'bio') { coinBoost = 8; fxs.push({ k: 'fw', t: 0, rk: walk.slice(0, 10).map((e, i) => ({ e, t: -i * 0.08, x: L.px, y: L.ground - L.ps * 0.6 })) }); }
+  if (id === 'coal') { fxs.push({ k: 'storm', id, t: 0, dur: isAuto ? 1.5 : 2.5, acc: 0, mul: isAuto ? 0.8 : 1.3 }); S.poll = Math.min(100, S.poll + (isAuto ? 2.5 : 5)); }
+  if (id === 'hydro') fxs.push({ k: 'flood', t: 0, x: L.px, hit: new Set(), frac: isAuto ? 0.42 : 0.7 });
+  if (id === 'wind') {
+    const wf = clamp(wind, 0.2, 2.0);
+    fxs.push({ k: 'gust', t: 0, dur: 1.0 + 0.25 * wf });
+    for (const e of walk) {
+      e.kb += F.w * (e.boss ? 0.08 : 0.32) * wf * kScale;
+      feedFrac(e, clamp(0.18 * wf * kScale, 0.08, 0.35));
+    }
+  }
+  if (id === 'geo') fxs.push({ k: 'geyser', t: 0, acc: 0, list: walk.sort((a, b) => a.x - b.x).slice(0, isAuto ? 4 : 6), i: 0, cols: [], frac: isAuto ? 0.65 : 1 });
+  if (id === 'ocean') fxs.push({ k: 'tsunami', t: 0, dur: 1.8, done: false, hi: isAuto ? 0.6 : 1, lo: isAuto ? 0.22 : 0.35 });
+  if (id === 'bio') {
+    const src = plantBox(id);
+    coinBoost = Math.max(coinBoost, isAuto ? 4 : 8);
+    fxs.push({ k: 'fw', t: 0, frac: isAuto ? 0.4 : 0.6, rk: walk.slice(0, isAuto ? 6 : 10).map((e, i) => ({ e, t: -i * 0.08, x: src.x, y: src.fy - src.h * 0.6 })) });
+  }
 }
 function updFx(dt) {
   for (const f of fxs) {
     f.t += dt;
-    if (f.k === 'storm') { f.acc += dt; while (f.acc > 0.08) { f.acc -= 0.08; const w = enemies.filter(e => e.st === 'walk'); if (w.length) sendBolt(S.active, pick(w), tapPow(S.active) * 1.3, false, Math.random() < 0.2); } if (Math.random() < dt * 20) puff(); f.end = f.t > f.dur; }
-    if (f.k === 'flood') { f.x += F.w * 0.85 * dt; for (const e of enemies) if (e.st === 'walk' && L.lanes[e.lane].zone !== 'sky' && e.x - e.h * 0.4 < f.x && !f.hit.has(e)) { f.hit.add(e); feedFrac(e, 0.7); } f.end = f.x > F.w + 200; }
+    if (f.k === 'storm') { f.acc += dt; while (f.acc > 0.08) { f.acc -= 0.08; const w = enemies.filter(e => e.st === 'walk'); if (w.length) sendBolt(f.id || S.active, pick(w), tapPow(f.id || S.active) * (f.mul || 1.3), false, Math.random() < 0.2); } if (Math.random() < dt * 20) puff(); f.end = f.t > f.dur; }
+    if (f.k === 'flood') { f.x += F.w * 0.85 * dt; for (const e of enemies) if (e.st === 'walk' && L.lanes[e.lane].zone !== 'sky' && e.x - e.h * 0.4 < f.x && !f.hit.has(e)) { f.hit.add(e); feedFrac(e, f.frac || 0.7); } f.end = f.x > F.w + 200; }
     if (f.k === 'gust') f.end = f.t > f.dur;
-    if (f.k === 'geyser') { f.acc += dt; while (f.acc > 0.15 && f.i < f.list.length) { f.acc -= 0.15; const e = f.list[f.i++]; f.cols.push({ x: e.x, y: L.lanes[e.lane].y, t: 0 }); feedFrac(e, 1); shakeT = Math.max(shakeT, 0.12); } for (const c of f.cols) c.t += dt; f.end = f.i >= f.list.length && f.t > f.list.length * 0.15 + 0.8; }
-    if (f.k === 'tsunami') { if (!f.done && f.t > 0.7) { f.done = true; for (const e of enemies) { if (e.st !== 'walk') continue; const z = L.lanes[e.lane].zone; feedFrac(e, z === 'sea' || e.lane === 3 ? 1 : 0.35); } shakeT = 0.4; } f.end = f.t > f.dur; }
-    if (f.k === 'fw') { let all = true; for (const r of f.rk) { r.t += dt; if (r.t < 0) { all = false; continue; } const u = Math.min(1, r.t / 0.45); const s = r.e.st === 'walk' ? socket(r.e) : { x: r.tx || r.e.x, y: r.ty || L.horizon }; r.tx = s.x; r.ty = s.y - 30; r.cx = lerp(r.x, r.tx, u); r.cy = lerp(r.y, r.ty, u) - Math.sin(u * Math.PI) * 120; if (u >= 1 && !r.boom) { r.boom = true; feedFrac(r.e, 0.6); for (let i = 0; i < 22; i++) { const a = rand(0, 6.28), v = rand(80, 240); parts.push({ x: r.tx, y: r.ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8, max: 0.8, c: `hsl(${rand(0, 360)},95%,65%)`, r: rand(3, 5), star: true }); } sfx.pop(); } if (!r.boom || r.t < 1.2) all = false; } f.end = all || f.t > 4; }
+    if (f.k === 'geyser') { f.acc += dt; while (f.acc > 0.15 && f.i < f.list.length) { f.acc -= 0.15; const e = f.list[f.i++]; f.cols.push({ x: e.x, y: L.lanes[e.lane].y, t: 0 }); feedFrac(e, f.frac || 1); shakeT = Math.max(shakeT, 0.12); } for (const c of f.cols) c.t += dt; f.end = f.i >= f.list.length && f.t > f.list.length * 0.15 + 0.8; }
+    if (f.k === 'tsunami') { if (!f.done && f.t > 0.7) { f.done = true; for (const e of enemies) { if (e.st !== 'walk') continue; const z = L.lanes[e.lane].zone; feedFrac(e, z === 'sea' || e.lane === 3 ? (f.hi || 1) : (f.lo || 0.35)); } shakeT = 0.4; } f.end = f.t > f.dur; }
+    if (f.k === 'fw') { let all = true; for (const r of f.rk) { r.t += dt; if (r.t < 0) { all = false; continue; } const u = Math.min(1, r.t / 0.45); const s = r.e.st === 'walk' ? socket(r.e) : { x: r.tx || r.e.x, y: r.ty || L.horizon }; r.tx = s.x; r.ty = s.y - 30; r.cx = lerp(r.x, r.tx, u); r.cy = lerp(r.y, r.ty, u) - Math.sin(u * Math.PI) * 120; if (u >= 1 && !r.boom) { r.boom = true; feedFrac(r.e, f.frac || 0.6); for (let i = 0; i < 22; i++) { const a = rand(0, 6.28), v = rand(80, 240); parts.push({ x: r.tx, y: r.ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8, max: 0.8, c: `hsl(${rand(0, 360)},95%,65%)`, r: rand(3, 5), star: true }); } sfx.pop(); } if (!r.boom || r.t < 1.2) all = false; } f.end = all || f.t > 4; }
   }
   fxs = fxs.filter(f => !f.end);
 }
@@ -749,7 +797,7 @@ function resolveUp() {
     banner(`강화 성공! +${p.lv}`, p.lv % 5 === 0 ? '안전 단계!' : '더 세졌어요', '#fbbf24');
     sfx.win();
     for (let i = 0; i < 50; i++) { const a = rand(0, 6.28), v = rand(100, 360); parts.push({ x: b.x, y: b.fy - b.h * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, max: 1, c: `hsl(${rand(0, 360)},90%,62%)`, r: rand(3, 7), star: true }); }
-    if (id === S.active && p.lv === EVO_LV && S.order.length < 6) toast('+10! 진화할 수 있어요');
+    if (id === latestId() && p.lv === EVO_LV && S.order.length < 6) toast('+10! 진화할 수 있어요');
   } else {
     const why = pick(f.fails);
     if (S.guard > 0) { S.guard--; banner('강화 실패…', '점검권이 지켜 줬어요', '#60a5fa'); }
@@ -760,23 +808,36 @@ function resolveUp() {
   save(); refreshPanel(true);
 }
 
-/* ---------------- 진화 · 폐쇄 · 나무 · 상자 ---------------- */
+/* ---------------- 진화 · 교체 · 폐쇄 · 나무 · 상자 ---------------- */
+function swapActive(id) {
+  if (!running || modalOn) return;
+  if (upg) { toast('강화 중이에요!'); return; }
+  if (!S.plants[id] || S.plants[id].st !== 'auto') return;
+  const prev = S.active;
+  S.plants[prev].st = 'auto';
+  S.plants[id].st = 'active';
+  S.active = id; S.sel = id;
+  autoT[prev] = 0.3; autoSk[prev] = autoSk[prev] || 0;
+  for (const c of cables) c.ret = true;
+  toast(`${PL[id].name} 발전소로 교체!`);
+  sfx.pop(); save(); refreshPanel(true);
+}
 function evolve(id) {
   const prev = S.active;
   S.plants[prev].st = 'auto';
   S.plants[id] = { lv: 0, gen: S.order.length, st: 'active' };
   S.order.push(id); S.active = id; S.sel = id;
-  autoT[prev] = 0.3;
+  autoT[prev] = 0.3; autoSk[prev] = 0;
   for (const c of cables) c.ret = true;
   banner(`${PL[id].name} 진화!`, `${PL[prev].name} 발전소는 이제 자동`, '#34d399');
   sfx.win(); save(); refreshPanel(true);
 }
 function closeCoal() {
-  const reward = costOf('coal') * 3;
+  const reward = costOf(latestId()) * 3;
   S.plants.coal.st = 'closed'; S.coins += reward; S.poll = Math.max(0, S.poll - 25);
   if (S.sel === 'coal') S.sel = S.active;
   cables = cables.filter(c => { if (c.id === 'coal') { for (const b of c.bul) c.e.inc = Math.max(0, c.e.inc - b.amt); return false; } return true; });
-  banner('화력 끄기 성공!', `하늘이 맑아져요 · +${fmt(reward)}`, '#34d399');
+  banner('화력 끄기 성공!', `친환경 +25% · 돈 +20% · +${fmt(reward)}`, '#34d399');
   sfx.win(); save(); refreshPanel(true);
 }
 function plantTree() {
@@ -784,8 +845,8 @@ function plantTree() {
   const c = treeCost();
   if (S.coins < c) { toast('돈이 모자라요'); return; }
   S.coins -= c; dispCoins = Math.min(dispCoins, S.coins); S.trees++;
-  toast(`나무 ${S.trees}그루! 오염이 빨리 줄어요`);
-  sfx.coin(); save();
+  toast(`나무 ${S.trees}그루! 친환경 +${Math.min(60, S.trees * 3)}% · 수요 -${Math.min(25, Math.round(S.trees * 1.2))}%`);
+  sfx.coin(); save(); refreshPanel(false);
 }
 const PRIZES = [
   { e: '🔧', name: '정기점검권', d: '강화에 실패해도 단계가 그대로예요', w: 25, f: () => S.guard++ },
@@ -840,16 +901,21 @@ function update(dt) {
   if (comboT > 0) { comboT -= dt; if (comboT <= 0) combo = 0; }
   comboPop = Math.max(0, comboPop - dt * 4);
   for (const id of ORDER_ALL) rot[id] = (rot[id] || 0) + dt * (id === 'wind' ? wind * 4 : 2);
-  S.poll = clamp(S.poll - (S.poll * 0.005 + S.trees * 0.05) * dt, 0, 100);
+  S.poll = clamp(S.poll + (coalRunning() ? 0.14 * dt : 0) - (S.poll * 0.005 + S.trees * 0.08) * dt, 0, 100);
   if (S.poll >= 99.5 && smogT <= 0 && coalRunning()) { smogT = 12; toast('스모그! 화력이 12초 멈춰요'); sfx.big(); }
-  S.hz = Math.min(60, S.hz + 0.006 * dt);
+  S.hz = Math.min(60, S.hz + (0.006 + Math.min(0.03, S.trees * 0.002)) * dt);
   // 누르고 있으면 계속 쏘기
   if (ptr) { ptr.t += dt; while (ptr.t >= 0.14) { ptr.t -= 0.14; tapAt(ptr.x, ptr.y, true); } }
-  // 자동 발전
+  // 자동 발전 + 자동 필살기 타임바
   if (darkT <= 0) for (const id of S.order) {
     if (S.plants[id].st !== 'auto') continue;
     autoT[id] = (autoT[id] || 0) - dt;
     if (autoT[id] <= 0) { autoT[id] += 1 / PL[id].auto; fireAuto(id); }
+    if (!(id === 'coal' && smogT > 0)) {
+      const skDur = Math.max(15, 26 - S.plants[id].lv * 0.4);
+      autoSk[id] = Math.min(1, (autoSk[id] || 0) + dt / skDur);
+      if (autoSk[id] >= 1 && enemies.some(e => e.st === 'walk')) { autoSk[id] = 0; triggerSkill(id, true); }
+    }
   }
   // 손님 오기
   if (darkT <= 0) {
@@ -1106,8 +1172,12 @@ function buildTabs() {
   const box = $('tabs'); box.innerHTML = '';
   for (const id of ORDER_ALL) {
     const b = document.createElement('div'); b.className = 'tab';
-    b.innerHTML = `<span class="tim"><img src="img/${SPR[id]}.webp" alt=""><img class="lk" src="img/u_lock.webp" alt=""></span><div class="tx"><span class="nm"></span><small></small></div>`;
-    b.addEventListener('click', () => { if (S.plants[id].st === 'locked') toast('+10을 만들면 열려요'); S.sel = id; refreshPanel(true); });
+    b.innerHTML = `<svg class="tbar" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="2" y="2" width="96" height="96" rx="14" ry="14" pathLength="100"/></svg><span class="tim"><img src="img/${SPR[id]}.webp" alt=""><img class="lk" src="img/u_lock.webp" alt=""></span><div class="tx"><span class="nm"></span><small></small></div>`;
+    b.addEventListener('click', () => {
+      if (S.plants[id].st === 'locked') { toast('+10을 만들면 열려요'); S.sel = id; refreshPanel(true); return; }
+      if (S.sel === id && S.plants[id].st === 'auto') { swapActive(id); return; }
+      S.sel = id; refreshPanel(true);
+    });
     box.appendChild(b); tabEls[id] = b;
   }
 }
@@ -1115,10 +1185,15 @@ function refreshPanel(force) {
   for (const id of ORDER_ALL) {
     const p = S.plants[id], b = tabEls[id];
     const st = { locked: '', active: `+${p.lv}`, auto: `+${p.lv} 자동`, closed: '꺼짐' }[p.st];
-    const nm = b.querySelector('.nm'), sm = b.querySelector('small');
+    const nm = b.querySelector('.nm'), sm = b.querySelector('small'), tb = b.querySelector('.tbar rect');
     if (nm.textContent !== PL[id].name) nm.textContent = PL[id].name;
     if (sm.textContent !== st) sm.textContent = st;
-    b.className = 'tab' + (S.sel === id ? ' sel' : '') + (p.st === 'locked' ? ' locked' : '') + (p.st === 'closed' ? ' closed' : '') + (p.st === 'active' ? ' act' : '');
+    const fire = b.classList.contains('skfire');
+    b.className = 'tab' + (S.sel === id ? ' sel' : '') + (p.st === 'locked' ? ' locked' : '') + (p.st === 'closed' ? ' closed' : '') + (p.st === 'active' ? ' act' : '') + (p.st === 'auto' ? ' auto' : '') + (fire ? ' skfire' : '');
+    if (tb && p.st === 'auto') {
+      tb.style.stroke = PL[id].col;
+      tb.style.strokeDashoffset = (100 * (1 - clamp(autoSk[id] || 0, 0, 1))).toFixed(1);
+    }
   }
   const id = S.sel, p = S.plants[id], f = PL[id];
   $('pname').textContent = p.st === 'locked' ? `${f.full} 🔒` : p.st === 'closed' ? `${f.full} (꺼짐)` : `${f.full} +${p.lv}${p.st === 'auto' ? ' (자동)' : ''}`;
@@ -1136,12 +1211,15 @@ function refreshPanel(force) {
   $('bUp').disabled = !can || p.lv >= MAXLV;
   $('bUp').classList.toggle('busy', !!upg);
   $('upSub').textContent = !can ? (p.st === 'locked' ? '잠김' : '꺼짐') : p.lv >= MAXLV ? '최고!' : upg ? '두근두근…' : `${Math.round(chanceOf(id) * 100)}% · ${fmt(costOf(id))}`;
-  $('bQuiz').disabled = !can || quizCD > 0 || !!quizBonus[id] || p.lv >= MAXLV;
-  $('quizSub').textContent = quizBonus[id] ? '+15% 받음' : quizCD > 0 ? `${Math.ceil(quizCD)}초` : '+15%';
+  $('bSwap').style.display = p.st === 'auto' ? '' : 'none';
+  const qFull = chanceOf(id) >= 1, qSum = quizBonus[id] || 0;
+  $('bQuiz').disabled = !can || quizCD > 0 || qFull || p.lv >= MAXLV;
+  $('quizSub').textContent = qFull ? (qSum ? `+${qSum}% 최대` : '100%') : quizCD > 0 ? `${Math.ceil(quizCD)}초` : qSum ? `+${qSum}% 누적` : '+15%';
   $('boxSub').textContent = S.boxes > 0 ? `공짜 ${S.boxes}개!` : fmt(boxCost());
-  $('treeSub').textContent = fmt(treeCost());
+  $('treeSub').textContent = S.trees > 0 ? `${fmt(treeCost())} (${S.trees})` : fmt(treeCost());
   $('bEvo').style.display = canEvolve() ? '' : 'none';
   $('bClose').style.display = S.plants.coal.st === 'auto' ? '' : 'none';
+  $('bClose').classList.toggle('hi', S.plants.coal.st === 'auto' && S.order.length >= 3);
   $('coinV').textContent = fmt(dispCoins);
   $('hzv').textContent = S.hz.toFixed(2) + 'Hz';
   const hc = S.hz >= 59.8 ? '#22c55e' : S.hz >= 59.5 ? '#f59e0b' : '#ef4444';
@@ -1155,7 +1233,8 @@ function refreshPanel(force) {
   else if (S.poll >= 60) ch.push(['bad', '폭염! 에어컨 때문에 전기가 더 필요해요']);
   else if (S.poll >= 30) ch.push(['bad', '미세먼지! 공기청정기 때문에 전기가 더 필요해요']);
   if (smogT > 0) ch.push(['bad', `스모그! 화력 멈춤 ${Math.ceil(smogT)}초`]);
-  if (S.poll < 30 && S.order.length > 1) ch.push(['', `깨끗한 전기 ${S.energy ? Math.round(S.clean / S.energy * 100) : 0}%`]);
+  if (S.plants.coal.st === 'closed') ch.push(['', '탄소중립 보너스! 전기+25% · 돈+20%']);
+  else if (S.poll < 30 && S.order.length > 1) ch.push(['', `깨끗한 전기 ${S.energy ? Math.round(S.clean / S.energy * 100) : 0}%`]);
   const chHtml = ch.map(([c, t]) => `<div class="chip ${c}">${t}</div>`).join('');
   if ($('chips').innerHTML !== chHtml) $('chips').innerHTML = chHtml;
   if (force) layout();
@@ -1170,6 +1249,7 @@ function resetRun() {
   wind = 1; windTarget = 1; windT = 0; shakeT = 0; squash = 0; plantHit = 0;
   combo = 0; comboT = 0; comboPop = 0; dispCoins = S.coins; missN = 0; easeK = 1;
   for (const k of Object.keys(autoT)) delete autoT[k];
+  for (const k of Object.keys(autoSk)) delete autoSk[k];
 }
 function openModal(html) { delete $('mcard').dataset.done; $('mcard').innerHTML = html; $('modal').classList.add('on'); modalOn = true; ptr = null; }
 function closeModal() { $('modal').classList.remove('on'); modalOn = false; refreshPanel(true); }
@@ -1193,7 +1273,7 @@ function showStart() {
 function showQuiz() {
   if (!running || modalOn) return;
   const id = S.sel, p = S.plants[id];
-  if ((p.st !== 'active' && p.st !== 'auto') || p.lv >= MAXLV || quizCD > 0 || quizBonus[id]) return;
+  if ((p.st !== 'active' && p.st !== 'auto') || p.lv >= MAXLV || quizCD > 0 || chanceOf(id) >= 1) return;
   const pool = Math.random() < 0.3 ? QUIZ.all : QUIZ[id];
   const q = pick(pool), right = q[1][0], ch = [...q[1]].sort(() => Math.random() - 0.5);
   openModal(`<h2><img class="h2i" src="img/u_quiz.webp" alt="">안전점검 퀴즈</h2><p style="font-size:19px;font-weight:800">${q[0]}</p>
@@ -1204,8 +1284,9 @@ function showQuiz() {
     const ok = ch[+b.dataset.i] === right;
     document.querySelectorAll('.choice').forEach(x => { if (ch[+x.dataset.i] === right) x.classList.add('ok'); });
     if (!ok) b.classList.add('no');
-    if (ok) { quizBonus[id] = true; sfx.pop(); } else { quizCD = 10; sfx.fail(); }
-    $('qr').innerHTML = `<div class="why">${ok ? '정답! 다음 강화 확률 +15%' : '아쉬워요. 10초 뒤에 다시!'}<br>💡 ${q[2]}</div><div class="mb"><button class="go" id="qOk">확인</button></div>`;
+    if (ok) { quizBonus[id] = (quizBonus[id] || 0) + 15; sfx.pop(); } else { quizCD = 10; sfx.fail(); }
+    const msg = ok ? `정답! 강화 확률 +15% 누적 (총 +${quizBonus[id]}% → ${Math.round(chanceOf(id) * 100)}%)` : '아쉬워요. 10초 뒤에 다시!';
+    $('qr').innerHTML = `<div class="why">${msg}<br>💡 ${q[2]}</div><div class="mb"><button class="go" id="qOk">확인</button></div>`;
     $('qOk').onclick = closeModal;
   });
 }
@@ -1222,11 +1303,11 @@ function showEvolve() {
 function showClose() {
   if (!running || modalOn || S.plants.coal.st !== 'auto') return;
   if (upg) { toast('강화 중이에요!'); return; }
-  const reward = costOf('coal') * 3;
+  const reward = costOf(latestId()) * 3;
   openModal(`<h2><img class="h2i" src="img/u_stop.webp" alt="">화력발전소를 끌까요?</h2>
-  <p>연기가 멈추고 하늘이 맑아져요. 보상 <b>${fmt(reward)}</b></p>
-  <p class="tip">석탄 대신 깨끗한 에너지로 바꾸는 걸 <b>에너지 전환</b>이라고 해요.</p>
-  <div class="mb"><button class="go" id="cY">끄기</button><button id="cN">그냥 둘래요</button></div>`);
+  <p>전환 지원금 <b>+${fmt(reward)}</b>과 함께 <b>영구 버프</b>를 받아요!</p>
+  <p class="tip">🌿 모든 친환경 발전소 <b>전기 +25%</b> · <b>전기요금 +20%</b><br>석탄 대신 깨끗한 에너지로 바꾸는 걸 <b>에너지 전환</b>이라고 해요.</p>
+  <div class="mb"><button class="go" id="cY">끄고 버프 받기</button><button id="cN">그냥 둘래요</button></div>`);
   $('cY').onclick = () => { closeModal(); closeCoal(); };
   $('cN').onclick = closeModal;
 }
@@ -1310,6 +1391,7 @@ function bind() {
     if (e.code === 'KeyU') tryUpgrade();
   });
   $('bUp').onclick = tryUpgrade;
+  $('bSwap').onclick = () => swapActive(S.sel);
   $('bQuiz').onclick = showQuiz;
   $('bBox').onclick = showBox;
   $('bTree').onclick = plantTree;
