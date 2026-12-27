@@ -5757,7 +5757,7 @@ function App() {
         // 4초 타임아웃: 모바일 네트워크에서 응답이 멈춰도 스플래시가 영원히 머물지 않도록
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), 4000)
-        const res = await fetch('https://jeongdawoont-star.github.io/hash2n/vibe-apps/hotfixes/potato.hotfix.json', { cache: 'no-store', signal: controller.signal })
+        const res = await fetch('https://hash2n.vercel.app/vibe-apps/hotfixes/potato.hotfix.json', { cache: 'no-store', signal: controller.signal })
         clearTimeout(timeoutId)
         if (res.ok) {
           const data = await res.json()

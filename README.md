@@ -4,17 +4,17 @@
 
 메인 사이트
 
-- https://jeongdawoont-star.github.io/hash2n/
+- https://hash2n.vercel.app/
 
 주요 페이지
 
-- 활동 트래커: https://jeongdawoont-star.github.io/hash2n/score_tracker/
-- 영상 연습 오버레이 · 동작 연습 도구: https://jeongdawoont-star.github.io/hash2n/vibe-apps/golf-swing-trainer.html
-- 주간학습 및 알림장 자동화: https://jeongdawoont-star.github.io/hash2n/vibe-apps/weekly-notice-automation.html
-- 받아쓰기 Studio: https://jeongdawoont-star.github.io/hash2n/vibe-apps/dictation-studio.html
-- 사회 공개수업 대본: https://jeongdawoont-star.github.io/hash2n/vibe-apps/social-open-class-script.html
-- 조형 요소와 조형 원리 슬라이드: https://jeongdawoont-star.github.io/hash2n/vibe-apps/design-elements-slide.html
-- SongsaBot 소개: https://jeongdawoont-star.github.io/hash2n/vibe-apps/songsabot.html
+- 활동 트래커: https://hash2n.vercel.app/score_tracker/
+- 영상 연습 오버레이 · 동작 연습 도구: https://hash2n.vercel.app/vibe-apps/golf-swing-trainer.html
+- 주간학습 및 알림장 자동화: https://hash2n.vercel.app/vibe-apps/weekly-notice-automation.html
+- 받아쓰기 Studio: https://hash2n.vercel.app/vibe-apps/dictation-studio.html
+- 사회 공개수업 대본: https://hash2n.vercel.app/vibe-apps/social-open-class-script.html
+- 조형 요소와 조형 원리 슬라이드: https://hash2n.vercel.app/vibe-apps/design-elements-slide.html
+- SongsaBot 소개: https://hash2n.vercel.app/vibe-apps/songsabot.html
 
 검색 노출 기본 파일
 
