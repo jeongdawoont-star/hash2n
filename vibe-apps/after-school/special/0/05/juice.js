@@ -6,7 +6,7 @@
 
    쓰는 법 (키트 html 안에서):
      J.start({
-       id:'slime', title:'슬라임 헌터', desc:'한 줄 소개', author:'03번 지호',
+       id:'slime', title:'슬라임 헌터', desc:'한 줄 소개', author:'5번 친구',
        howto:['← → 로 움직여요', '별을 모으면 점수!'],
        theme:{ bg1:'#0f172a', bg2:'#312e81', accent:'#facc15' },
        sprites:{ player:'img/player.png' },   // 없으면 이모지로 그림
