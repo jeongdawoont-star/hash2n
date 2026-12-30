@@ -358,6 +358,11 @@ button.acell{cursor:pointer}button.acell:hover{border-color:var(--navy)}
 .acell.swap{outline:3px solid var(--up)}
 [data-a=busSwap]{cursor:pointer}
 .sgrid.bus{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,.55fr) repeat(2,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));max-width:460px;width:100%;margin:0 auto;border:3px solid var(--navy);border-radius:26px 26px 12px 12px;padding:10px}
+.snk{align-items:stretch;text-align:left;gap:8px}.snk .em{font-size:34px;line-height:1}.snk.me{border-color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
+.lad{display:flex;flex-wrap:wrap;gap:4px}.lad span{border:1px solid var(--line);border-radius:7px;padding:1px 6px;font-size:11.5px;background:var(--gold-2)}.lad span.me{background:#DCEBFF;border-color:var(--navy);font-weight:800}.lad span.no{background:var(--surface-2);color:var(--muted);border-style:dashed}
+.fbar{height:20px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}.fbar i{display:block;height:100%;background:var(--gold);transition:width .4s}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.kv b{text-align:right}
+.steps{display:grid;gap:6px}.steps>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 10px}.steps>div.ok{background:#E3F4EA;border-color:#B7E0C7}
 .cd{font-size:18px}.cd b{font-family:var(--f-d);color:var(--up)}
 .bars{display:flex;align-items:flex-end;gap:6px;min-height:140px}
 .bars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;font-size:11px}
@@ -2488,7 +2493,7 @@ async function savePinH(h) { if (SEC) { await DB.set('pins/main', { h, at: Date.
 /** 돈이 움직이는 모든 일. 성공하면 true */
 /** 연타 막기: 학생이 누르는 돈 요청(환전·입찰·매점·송금·환불)은 앞 요청이 끝나기 전에는 새로 보내지 않음 */
 let xBusy = false;
-const BUSY_ACTS = new Set(['xbuy', 'xsell', 'bid', 'unbid', 'buy', 'refund', 'transfer']);
+const BUSY_ACTS = new Set(['xbuy', 'xsell', 'bid', 'unbid', 'buy', 'refund', 'transfer', 'fund']);
 async function money(name, args = {}, { quiet = false } = {}) {
   const isX = BUSY_ACTS.has(name);
   if (isX && xBusy) { if (!quiet) toast('앞에서 누른 것을 처리하고 있어요. 잠깐만 기다려요'); return false; }
@@ -2496,7 +2501,9 @@ async function money(name, args = {}, { quiet = false } = {}) {
   try {
     let msg;
     if (SEC) {
-      const r = await api({ a: 'run', name, args }, true);
+      let r = await api({ a: 'run', name, args }, true);
+      /* 여러 명이 동시에 눌러 서버가 밀어낸 요청(retry: 아무것도 저장 안 됨)만 1~4초 뒤 다시 보냄. 기기마다 시간이 달라 다시 몰리지 않음 */
+      for (let i = 0; i < 3 && r.retry; i++) { if (!i && !quiet) toast('친구들이 몰려서 순서를 기다리고 있어요…'); await new Promise(z => setTimeout(z, 1000 + Math.random() * 3000)); r = await api({ a: 'run', name, args }, true); }
       if (!r.ok) { if (r.status === 401 && !quiet) { toast(r.error); if (U.me) A.logout(); } throw Object.assign(new Error(r.error || '처리하지 못했어요'), { shown: r.status === 401 }); }
       msg = r.msg;
     } else {
@@ -2526,11 +2533,11 @@ function mktTick() {
 }
 
 V.mkt = () => {
-  const subs = [['shop', '🍬 매점'], ['auc', '🔨 경매'], ['price', '📊 시세']].concat(isBanker() ? [['bank', '🏦 은행']] : []).concat(canT() ? [['admin', '⚙ 운영']] : []);
+  const subs = [['shop', '🍬 매점'], ['auc', '🔨 경매'], ['fund', '🎪 공동 이벤트'], ['price', '📊 시세']].concat(isBanker() ? [['bank', '🏦 은행']] : []).concat(canT() ? [['admin', '⚙ 운영']] : []);
   if (!subs.some(s => s[0] === U.sub.mkt)) U.sub.mkt = 'shop';
   const eco = X.econNow(ectx()), t = U.sub.mkt;
   const head = `<span class="pill navy">오늘 물가 기준 · 1인당 ${won(eco.perCap)}</span>${U.me ? `<span class="pill">💰 쓸 수 있는 돈 ${won(X.free(ectx(), U.me))}</span>` : ''}`;
-  const body = t === 'shop' ? shopView(eco) : t === 'auc' ? aucView() : t === 'bank' ? bankView() : t === 'admin' ? mktAdmin(eco) : priceView(eco);
+  const body = t === 'shop' ? shopView(eco) : t === 'auc' ? aucView() : t === 'fund' ? fundView() : t === 'bank' ? bankView() : t === 'admin' ? mktAdmin(eco) : priceView(eco);
   return `<div class="vhead"><h1>🛒 우리반 장터</h1>${head}<span class="sp"></span>${seg('mkt', subs)}</div>${body}`;
 };
 
@@ -2568,9 +2575,13 @@ function busTpl(n) {
   for (let c = 0; c < 5; c++) { no++; cells['10-' + c] = { t: 'X', no }; }
   return { cells, keys };
 }
-const aucList = () => S.auctions.filter(a => a.status !== 'void' || canT()).sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (b.at || 0) - (a.at || 0));
+const aucList = () => S.auctions.filter(a => a.kind !== 'fund' && (a.status !== 'void' || canT())).sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (b.at || 0) - (a.at || 0));
 /** 고른 경매 (방금 만든 경매가 목록에 아직 없으면 첫 번째) */
-const curAuc = () => S.auctions.find(a => a.id === U.auc) || aucList()[0];
+const curAuc = () => aucList().find(a => a.id === U.auc) || aucList()[0];
+const aIc = a => ({ bus: '🚌', snack: '🍪', fund: '🎪' })[a.kind] || '🪑';
+/** 입찰한 곳 이름: '3번' 또는 '🍫 빼빼로' */
+const aLab = (Au, k) => { if (Au.kind !== 'snack') return seatNo(Au, k) + '번'; const it = X.snackItem(Au, k); return it ? `${it.emoji || ''} ${it.name}`.trim() : ''; };
+const leftTxt = Au => { const n = X.bidLeft(Au, U.me); return n === Infinity ? '' : `${n}번`; };
 const seatNo = (Au, k) => Au.kind === 'bus' ? (Au.bus?.cells?.[k]?.no || '') : (Au.keys || []).indexOf(k) + 1;
 function aucCell(Au, k) {
   const inA = (Au.keys || []).includes(k), lab = seatNo(Au, k);
@@ -2599,45 +2610,108 @@ function busGrid(Au) {
   for (let c = 0; c < 5; c++) h += aucCell(Au, '10-' + c);
   return `<div class="board"><div class="sgrid bus">${h}</div></div>`;
 }
+/** 🍪 과자 경매: 과자마다 지금 낙찰될 금액들을 높은 순서로 */
+function snackGrid(Au) {
+  const open = Au.status === 'open', step = +Au.step || X.EC(S.set).step, my = U.me && X.myTop(Au, U.me), its = Object.entries(Au.items || {}).sort((a, b) => (+a[1].ord || 0) - (+b[1].ord || 0));
+  return `<div class="shopg scroll fill" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${its.map(([id, it]) => {
+    const L = (Au.keys || []).filter(k => X.snackItem(Au, k) === it).map(k => Au.top?.[k]).filter(Boolean).sort((a, b) => b.amt - a.amt || a.at - b.at), room = +it.qty - L.length, me = my && X.snackItem(Au, my[0]) === it;
+    const next = me ? +my[1].amt + step : room > 0 ? +it.min : +L.at(-1).amt + step;
+    return `<div class="card shopc snk ${me ? 'me' : ''}"><div class="row"><span class="em">${esc(it.emoji || '🍪')}</span><div style="flex:1"><b>${esc(it.name)}</b><div class="small muted">${+it.qty}개 · ${room > 0 ? `빈칸 <b>${room}</b>` : '꽉 참 — 더 높게 부르면 꼴찌와 바뀌어요'}</div></div></div>
+      <div>${open ? `<span class="small muted">${me ? '올리려면' : '지금 들어가려면'}</span> <span class="pr">${won(next)}</span>` : `<span class="small muted">낙찰 ${L.length}개${L.length ? ` · ${wonS(L.at(-1).amt)}~${wonS(L[0].amt)}` : ''}</span>`}</div>
+      <div class="lad">${L.slice(0, 24).map(t => `<span class="${t.sid === U.me && U.me ? 'me' : ''}">${t.sid === U.me && U.me ? '나 ' : canT() || !open ? esc(nm(t.sid)) + ' ' : ''}${wonS(t.amt)}</span>`).join('')}${L.length > 24 ? `<span class="no">+${L.length - 24}</span>` : ''}${!L.length ? '<span class="no">아직 입찰 없음</span>' : ''}</div>
+      ${open ? `<button class="btn ${me ? '' : 'p'}" data-a="snackBid" data-id="${id}" style="margin-top:auto">${me ? '내 입찰 올리기 · 취소' : my ? '이 과자로 옮기기' : '입찰하기'}</button>` : ''}</div>`;
+  }).join('')}</div>`;
+}
 function aucView() {
   const L = aucList();
   if (!L.length) return `<div class="empty"><div class="big">🔨</div>아직 열린 경매가 없어요${canT() ? '<button class="btn p" data-a="sub" data-k="mkt" data-v="admin">⚙ 운영에서 경매 만들기</button>' : ''}</div>`;
   const Au = curAuc(), ec = X.EC(S.set), open = Au.status === 'open', mine = U.me && X.myTop(Au, U.me);
   const st = { open: ['입찰 중', 'ok'], closed: ['마감 · 낙찰 확정', 'warn'], done: ['배정 완료', ''], void: ['취소됨', 'bad'] }[Au.status] || ['', ''];
-  const tabs = L.length > 1 ? `<div class="seg">${L.slice(0, 6).map(a => `<button data-a="aucPick" data-id="${a.id}" aria-pressed="${a.id === Au.id}">${a.kind === 'bus' ? '🚌' : '🪑'} ${esc(a.title)}</button>`).join('')}</div>` : '';
+  const tabs = L.length > 1 ? `<div class="seg">${L.slice(0, 6).map(a => `<button data-a="aucPick" data-id="${a.id}" aria-pressed="${a.id === Au.id}">${aIc(a)} ${esc(a.title)}</button>`).join('')}</div>` : '';
   const hist = (Au.hist || []).filter(x => x.x === 'bid').slice(-12).reverse();
   const nTop = Object.values(Au.top || {}).filter(Boolean).length;
   const side = `<div class="card col" style="width:300px;gap:8px">
-    <h2>${Au.kind === 'bus' ? '🚌' : '🪑'} ${esc(Au.title)} <span class="pill ${st[1]}">${st[0]}</span></h2>
+    <h2>${aIc(Au)} ${esc(Au.title)} <span class="pill ${st[1]}">${st[0]}</span></h2>
     ${open ? `<div class="cd">⏱ <b data-cd="${+Au.end}">${cdTxt(+Au.end - Date.now())}</b></div><div class="small muted">마감 ${fmtT(+Au.end)}</div>` : `<div class="small muted">${Au.closedAt ? '마감 ' + fmtT(Au.closedAt) : ''}</div>`}
-    <div class="small">최저 입찰가 <b>${won(+Au.min)}</b> · 최소 인상 <b>${won(+Au.step || ec.step)}</b><br>입찰된 자리 <b>${nTop}</b> / ${(Au.keys || []).length}</div>
-    ${U.me && open ? `<div class="notice small">${mine ? `🔨 내 입찰: <b>${seatNo(Au, mine[0])}번 ${won(mine[1].amt)}</b> (지갑에서 빠져 있어요)` : '아직 입찰하지 않았어요. 원하는 자리를 눌러요.'}</div>` : ''}
-    <details class="small"><summary>📜 경매 규칙</summary><ul style="margin:4px 0;padding-left:18px"><li>입찰하면 돈이 바로 빠지고, 친구가 더 높게 부르면 <b>자동으로 돌려받아요</b></li><li>한 사람은 한 자리에만 입찰해요 (다른 자리를 누르면 옮겨져요)</li><li>마감 ${+Au.lock >= 0 ? +Au.lock : ec.lock}분 전부터는 취소할 수 없어요</li><li>마감 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 안에 입찰이 들어오면 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 늘어나요</li><li>낙찰되지 않은 친구는 ${Au.kind === 'bus' ? '남은 자리에' : '선생님 규칙대로'} 랜덤 배정돼요</li></ul></details>
-    <h2 style="margin-top:4px">📈 최근 입찰</h2><div class="scroll fill small">${hist.map(x => `<div class="row"><span>${seatNo(Au, x.k)}번</span><b>${won(x.amt)}</b><span class="muted">${canT() ? esc(nm(x.sid)) : x.sid === U.me ? '나' : ''}</span><span class="muted" style="margin-left:auto">${fmtT(x.at)}</span></div>`).join('') || '<span class="muted">아직 없어요</span>'}</div>
+    <div class="small">${Au.kind === 'snack' ? '' : `최저 입찰가 <b>${won(+Au.min)}</b> · `}최소 인상 <b>${won(+Au.step || ec.step)}</b><br>입찰된 ${Au.kind === 'snack' ? '과자' : '자리'} <b>${nTop}</b> / ${(Au.keys || []).length}</div>
+    ${U.me && open ? `<div class="notice small">${mine ? `🔨 내 입찰: <b>${esc(aLab(Au, mine[0]))} ${won(mine[1].amt)}</b> (지갑에서 빠져 있어요)` : X.canReenter(Au, U.me) ? '😮 친구가 더 높게 불러서 밀려났어요. 돈은 돌려받았으니 다시 골라요.' : `아직 입찰하지 않았어요. 원하는 ${Au.kind === 'snack' ? '과자' : '자리'}를 눌러요.`}${leftTxt(Au) ? `<br>🎟 남은 입찰 <b>${leftTxt(Au)}</b>` : ''}</div>` : ''}
+    <details class="small"><summary>📜 경매 규칙</summary><ul style="margin:4px 0;padding-left:18px"><li>입찰하면 돈이 바로 빠지고, 친구가 더 높게 부르면 <b>자동으로 돌려받아요</b></li>${Au.kind === 'snack' ? '<li>한 사람은 과자 <b>1개만</b> 살 수 있어요 (다른 과자를 누르면 옮겨져요)</li><li>개수만큼 높은 순서로 낙찰돼요. 다 차면 <b>가장 낮은 입찰</b>이 취소돼요 (금액이 같으면 늦게 낸 쪽)</li>' : '<li>한 사람은 한 자리에만 입찰해요 (다른 자리를 누르면 옮겨져요)</li>'}${+Au.maxBid ? `<li>입찰은 한 사람이 <b>${+Au.maxBid}번</b>까지예요. 다 썼는데 밀려나면 비어 있는 ${Au.kind === 'snack' ? '과자' : '자리'}에는 들어갈 수 있어요</li>` : ''}<li>마감 ${+Au.lock >= 0 ? +Au.lock : ec.lock}분 전부터는 취소할 수 없어요</li><li>마감 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 안에 입찰이 들어오면 ${+Au.ext >= 0 ? +Au.ext : ec.ext}분 늘어나요</li>${Au.kind === 'snack' ? '<li>낙찰되면 🎟 교환권이 생기고 취소할 수 없어요</li>' : `<li>낙찰되지 않은 친구는 ${Au.kind === 'bus' ? '남은 자리에' : '선생님 규칙대로'} 랜덤 배정돼요</li>`}</ul></details>
+    <h2 style="margin-top:4px">📈 최근 입찰</h2><div class="scroll fill small">${hist.map(x => `<div class="row"><span>${esc(aLab(Au, x.k))}</span><b>${won(x.amt)}</b><span class="muted">${canT() ? esc(nm(x.sid)) : x.sid === U.me ? '나' : ''}</span><span class="muted" style="margin-left:auto">${fmtT(x.at)}</span></div>`).join('') || '<span class="muted">아직 없어요</span>'}</div>
     ${canT() ? `<div class="row" style="flex-wrap:wrap;gap:6px">${open ? `<button class="btn sm p" data-a="aucClose">지금 마감</button><button class="btn sm ghost" data-a="aucVoid">경매 취소(모두 환불)</button>` : `<button class="btn sm ghost" data-a="aucDel">🗑 경매 지우기</button>`}
       ${Au.kind === 'bus' && Au.status === 'closed' ? '<button class="btn sm p" data-a="busRand">🎲 남은 학생 랜덤 배정</button>' : ''}${Au.kind === 'bus' && Au.status === 'done' ? '<button class="btn sm g" data-a="busPrint">🖨 좌석표 인쇄</button><span class="small muted">자리 두 개를 차례로 누르면 서로 바꿔요</span>' : ''}
-      ${Au.kind === 'seat' && Au.status === 'closed' ? `<span class="small">${Au.applied ? '✅ 퍼스트클래스에 매석 적용됨 → 퍼스트클래스에서 랜덤 배치하면 나머지가 채워져요' : '👉 퍼스트클래스 자리 배치 화면에 [매석 적용]이 떠요'}</span>` : ''}</div>` : ''}</div>`;
-  return `<div class="body"><div class="col fill" style="flex:1;gap:8px">${tabs}${Au.kind === 'bus' ? busGrid(Au) : aucSeatGrid(Au)}</div>${side}</div>`;
+      ${Au.kind === 'snack' && Au.status === 'closed' ? '<span class="small">🧺 낙찰된 과자는 🍬 매점 탭의 [나눠 줄 간식]에 있어요</span>' : ''}${Au.kind === 'seat' && Au.status === 'closed' ? `<span class="small">${Au.applied ? '✅ 퍼스트클래스에 매석 적용됨 → 퍼스트클래스에서 랜덤 배치하면 나머지가 채워져요' : '👉 퍼스트클래스 자리 배치 화면에 [매석 적용]이 떠요'}</span>` : ''}</div>` : ''}</div>`;
+  return `<div class="body"><div class="col fill" style="flex:1;gap:8px">${tabs}${Au.kind === 'bus' ? busGrid(Au) : Au.kind === 'snack' ? snackGrid(Au) : aucSeatGrid(Au)}</div>${side}</div>`;
 }
 A.aucPick = d => { U.auc = d.id; U.swap = null; render(); };
-A.aucBid = d => {
-  const Au = curAuc(); if (!Au || Au.status !== 'open') return;
+A.aucBid = d => { const Au = curAuc(); if (Au) bidDialog(Au, d.k, { key: d.k }); };
+A.snackBid = d => { const Au = curAuc(); if (Au) bidDialog(Au, X.snackSlot(Au, d.id, U.me), { item: d.id }); };
+/** 입찰 창 → "정말 입찰할까요?" → 서버. k = 들어갈 칸, arg = 서버에 보낼 {key} 또는 {item} */
+function bidDialog(Au, k, arg) {
+  if (Au.status !== 'open' || !k) return;
   if (!U.me) return toast(canT() ? '선생님은 입찰하지 않아요' : '먼저 내 이름으로 들어와요');
-  const step = +Au.step || X.EC(S.set).step, top = Au.top?.[d.k], mine = top?.sid === U.me, minNext = top ? +top.amt + step : +Au.min;
-  const my = X.myTop(Au, U.me), back = my && my[0] !== d.k ? +my[1].amt : 0, can = X.free(ectx(), U.me) + back + (mine ? +top.amt : 0);
-  const man = n => Math.round(n / 10000), stepM = man(step);
-  const m = modal(`${mHead(`🔨 ${seatNo(Au, d.k)}번 자리 입찰`)}<div class="mb col" style="gap:10px">
-    <div class="row" style="justify-content:space-between"><span>지금 최고가</span><b>${top ? won(top.amt) + (mine ? ' (나)' : '') : '아직 없음'}</b></div>
+  const step = +Au.step || X.EC(S.set).step, top = Au.top?.[k], mine = top?.sid === U.me, min0 = Au.kind === 'snack' ? +X.snackItem(Au, k).min : +Au.min, minNext = top ? +top.amt + step : min0;
+  const my = X.myTop(Au, U.me), back = my && my[0] !== k ? +my[1].amt : 0, can = X.free(ectx(), U.me) + back + (mine ? +top.amt : 0);
+  const left = X.bidLeft(Au, U.me), free1 = !top && X.canReenter(Au, U.me), noLeft = !left && !free1;
+  const man = n => Math.round(n / 10000), stepM = man(step), lab = aLab(Au, k), me = U.me;
+  const m = modal(`${mHead(`🔨 ${esc(lab)} 입찰`)}<div class="mb col" style="gap:10px">
+    <div class="row" style="justify-content:space-between"><span>${Au.kind === 'snack' ? (mine ? '내 입찰' : '밀어낼 수 있는 가장 낮은 입찰') : '지금 최고가'}</span><b>${top ? won(top.amt) + (mine ? ' (나)' : '') : '빈칸이 있어요'}</b></div>
     <div class="row" style="justify-content:space-between"><span>입찰할 수 있는 최대</span><b>${won(can)}</b></div>
-    ${back ? `<div class="notice small">${seatNo(Au, my[0])}번 자리에 걸어 둔 ${won(back)}은 돌려받고 이 자리로 옮겨요</div>` : ''}
-    <label class="f">입찰 금액 (만원)<input type="number" id="bidM" min="${man(minNext)}" step="${stepM}" value="${man(minNext)}" style="font-size:20px;font-weight:800;text-align:right"></label>
-    <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 5, 10, 50].map(k => `<button class="btn sm" data-bid-add="${stepM * k}">+${wonS(step * k)}</button>`).join('')}</div>
-    <p class="small muted" style="margin:0">최소 ${won(minNext)} · ${wonS(step)}원 단위</p></div>
-    <div class="mf">${mine ? '<button class="btn ghost" id="bidCancel">입찰 취소</button>' : ''}<button class="btn" data-a="closeModal">닫기</button><button class="btn p" id="bidOk">입찰하기</button></div>`);
+    ${left !== Infinity ? `<div class="row" style="justify-content:space-between"><span>남은 입찰</span><b>${left}번${!left && free1 ? ' (밀려나서 빈칸에는 가능)' : ''}</b></div>` : ''}
+    ${back ? `<div class="notice small">${esc(aLab(Au, my[0]))}에 걸어 둔 ${won(back)}은 돌려받고 여기로 옮겨요</div>` : ''}
+    ${noLeft ? '<div class="notice small">입찰 횟수를 다 썼어요.</div>' : `<label class="f">입찰 금액 (만원)<input type="number" id="bidM" min="${man(minNext)}" step="${stepM}" value="${man(minNext)}" style="font-size:20px;font-weight:800;text-align:right"></label>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 5, 10, 50].map(n => `<button class="btn sm" data-bid-add="${stepM * n}">+${wonS(step * n)}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0">최소 ${won(minNext)}부터 입찰할 수 있어요</p>`}</div>
+    <div class="mf">${mine ? '<button class="btn ghost" id="bidCancel">입찰 취소</button>' : ''}<button class="btn" data-a="closeModal">닫기</button>${noLeft ? '' : '<button class="btn p" id="bidOk">다음</button>'}</div>`);
   const inp = m.querySelector('#bidM');
   m.querySelectorAll('[data-bid-add]').forEach(b => b.onclick = () => { inp.value = (+inp.value || 0) + +b.dataset.bidAdd; });
-  m.querySelector('#bidOk').onclick = async () => { const amt = Math.round(+inp.value) * 10000; if (amt < minNext) return toast(`${won(minNext)} 이상 적어요`); if (amt - (mine ? +top.amt : 0) > can - (mine ? +top.amt : 0)) return toast('화폐가 모자라요'); if (await money('bid', { auc: Au.id, key: d.k, amt })) closeModal(); };
-  const cx = m.querySelector('#bidCancel'); if (cx) cx.onclick = () => { closeModal(); confirmBox('입찰을 취소하고 돈을 돌려받을까요?', () => money('unbid', { auc: Au.id }), '취소하기'); };
+  const ok = m.querySelector('#bidOk'); if (ok) ok.onclick = () => {
+    const amt = Math.round(+inp.value) * 10000; if (!(amt >= minNext)) return toast(`${won(minNext)} 이상 적어요`); if (amt > can) return toast('화폐가 모자라요');
+    sureBox('정말 입찰할까요?', [[Au.kind === 'snack' ? '과자' : '자리', esc(lab)], ['입찰 금액', won(amt)], ...(back ? [['돌려받는 돈', `${esc(aLab(Au, my[0]))} ${won(back)}`]] : []), ['입찰하고 남는 돈', won(can - amt)], ...(left !== Infinity ? [['입찰하고 남는 횟수', `${Math.max(0, left - 1)}번`]] : [])],
+      can - amt < 1000000 ? '⚠ 돈을 거의 다 써요. 다른 경매나 공동 이벤트에 쓸 돈이 남지 않아요.' : '누르면 돈이 바로 빠져요. 친구가 더 높게 부르면 자동으로 돌려받아요.', '네, 입찰할게요', () => U.me === me && money('bid', { auc: Au.id, ...arg, amt }));
+  };
+  const cx = m.querySelector('#bidCancel'); if (cx) cx.onclick = () => { closeModal(); confirmBox(`입찰을 취소하고 돈을 돌려받을까요?${left !== Infinity ? '\n쓴 입찰 횟수는 돌아오지 않아요.' : ''}`, () => money('unbid', { auc: Au.id }), '취소하기'); };
+}
+/** 돈이 나가기 전에 내용을 보여 주고 한 번 더 묻는 창 */
+function sureBox(title, rows, note, okLabel, fn) {
+  const m = modal(`${mHead('✋ ' + title)}<div class="mb">${rows.map(([a, b]) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('')}<div class="notice small" style="margin-top:10px">${note}</div></div><div class="mf"><button class="btn" data-a="closeModal">다시 생각할래요</button><button class="btn p" id="sureOk">${okLabel}</button></div>`);
+  m.querySelector('#sureOk').onclick = async e => { e.target.disabled = true; e.target.textContent = '보내는 중…'; await fn(); if (m.isConnected) closeModal(); };
+}
+
+/* ---------- 🎪 공동 이벤트 (모금) ---------- */
+const fundList = () => S.auctions.filter(a => a.kind === 'fund' && (a.status !== 'void' || a.failed || canT())).sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (b.at || 0) - (a.at || 0) || (a.ord || 0) - (b.ord || 0));
+function fundView() {
+  const L = fundList(); if (!L.length) return `<div class="empty"><div class="big">🎪</div>아직 열린 공동 이벤트가 없어요${canT() ? '<button class="btn p" data-a="fundNew">🎪 공동 이벤트 만들기</button>' : ''}</div>`;
+  return `<div class="body"><div class="col fill" style="flex:1;gap:8px"><div class="shopg scroll fill" style="grid-template-columns:repeat(auto-fill,minmax(270px,1fr))">${L.map(a => {
+    const sum = X.fundSum(a), p = Math.min(100, sum / +a.goal * 100), n = Object.values(a.by || {}).filter(v => +v > 0).length, my = +a.by?.[U.me] || 0, open = a.status === 'open';
+    return `<div class="card shopc snk ${my ? 'me' : ''}"><div class="row"><span class="em">${esc(a.emoji || '🎪')}</span><div style="flex:1"><b style="font-size:17px">${esc(a.title)}</b><div>${a.reached ? '<span class="pill ok">🎉 열려요!</span>' : a.failed ? '<span class="pill bad">목표를 못 채워서 돌려줬어요</span>' : open ? `<span class="small">⏱ <b data-cd="${+a.end}">${cdTxt(+a.end - Date.now())}</b></span>` : '<span class="pill">취소됨</span>'}</div></div></div>
+      <div class="fbar"><i style="width:${p.toFixed(1)}%"></i></div>
+      <div class="kv"><span>모인 돈 ${Math.floor(p)}%</span><b>${won(sum)} / ${won(+a.goal)}</b></div>
+      <div class="small muted">${open ? `<b>${won(Math.max(0, +a.goal - sum))}</b> 더 모이면 열려요 · ` : ''}${n}명 참여${U.me ? ` · 나는 <b>${won(my)}</b>` : ''}</div>
+      ${open && U.me ? `<button class="btn p" data-a="fundGive" data-id="${a.id}" ${X.bidLeft(a, U.me) ? '' : 'disabled'}>돈 보태기${X.bidLeft(a, U.me) === Infinity ? '' : ` (남은 ${X.bidLeft(a, U.me)}번)`}</button>` : ''}
+      ${canT() ? `<div class="row" style="flex-wrap:wrap;gap:6px">${open ? `<button class="btn sm" data-a="fundGoal" data-id="${a.id}">🎯 목표 바꾸기</button><button class="btn sm ghost" data-a="fundVoid" data-id="${a.id}">모금 취소(모두 환불)</button>` : `<button class="btn sm ghost" data-a="fundDel" data-id="${a.id}">🗑 지우기</button>`}</div>` : ''}</div>`;
+  }).join('')}</div><p class="small muted" style="margin:0">💡 목표를 채우는 순간 이벤트가 열려요. 마감까지 못 채우면 보탠 돈을 모두 돌려받아요. 보탠 돈은 중간에 뺄 수 없어요.</p></div></div>`;
+}
+A.fundGive = d => {
+  const a = S.auctions.find(x => x.id === d.id), me = U.me; if (!a || a.status !== 'open' || !me) return;
+  const need = +a.goal - X.fundSum(a), can = Math.max(0, X.free(ectx(), me)), min = Math.min(+a.min || 100000, need), max = Math.min(can, need); if (max < min) return toast(`화폐가 모자라요 (${won(min)}부터 보탤 수 있어요)`);
+  const man = n => Math.floor(n / 10000);
+  const m = modal(`${mHead(`🎪 ${esc(a.title)}에 보태기`)}<div class="mb col" style="gap:10px"><div class="kv"><span>목표까지 남은 돈</span><b>${won(need)}</b></div><div class="kv"><span>내가 쓸 수 있는 돈</span><b>${won(can)}</b></div>
+    <label class="f">보탤 금액 (만원)<input type="number" id="fgM" min="${man(min)}" max="${man(max)}" value="${man(Math.max(min, Math.min(max, 1000000)))}" style="font-size:20px;font-weight:800;text-align:right"></label>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[100, 500, 1000].map(n => `<button class="btn sm" data-add="${n}">+${n}만</button>`).join('')}<button class="btn sm" data-add="max">가진 돈 모두</button></div></div>
+    <div class="mf"><button class="btn" data-a="closeModal">닫기</button><button class="btn p" id="fgOk">다음</button></div>`);
+  const inp = m.querySelector('#fgM'); m.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { inp.value = b.dataset.add === 'max' ? man(max) : Math.min(man(max), (+inp.value || 0) + +b.dataset.add); });
+  m.querySelector('#fgOk').onclick = () => {
+    const amt = Math.round(+inp.value) * 10000; if (!(amt >= min)) return toast(`${won(min)} 이상 적어요`); if (amt > can) return toast('화폐가 모자라요');
+    const pay = Math.min(amt, need), l = X.bidLeft(a, me);
+    sureBox('정말 보탤까요?', [['이벤트', `${esc(a.emoji || '')} ${esc(a.title)}`], ['보탤 금액', won(pay)], ['보태고 남는 돈', won(can - pay)], ...(l !== Infinity ? [['보태고 남는 횟수', `${l - 1}번`]] : [])], '한번 보태면 뺄 수 없어요. 마감까지 목표를 못 채우면 자동으로 돌려받아요.', '네, 보탤게요', () => U.me === me && money('fund', { auc: a.id, amt }));
+  };
+};
+A.fundVoid = d => confirmBox('이 모금을 취소하고 보탠 돈을 모두 돌려줄까요?', () => money('aCancel', { auc: d.id }), '모금 취소');
+A.fundDel = d => confirmBox('끝난 모금을 목록에서 지울까요?', () => DB.del('auctions/' + d.id), '지우기');
+A.fundGoal = d => {
+  const a = S.auctions.find(x => x.id === d.id); if (!a) return; const sum = X.fundSum(a), pool = moneyList().reduce((x, y) => x + y, 0);
+  const m = modal(`${mHead(`🎯 ${esc(a.title)} 목표 바꾸기`)}<div class="mb col" style="gap:8px"><div class="kv"><span>지금 모인 돈</span><b>${won(sum)}</b></div><div class="kv"><span>학생들에게 남은 돈</span><b>${won(pool)}</b></div><label class="f">새 목표 (만원)<input type="number" id="ggM" value="${+a.goal / 10000}" min="100" step="100"></label><p class="small muted" style="margin:0">모인 돈 이하로 낮추면 바로 달성돼요.</p></div><div class="mf"><button class="btn" data-a="closeModal">닫기</button><button class="btn p" id="ggOk">바꾸기</button></div>`);
+  m.querySelector('#ggOk').onclick = async () => { if (await money('fundGoal', { auc: a.id, goal: Math.round(+m.querySelector('#ggM').value) * 10000 })) closeModal(); };
 };
 A.aucClose = () => confirmBox('지금 마감하고 낙찰을 확정할까요?', () => money('close', { auc: curAuc().id }), '마감');
 A.aucVoid = () => confirmBox('경매를 취소하고 입찰한 돈을 모두 돌려줄까요?', () => money('aCancel', { auc: curAuc().id }), '경매 취소');
@@ -2704,7 +2778,7 @@ function priceView(eco) {
       <div class="tile"><span class="k">중간 학생 자산 (중위)</span><span class="v">${won(eco.med)}</span><span class="s">${eco.n}명 기준</span></div></div>
     <div class="card col fill"><h2>📈 1인당 통화량 변화</h2><div class="bars fill">${hist.map(([d, h]) => `<div title="${d} ${won(h.perCap)}"><i style="height:${(h.perCap / mx * 100).toFixed(1)}%"></i><small>${d.slice(5)}</small><b>${wonS(h.perCap)}</b></div>`).join('') || '<div class="muted small">첫 거래가 생기면 날마다 기록돼요</div>'}</div></div></div>
     <div class="col" style="width:360px;gap:10px"><div class="card"><h2>🍬 오늘 매점 가격</h2><table class="t">${items.map(it => `<tr><td>${esc(it.emoji || '')} ${esc(it.name)}</td><td class="r"><b>${won(X.itemPrice(it, eco))}</b></td><td class="r small muted">1인당의 ${it.pct}%</td></tr>`).join('') || '<tr><td class="muted">상품 없음</td></tr>'}</table></div>
-    <div class="card col fill"><h2>🔨 경매 낙찰 시세</h2><div class="scroll fill"><table class="t"><tr><th>경매</th><th class="r">낙찰</th><th class="r">평균</th><th class="r">최고</th></tr>${sales.map(a => { const v = a.sales.map(s => s.amt), avg = v.reduce((x, y) => x + y, 0) / v.length; return `<tr><td>${a.kind === 'bus' ? '🚌' : '🪑'} ${esc(a.title)}</td><td class="r">${v.length}</td><td class="r">${wonS(avg)}<div class="tiny muted">1인당의 ${eco.perCap ? Math.round(avg / eco.perCap * 100) : 0}%</div></td><td class="r">${wonS(Math.max(...v))}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">아직 낙찰 기록이 없어요</td></tr>'}</table></div></div></div></div>`;
+    <div class="card col fill"><h2>🔨 경매 낙찰 시세</h2><div class="scroll fill"><table class="t"><tr><th>경매</th><th class="r">낙찰</th><th class="r">평균</th><th class="r">최고</th></tr>${sales.map(a => { const v = a.sales.map(s => s.amt), avg = v.reduce((x, y) => x + y, 0) / v.length; return `<tr><td>${aIc(a)} ${esc(a.title)}</td><td class="r">${v.length}</td><td class="r">${wonS(avg)}<div class="tiny muted">1인당의 ${eco.perCap ? Math.round(avg / eco.perCap * 100) : 0}%</div></td><td class="r">${wonS(Math.max(...v))}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">아직 낙찰 기록이 없어요</td></tr>'}</table></div></div></div></div>`;
 }
 
 /* ---------- ⚙ 장터 운영 (선생님) ---------- */
@@ -2714,7 +2788,7 @@ function mktAdmin(eco) {
   let fee = 0; for (const w of Object.values(S.wallets)) for (const x of w.xl || []) fee += +x.fee || 0;
   const shopSum = S.orders.filter(o => o.st !== 'refund').reduce((a, o) => a + (+o.price || 0), 0), aucSum = S.auctions.reduce((a, x) => a + (x.sales || []).reduce((y, s) => y + s.amt, 0), 0);
   const items = shopItems(), bankers = new Set(ec.bankers || []);
-  return `<div class="body scroll" style="flex-wrap:wrap;align-content:flex-start">
+  return `<div class="body scroll" style="flex-wrap:wrap;align-content:flex-start">${eventSteps()}
   <div class="card col" style="flex:1 1 520px;min-width:0"><h2>💹 경제 현황 <span class="small muted" style="font-weight:400">총자산 = 포인트×${won(np)}(수수료 뺀 값) + 지갑 + 입찰 중</span></h2>
     <div class="row small" style="flex-wrap:wrap;gap:12px"><span>총 통화량 <b>${won(eco.M)}</b></span><span>1인당 <b>${won(eco.perCap)}</b></span><span>중위 <b>${won(eco.med)}</b></span><span>누적 교환 수수료 <b>${won(fee)}</b></span><span>매점 매출(최근) <b>${won(shopSum)}</b></span><span>경매 낙찰 합계 <b>${won(aucSum)}</b></span></div>
     <div class="scroll" style="max-height:340px"><table class="t"><tr><th>번호</th><th>이름</th><th class="r">⭐포인트</th><th class="r">💰지갑</th><th class="r">📈투자 중</th><th class="r">🔨입찰 중</th><th class="r">총자산</th></tr>
@@ -2723,13 +2797,98 @@ function mktAdmin(eco) {
     <table class="t"><tr><th>상품</th><th class="r">오늘 가격</th><th class="r">비율(범위)</th><th class="r">재고</th><th class="r">1일</th><th></th></tr>
     ${items.map(it => `<tr style="${it.on ? '' : 'opacity:.5'}"><td>${esc(it.emoji || '')} ${esc(it.name)}</td><td class="r"><b>${won(X.itemPrice(it, eco))}</b></td><td class="r">${it.pct}% (${it.pmin}~${it.pmax}%${it.auto === false ? ' 고정' : ''})</td><td class="r">${+it.stock || 0}</td><td class="r">${+it.daily || '∞'}</td><td><button class="btn sm ghost" data-a="shopEdit" data-id="${it.id}">수정</button></td></tr>`).join('')}</table>
     <p class="small muted" style="margin:0">가격 = 그날 1인당 통화량 × 비율. 자동 조정을 켜면 전날 품절 시 범위 안에서 ¼씩 오르고, 절반도 안 팔리면 ¼씩 내려요.</p>
-    <h2 style="margin-top:8px">🔨 경매 ${'<button class="btn sm p" data-a="aucNew" data-k="seat">🪑 자리 경매 만들기</button><button class="btn sm p" data-a="aucNew" data-k="bus">🚌 버스 자리 경매 만들기</button>'}</h2>
-    <div class="row small" style="flex-wrap:wrap;gap:8px"><label class="row">마감 직전 연장 <input type="number" id="ecExt" value="${ec.ext}" min="0" max="10" style="width:56px">분</label><label class="row">입찰 간격 <input type="number" id="ecGap" value="${+ec.bidGap || 0}" min="0" max="120" style="width:56px">초</label><label class="row">취소 금지 <input type="number" id="ecLock" value="${ec.lock}" min="0" max="60" style="width:56px">분 전</label><label class="row">최소 인상 <input type="number" id="ecStep" value="${ec.step / 10000}" min="10" step="10" style="width:70px">만원</label><button class="btn sm" data-a="ecSave">저장</button></div>
+    <h2 style="margin-top:8px">🔨 경매 ${'<button class="btn sm p" data-a="aucNew" data-k="seat">🪑 자리 경매 만들기</button><button class="btn sm p" data-a="aucNew" data-k="bus">🚌 버스 자리 경매 만들기</button>'}<button class="btn sm p" data-a="snackNew">🍪 과자 경매 만들기</button></h2>
+    <div class="row small" style="flex-wrap:wrap;gap:8px"><label class="row">마감 직전 연장 <input type="number" id="ecExt" value="${ec.ext}" min="0" max="10" style="width:56px">분</label><label class="row">입찰 간격 <input type="number" id="ecGap" value="${+ec.bidGap || 0}" min="0" max="120" style="width:56px">초</label><label class="row">입찰 횟수 <input type="number" id="ecMax" value="${+ec.maxBid || 0}" min="0" max="20" style="width:56px">번 (0=무제한)</label><label class="row">취소 금지 <input type="number" id="ecLock" value="${ec.lock}" min="0" max="60" style="width:56px">분 전</label><label class="row">최소 인상 <input type="number" id="ecStep" value="${ec.step / 10000}" min="10" step="10" style="width:70px">만원</label><button class="btn sm" data-a="ecSave">저장</button></div>
     <h2 style="margin-top:8px">🏦 은행 직책 <span class="small muted" style="font-weight:400">눌러서 지정/해제</span></h2>
     <div class="row" style="flex-wrap:wrap;gap:4px">${r.map(s => `<button class="btn sm ${bankers.has(s.id) ? 'p' : 'ghost'}" data-a="bankerTog" data-id="${s.id}">${s.no}. ${esc(s.name)}</button>`).join('')}</div></div></div>`;
 }
+/** 학생마다 지금 쓸 수 있는 돈 (작은 순서) */
+const moneyList = () => { const c = ectx(); return roster().map(s => Math.max(0, X.free(c, s.id))).sort((a, b) => a - b); };
+const canBuyN = p => moneyList().filter(v => v >= p).length;
+const down100 = n => Math.max(1000000, Math.floor(n / 1000000) * 1000000);
+/** 추천 최저가 = 학생들이 지금 쓸 수 있는 돈의 중간값 × 비율 (100만원 단위 내림) */
+const recMin = r => { const L = moneyList(); return down100((L[L.length >> 1] || 0) * r); };
+const REC = { seat: .28, snack: [['🍫', '빼빼로', 10, .14], ['🌽', '콘칩', 10, .11], ['🍌', '바나나킥', 1, .28], ['🍜', '에낙', 20, .07], ['🍬', '사탕', 0, 0]], fund: [['🎬', '영화 보기', .2], ['🏐', '가가볼', .25], ['🌱', '잔디밭 피구', .3]] };
+/** 선생님이 미리 정한 그날의 모금 목표(원). 다른 날에는 남은 돈 × 비율로 추천 */
+const FUND_SET = { '2026-12-30': [440000000, 550000000, 660000000] };
+const lockedAll = () => { const c = ectx(); return roster().reduce((a, s) => a + X.lockedInv(c, s.id), 0); };
+const ptsAll = () => roster().reduce((a, s) => a + Math.max(0, sc(s.id)), 0);
+const readyNote = () => { const l = lockedAll(), p = ptsAll(), t = [l ? `주식에 묶인 돈 ${won(l)}` : '', p ? `아직 안 바꾼 포인트 ${p}P` : ''].filter(Boolean); return t.length ? `<div class="notice small">⚠ ${t.join(', ')}가 남아 있어요. 정산과 환전을 끝낸 뒤에 열어야 추천 가격이 맞아요.</div>` : ''; };
+function eventSteps() {
+  const l = lockedAll(), p = ptsAll(), op = k => S.auctions.filter(a => a.kind === k && a.status === 'open').length, day = X.dayKey(), dn = k => S.auctions.filter(a => a.kind === k && (a.status === 'closed' || a.status === 'done') && a.closedAt && X.dayKey(a.closedAt) === day).length;
+  const st = (n, ok, t, sub, btn) => `<div class="${ok ? 'ok' : ''}"><b>${ok ? '✅' : n} ${t}</b><span class="small muted" style="flex:1;min-width:160px">${sub}</span>${btn}</div>`, state = k => op(k) ? '진행 중' : dn(k) ? '오늘 마감함' : '';
+  return `<div class="card col" style="flex:1 1 100%;min-width:0"><h2>🎪 행사 진행 순서</h2><div class="steps">
+    ${st('①', !l, '주식 정산', l ? `${won(l)}이 묶여 있어요. 정산해야 쓸 수 있어요` : '묶인 돈이 없어요', l ? '<button class="btn sm p" data-a="roundSettle">정산 미리보기</button>' : '')}
+    ${st('②', !p, '포인트 모두 화폐로', p ? `남은 포인트 ${p}P · 숙제 점수를 먼저 준 뒤 눌러요` : '모두 바꿨어요', `<button class="btn sm p" data-a="bulkBuy" ${p ? '' : 'disabled'}>수수료 없이 모두 환전</button>`)}
+    ${st('③', !op('seat') && !!dn('seat'), '자리 경매', state('seat') || '환전이 끝나면 열어요', '<button class="btn sm p" data-a="aucNew" data-k="seat">만들기</button>')}
+    ${st('④', !op('snack') && !!dn('snack'), '과자 경매', state('snack') || '자리 경매를 마감한 뒤에 열어요', '<button class="btn sm p" data-a="snackNew">만들기</button>')}
+    ${st('⑤', !op('fund') && !!dn('fund'), '공동 이벤트', state('fund') || '과자 경매까지 끝나고 남은 돈으로 목표를 정해요', '<button class="btn sm p" data-a="fundNew">만들기</button>')}</div></div>`;
+}
+/** 선생님 일괄 환전: 모든 학생의 칭찬 포인트를 수수료 없이 화폐로. 학생 환전 횟수에는 들어가지 않음. ⏪ 되돌리기로 취소할 수 있음 */
+A.bulkBuy = () => {
+  if (!U.teacher) return; const tot = ptsAll(), n = roster().filter(s => sc(s.id) > 0).length; if (!tot) return toast('바꿀 포인트가 있는 학생이 없어요');
+  sureBox('모두 화폐로 바꿀까요?', [['학생', n + '명'], ['포인트', tot + 'P → 0P'], ['받는 화폐', won(tot * ST().rate)], ['수수료', '없음'], ['점수를 마지막으로 받은 때', S.main?.at ? fmtT(S.main.at) : '–']], '숙제 점수까지 들어왔는지 확인해요. 퍼스트클래스가 켜져 있어야 칭찬 점수에서 빠져요.', '모두 바꾸기', () => withPause(async () => {
+    const [mn, at] = await Promise.all([DB.get('app/main'), DB.get('app/attitude')]); if (mn) S.main = mn; if (at) S.att = at;
+    const now = Date.now(), list = [], pen = {}, rate = ST().rate; let sum = 0;
+    for (const s of roster()) {
+      const p = Math.floor(sc(s.id)); if (!(p > 0)) continue;
+      const id = now.toString(36).slice(-5) + Math.random().toString(36).slice(2, 8), w = S.wallets[s.id] || {}, net = p * rate; sum += p;
+      list.push(['wallets/' + s.id, { name: s.name, cash: (+w.cash || 0) + net, xl: [...(w.xl || []), { id, dir: 'buy', pts: p, won: net, fee: 0, at: now, by: 't' }].slice(-200) }]);
+      pen['buy' + id] = { sid: s.id, pts: p, at: now, applied: false, kind: 'buy', reason: `선생님 일괄 환전 ${won(net)}` };
+    }
+    if (!list.length) return toast('바꿀 포인트가 있는 학생이 없어요');
+    list.push(['app/attitude', { pen }]); await DB.multi(list); toast(`${list.length - 1}명의 ${sum}P를 화폐로 바꿨어요`);
+  }));
+};
+A.snackNew = () => {
+  const n = roster().length, L = moneyList(), low = L.find(v => v > 0) || 0;
+  let rows = REC.snack.map(([emoji, name, qty, r]) => ({ emoji, name, qty: qty || n, min: r ? recMin(r) : Math.max(100000, Math.min(1000000, Math.floor(low / 100000) * 100000)) }));
+  const shopOn = S.shop.filter(i => i.on);
+  const m = modal(`${mHead('🍪 과자 경매')}<div class="mb col" style="gap:8px">${readyNote()}
+    <div class="row"><label class="f">제목<input type="text" id="snT" value="과자 경매" maxlength="30"></label><label class="f">진행 시간 (분)<input type="number" id="snE" value="10" min="2" max="600" style="width:90px"></label><label class="f">입찰 횟수 (0=무제한)<input type="number" id="snB" value="${X.EC(S.set).maxBid}" min="0" max="20" style="width:90px"></label></div>
+    <table class="t"><thead><tr><th>과자</th><th class="r">개수</th><th class="r">최저가(만원)</th><th class="r">살 수 있는 학생</th><th></th></tr></thead><tbody id="snR"></tbody></table>
+    <div class="row"><button class="btn sm" id="snAdd">＋ 과자 추가</button><span class="small muted">사탕은 학생 수만큼 넣으면 누구나 하나는 살 수 있어요</span></div>
+    ${shopOn.length ? `<label class="row"><input type="checkbox" id="snShop" checked> 매점은 쉬게 하기 (지금 파는 ${esc(shopOn.map(i => i.name).join('·'))})</label>` : ''}</div>
+    <div class="mf"><button class="btn" data-a="closeModal">취소</button><button class="btn p" id="snOk">경매 열기</button></div>`, { wide: true });
+  const tb = m.querySelector('#snR'), cnt = i => { tb.rows[i].cells[3].innerHTML = `<b>${canBuyN(rows[i].min)}</b> / ${n}명`; };
+  const draw = () => {
+    tb.innerHTML = rows.map((r, i) => `<tr><td><input type="text" data-f="emoji" data-i="${i}" value="${esc(r.emoji)}" maxlength="4" style="width:46px"> <input type="text" data-f="name" data-i="${i}" value="${esc(r.name)}" maxlength="20" style="width:120px"></td><td class="r"><input type="number" data-f="qty" data-i="${i}" value="${r.qty}" min="1" max="60" style="width:64px"></td><td class="r"><input type="number" data-f="min" data-i="${i}" value="${r.min / 10000}" min="10" step="10" style="width:90px"></td><td class="r"></td><td><button class="btn sm ghost" data-del="${i}">✕</button></td></tr>`).join('');
+    rows.forEach((r, i) => cnt(i));
+    tb.querySelectorAll('[data-f]').forEach(x => x.oninput = () => { const i = +x.dataset.i, f = x.dataset.f; rows[i][f] = f === 'min' ? Math.round(+x.value || 0) * 10000 : f === 'qty' ? Math.floor(+x.value || 0) : x.value.trim(); cnt(i); });
+    tb.querySelectorAll('[data-del]').forEach(x => x.onclick = () => { rows.splice(+x.dataset.del, 1); draw(); });
+  }; draw();
+  m.querySelector('#snAdd').onclick = () => { rows.push({ emoji: '🍪', name: '', qty: 1, min: 1000000 }); draw(); };
+  m.querySelector('#snOk').onclick = async e => {
+    if (!rows.length || rows.some(r => !r.name || !(r.qty >= 1 && r.qty <= 60) || !(r.min >= 100000))) return toast('이름, 개수(1~60), 최저가(10만원 이상)를 확인해요');
+    const min = Math.max(2, +m.querySelector('#snE').value || 10), ec = X.EC(S.set), id = 'a' + uid(), items = {}, keys = [], off = m.querySelector('#snShop')?.checked; e.target.disabled = true;
+    rows.forEach((r, i) => { items['g' + i] = { ...r, ord: i }; for (let q = 0; q < r.qty; q++) keys.push(`g${i}_${q}`); });
+    if (off) for (const it of shopOn) await DB.set('shop/' + it.id, { on: false });
+    await DB.set('auctions/' + id, { id, kind: 'snack', title: m.querySelector('#snT').value.trim() || '과자 경매', items, keys, min: Math.min(...rows.map(r => r.min)), step: 1000000, ...shortRule(min, ec), maxBid: Math.max(0, Math.floor(+m.querySelector('#snB').value || 0)), end: Date.now() + min * 60000, at: Date.now(), status: 'open', top: {}, hist: [] }, false);
+    closeModal(); U.view = 'mkt'; U.sub.mkt = 'auc'; U.auc = id; render(); toast('과자 경매를 열었어요 🍪');
+  };
+};
+/** 짧은 경매(몇십 분)에서는 취소 금지·연장 시간도 짧게 */
+const shortRule = (min, ec) => ({ lock: Math.min(+ec.lock, Math.floor(min / 5)), ext: min <= 30 ? Math.min(+ec.ext, 1) : +ec.ext });
+A.fundNew = () => {
+  const L = moneyList(), pool = L.reduce((a, b) => a + b, 0), n = L.length || 1;
+  const m = modal(`${mHead('🎪 공동 이벤트 모금')}<div class="mb col" style="gap:8px">${readyNote()}
+    <div class="kv"><span>학생들이 지금 쓸 수 있는 돈 모두</span><b>${won(pool)}</b></div>
+    <div class="row"><label class="f">진행 시간 (분)<input type="number" id="fnE" value="20" min="2" max="6000" style="width:90px"></label><label class="f">한 사람이 보탤 수 있는 횟수<input type="number" id="fnB" value="${X.EC(S.set).maxBid}" min="0" max="20" style="width:90px"></label></div>
+    <table class="t"><tr><th></th><th>이벤트</th><th class="r">목표(만원)</th><th class="r">남은 돈의</th><th class="r">1인당</th></tr>${REC.fund.map(([e, t, r], i) => `<tr><td><input type="checkbox" id="fnO${i}" checked></td><td><input type="text" id="fnM${i}" value="${e}" maxlength="4" style="width:46px"> <input type="text" id="fnT${i}" value="${t}" maxlength="20" style="width:130px"></td><td class="r"><input type="number" id="fnG${i}" value="${(DB.kind === 'cloud' && FUND_SET[X.dayKey()]?.[i] || down100(pool * r)) / 10000}" min="100" step="100" style="width:110px"></td><td class="r" id="fnP${i}"></td><td class="r" id="fnA${i}"></td></tr>`).join('')}</table>
+    <div class="notice small" id="fnS"></div></div><div class="mf"><button class="btn" data-a="closeModal">취소</button><button class="btn p" id="fnOk">모금 열기</button></div>`, { wide: true });
+  const g = id => m.querySelector('#' + id), pc = v => pool ? Math.round(v / pool * 100) : 0;
+  const calc = () => { let t = 0; REC.fund.forEach((_, i) => { const v = Math.round(+g('fnG' + i).value || 0) * 10000; if (g('fnO' + i).checked) t += v; g('fnP' + i).textContent = pc(v) + '%'; g('fnA' + i).textContent = won(v / n); }); g('fnS').innerHTML = `세 목표를 모두 열려면 남은 돈의 <b>${pc(t)}%</b>가 필요해요. ${pc(t) > 90 ? '모두 열기는 어려워요.' : pc(t) >= 65 ? '많이 모아야 모두 열 수 있는 아슬아슬한 선이에요.' : '넉넉하게 열 수 있어요.'}`; };
+  m.querySelectorAll('input').forEach(x => x.oninput = calc); calc();
+  g('fnOk').onclick = async e => {
+    const on = REC.fund.map((_, i) => i).filter(i => g('fnO' + i).checked).map(i => ({ emoji: g('fnM' + i).value.trim(), title: g('fnT' + i).value.trim(), goal: Math.round(+g('fnG' + i).value || 0) * 10000 }));
+    if (!on.length || on.some(o => !o.title || !(o.goal >= 1000000))) return toast('이벤트 이름과 목표(100만원 이상)를 확인해요');
+    const now = Date.now(), end = now + Math.max(2, +g('fnE').value || 20) * 60000, maxBid = Math.max(0, Math.floor(+g('fnB').value || 0)); e.target.disabled = true;
+    for (const [i, o] of on.entries()) { const id = 'f' + uid() + i; await DB.set('auctions/' + id, { id, kind: 'fund', ...o, ord: i, min: 100000, maxBid, end, at: now, status: 'open', by: {}, cnt: {}, last: {} }, false); }
+    closeModal(); U.view = 'mkt'; U.sub.mkt = 'fund'; render(); toast('공동 이벤트 모금을 열었어요 🎪');
+  };
+};
 const ecSet = patch => DB.set('app/settings', { econ: { ...(S.set?.econ || {}), ...patch } });
-A.ecSave = async () => { await ecSet({ ext: Math.max(0, +$('#ecExt').value || 0), lock: Math.max(0, +$('#ecLock').value || 0), step: Math.max(10, +$('#ecStep').value || 10) * 10000, bidGap: Math.max(0, Math.floor(+$('#ecGap').value || 0)) }); toast('경매 기본값을 저장했어요'); };
+A.ecSave = async () => { await ecSet({ ext: Math.max(0, +$('#ecExt').value || 0), lock: Math.max(0, +$('#ecLock').value || 0), step: Math.max(10, +$('#ecStep').value || 10) * 10000, bidGap: Math.max(0, Math.floor(+$('#ecGap').value || 0)), maxBid: Math.max(0, Math.floor(+$('#ecMax').value || 0)) }); toast('경매 기본값을 저장했어요'); };
 A.bankerTog = async d => { const b = new Set(X.EC(S.set).bankers || []); b.has(d.id) ? b.delete(d.id) : b.add(d.id); await ecSet({ bankers: [...b] }); };
 A.shopSeed = async () => { for (const [i, it] of X.DEF_ITEMS.entries()) await DB.set('shop/' + it.id, { ...it, ord: i, at: Date.now() }, false); toast('사탕·에낙을 만들었어요'); };
 A.shopEdit = d => {
@@ -2756,19 +2915,22 @@ A.aucNew = d => {
   if (!seats.length) return toast('퍼스트클래스에서 좌석 배치를 먼저 보내 주세요');
   const end = new Date(Date.now() + 2 * DAY); end.setHours(15, 0, 0, 0);
   const loc = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  U.newOff = new Set();
-  const m = modal(`${mHead(bus ? '🚌 소풍 버스 자리 경매' : '🪑 교실 자리 경매')}<div class="mb col" style="gap:8px">
-    <label class="f">제목<input type="text" id="anT" value="${bus ? '소풍 버스 자리' : `${new Date().getMonth() + 2}월 자리`}" maxlength="30"></label>
-    <div class="row"><label class="f">입찰 마감<input type="datetime-local" id="anE" value="${loc(end.getTime())}"></label><label class="f">최저 입찰가 (만원)<input type="number" id="anMin" value="${(bus ? ec.busMin : ec.seatMin) / 10000}" min="100" step="100"></label></div>
+  U.newOff = new Set(); const rec = bus ? ec.busMin : recMin(REC.seat);
+  const m = modal(`${mHead(bus ? '🚌 소풍 버스 자리 경매' : '🪑 교실 자리 경매')}<div class="mb col" style="gap:8px">${readyNote()}
+    <label class="f">제목<input type="text" id="anT" value="${bus ? '소풍 버스 자리' : `${(new Date().getMonth() + 1) % 12 + 1}월 자리`}" maxlength="30"></label>
+    <div class="row"><label class="f">입찰 마감<input type="datetime-local" id="anE" value="${loc(end.getTime())}"></label><label class="f">최저 입찰가 (만원)<input type="number" id="anMin" value="${rec / 10000}" min="100" step="100"></label><label class="f">입찰 횟수 (0=무제한)<input type="number" id="anB" value="${ec.maxBid}" min="0" max="20"></label></div>
+    <div class="row small" style="flex-wrap:wrap;gap:6px"><span class="muted">지금부터</span>${[10, 15, 20, 30].map(x => `<button class="btn sm" data-min="${x}">${x}분</button>`).join('')}<span id="anC" style="margin-left:auto"></span></div>
     ${bus ? `<p class="small" style="margin:0">45인승 · 기사 뒤 2자리 + 2줄부터 4명씩 = 학생 ${T.keys.length}자리 · 1줄 문쪽 2자리 교사·짐 · 맨 뒤 5자리와 남는 자리 금지</p>`
       : `<p class="small" style="margin:0">퍼스트클래스 배치도의 자리 ${seats.length}개. <b>경매에서 뺄 자리</b>(예: 선생님 옆 고정 자리)를 눌러요.</p><div class="sgrid list" id="anSeats" style="grid-template-columns:repeat(auto-fill,minmax(64px,1fr));grid-auto-rows:34px;max-height:220px;overflow:auto">${seats.map((k, i) => `<button class="btn sm" data-k="${k}" aria-pressed="false">${i + 1}번</button>`).join('')}</div>`}
   </div><div class="mf"><button class="btn" data-a="closeModal">취소</button><button class="btn p" id="anOk">경매 열기</button></div>`);
   m.querySelectorAll('#anSeats [data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; U.newOff.has(k) ? U.newOff.delete(k) : U.newOff.add(k); b.classList.toggle('ghost', U.newOff.has(k)); b.style.textDecoration = U.newOff.has(k) ? 'line-through' : ''; });
+  const cnt = () => { $('#anC').innerHTML = `이 가격을 낼 수 있는 학생 <b>${canBuyN(+$('#anMin').value * 10000)}</b> / ${n}명`; }; $('#anMin').oninput = cnt; cnt();
+  m.querySelectorAll('[data-min]').forEach(b => b.onclick = () => { $('#anE').value = loc(Math.ceil(Date.now() / 60000) * 60000 + b.dataset.min * 60000); });
   m.querySelector('#anOk').onclick = async () => {
     const endT = new Date($('#anE').value).getTime(), min = Math.max(10, Math.round(+$('#anMin').value || 0)) * 10000, title = $('#anT').value.trim() || '경매';
     if (!(endT > Date.now() + 60000)) return toast('마감 시간을 지금보다 뒤로 정해요');
     const keys = seats.filter(k => !U.newOff.has(k)), id = 'a' + uid();
-    await DB.set('auctions/' + id, { id, kind: bus ? 'bus' : 'seat', title, keys, min, step: ec.step, ext: ec.ext, lock: ec.lock, end: endT, at: Date.now(), status: 'open', top: {}, hist: [], ...(bus ? { bus: { cells: T.cells } } : {}) }, false);
+    await DB.set('auctions/' + id, { id, kind: bus ? 'bus' : 'seat', title, keys, min, step: ec.step, ...shortRule((endT - Date.now()) / 60000, ec), maxBid: Math.max(0, Math.floor(+$('#anB').value || 0)), end: endT, at: Date.now(), status: 'open', top: {}, hist: [], ...(bus ? { bus: { cells: T.cells } } : {}) }, false);
     closeModal(); U.view = 'mkt'; U.sub.mkt = 'auc'; U.auc = id; render(); toast('경매를 열었어요 🔨');
   };
 };
