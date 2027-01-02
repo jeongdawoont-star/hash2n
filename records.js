@@ -39,9 +39,9 @@ export const RECORDS = [
   },
 
   {
-    title: "별밤 초밥 야시장 (동물 버전)",
-    desc: "수달 모루와 귀여운 동물 조수들이 어촌 마을 야시장에서 직접 벼를 베고 초밥을 쥐어 팔며 가게를 키워 나가는 3D 아케이드 아이들 게임이다. 초등 전과정 수학 문제은행과 3분 장사 대회, 마을 여행을 지원한다.",
-    tags: "threejs, 3d, arcade-idle, sushi, animals, math, elementary, games",
+    title: "별밤 초밥 야시장",
+    desc: "어촌 마을 야시장에서 직접 벼를 베고 초밥을 쥐어 팔며 조수와 이웃 가게를 키워 나가는 3D 아케이드 아이들 게임이다. 자동 클로즈업·전체화면 가로모드·초등 전과정 수학 퀴즈와 3분 장사 대회, 마을 여행을 지원한다.",
+    tags: "threejs, 3d, arcade-idle, sushi, math, elementary, games",
     category: "games",
     link: "./vibe-apps/star-sushi/",
     image: "img-re/star-sushi.avif",
