@@ -30,6 +30,24 @@
 export const RECORDS = [
 
   {
+    title: "포켓몬 별밤 초밥 야시장",
+    desc: "피카츄·이브이·파이리·꼬부기·이상해씨와 함께 벼를 베고 초밥을 쥐어 손님 포켓몬 30종에게 대접하는 3D 아케이드 아이들 게임이다. 광고 대신 부모님이 설정한 초등 전과정(1-1~6-2) 수학 퀴즈를 풀며 장사를 키운다.",
+    tags: "threejs, 3d, pokemon, arcade-idle, sushi, math, elementary, games",
+    category: "games",
+    link: "./vibe-apps/pokemon-sushi/",
+    image: "img/pokemon-sushi.png",
+  },
+
+  {
+    title: "별밤 초밥 야시장 (동물 버전)",
+    desc: "수달 모루와 귀여운 동물 조수들이 어촌 마을 야시장에서 직접 벼를 베고 초밥을 쥐어 팔며 가게를 키워 나가는 3D 아케이드 아이들 게임이다. 초등 전과정 수학 문제은행과 3분 장사 대회, 마을 여행을 지원한다.",
+    tags: "threejs, 3d, arcade-idle, sushi, animals, math, elementary, games",
+    category: "games",
+    link: "./vibe-apps/star-sushi/",
+    image: "img/star-sushi.png",
+  },
+
+  {
     title: "발전기 강화하기",
     desc: "몰려오는 집·버스·비행기를 눌러 검은 전깃줄로 전기를 보내고, 화력·수력·풍력·지열·해양·바이오 발전소를 강화하고 진화시키는 에너지와 환경 과학 게임이다. 안전점검 퀴즈를 맞히면 강화 확률이 오른다.",
     tags: "science, energy, environment, power-plant, quiz, upgrade, games",
