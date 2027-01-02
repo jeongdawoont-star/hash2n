@@ -39,15 +39,6 @@ export const RECORDS = [
   },
 
   {
-    title: "포켓몬 별밤 초밥 야시장",
-    desc: "피카츄·이브이·파이리·꼬부기·이상해씨와 함께 벼를 베고 초밥을 쥐어 58종의 인기·귀여운 포켓몬 손님에게 대접하는 3D 아케이드 아이들 게임이다. 광고 대신 부모님이 설정한 초등 전과정(1-1~6-2) 수학 퀴즈를 풀며 장사를 키운다.",
-    tags: "threejs, 3d, pokemon, arcade-idle, sushi, math, elementary, games",
-    category: "games",
-    link: "./vibe-apps/pokemon-sushi/",
-    image: "img-re/pokemon-sushi.avif",
-  },
-
-  {
     title: "별밤 초밥 야시장",
     desc: "어촌 마을 야시장에서 직접 벼를 베고 초밥을 쥐어 팔며 조수와 이웃 가게를 키워 나가는 3D 아케이드 아이들 게임이다. 자동 클로즈업·전체화면 가로모드·초등 전과정 수학 퀴즈와 3분 장사 대회, 마을 여행을 지원한다.",
     tags: "threejs, 3d, arcade-idle, sushi, math, elementary, games",
