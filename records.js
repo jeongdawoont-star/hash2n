@@ -35,7 +35,7 @@ export const RECORDS = [
     tags: "threejs, 3d, pokemon, arcade-idle, sushi, math, elementary, games",
     category: "games",
     link: "./vibe-apps/pokemon-sushi/",
-    image: "img/pokemon-sushi.png",
+    image: "img-re/pokemon-sushi.avif",
   },
 
   {
@@ -44,7 +44,7 @@ export const RECORDS = [
     tags: "threejs, 3d, arcade-idle, sushi, animals, math, elementary, games",
     category: "games",
     link: "./vibe-apps/star-sushi/",
-    image: "img/star-sushi.png",
+    image: "img-re/star-sushi.avif",
   },
 
   {
